@@ -1,6 +1,7 @@
 .gradle/
 build/
 .kotlin/
+.lwjgl/
 .idea/
 *.iml
 local.properties
@@ -8,3 +9,4 @@ dev/data/
 sim-result.csv
 __pycache__/
 *.pyc
+dev/balance.default.json

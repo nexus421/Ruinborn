@@ -102,11 +102,7 @@ class FormulasTest {
         assertEquals(68.90, z20.def, 0.01)
         assertEquals(775.15, z20.hp, 0.01)
         val r1 = rules.zombieReward(1)
-        assertEquals(400L, r1.food)
-        assertEquals(160L, r1.steel)
         assertEquals(50L, r1.heroXp)
-        assertEquals(ItemId.SPEED_5M, r1.drop)
-        assertEquals(ItemId.SPEED_3H, rules.zombieReward(16).drop)
     }
 
     @Test
@@ -114,9 +110,8 @@ class FormulasTest {
         assertEquals(3_000, rules.nest(1).count)
         assertEquals(12_000, rules.nest(3).count)
         val nr = rules.nestReward(2)
-        assertEquals(40_000L, nr.food)
-        assertEquals(16_000L, nr.steel)
-        assertEquals(2, nr.speedups)
+        assertEquals(Cost(40_000, 40_000, 16_000), nr.value)
+        assertEquals(10, nr.speedups)
         assertEquals(30_000L, rules.fieldStock(1, Resource.FOOD))
         assertEquals(15_000L, rules.fieldStock(1, Resource.STEEL))
         assertEquals(240_000L, rules.fieldStock(4, Resource.WOOD))
@@ -168,11 +163,9 @@ class FormulasTest {
         val sum = research + hero
         assertEquals(0.3, sum[BonusKind.INFANTRY_ATK], 1e-12)
         assertEquals(0.0, sum[BonusKind.VEHICLE_ATK], 1e-12)
-        assertEquals(0.5, Bonuses.catchup(b, true)[BonusKind.BUILD_SPEED], 1e-12)
-        assertEquals(0.0, Bonuses.catchup(b, false)[BonusKind.BUILD_SPEED], 1e-12)
-        // HQ 10 with construction technology 10 (+30 %) and catch-up bonus (+50 %): ⌈1272.54 / 1.8⌉ = 707 s
-        val speed = (Bonuses.research(b, mapOf(Tech.CONSTRUCTION to 10)) + Bonuses.catchup(b, true))[BonusKind.BUILD_SPEED]
-        assertEquals(707_000L, rules.buildingTimeMs(BuildingType.HQ, 10, speed))
+        // HQ 10 with construction technology 10 (+30 %): ⌈1272.54 / 1.3⌉ = 979 s
+        val speed = Bonuses.research(b, mapOf(Tech.CONSTRUCTION to 10))[BonusKind.BUILD_SPEED]
+        assertEquals(979_000L, rules.buildingTimeMs(BuildingType.HQ, 10, speed))
     }
 
     @Test
@@ -181,20 +174,13 @@ class FormulasTest {
         assertEquals(125L, rules.heroXpForNext(2))
         // 250 XP at level 1: 100 → level 2, 125 → level 3, 25 left
         assertEquals(3 to 25L, rules.applyHeroXp(1, 0, 250))
-        assertEquals(30 to 0L, rules.applyHeroXp(29, 0, 1_000_000))
-        assertEquals(30 to 0L, rules.applyHeroXp(30, 0, 100))
+        assertEquals(100 to 0L, rules.applyHeroXp(99, 0, 1_000_000))
+        assertEquals(100 to 0L, rules.applyHeroXp(100, 0, 100))
     }
 
     @Test
     fun power() {
         assertEquals(6_400L, rules.power(listOf(TroopCount(UnitType.INFANTRY, 1, 200))))
         assertEquals(6_400L + 50L * 9 + 200L, rules.playerPower(listOf(TroopCount(UnitType.INFANTRY, 1, 200)), 9, 0, 1))
-    }
-
-    @Test
-    fun chestSizeByHq() {
-        assertEquals("S", rules.chestSizeFor(7).name)
-        assertEquals("M", rules.chestSizeFor(8).name)
-        assertEquals("L", rules.chestSizeFor(15).name)
     }
 }

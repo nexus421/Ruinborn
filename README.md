@@ -4,7 +4,8 @@ A base building and strategy game for a private server with up to 50 friends. It
 zombie strategy game. All progress is earned by playing. There are no in-app purchases.
 
 Build your base, research, train troops and level heroes. Fight zombies and nests on a shared world map, gather
-resources, attack other players and join alliances for rallies, help and chat.
+resources, attack other players and join alliances for rallies, help and chat. Alliances take outposts, fight over them
+in the evening and hold them against the weekly horde.
 
 ## Status
 
@@ -13,6 +14,33 @@ been tested in the emulator so far. Balancing still needs real play data.
 
 The game is in German only for now. Code, comments and documentation are in English. The
 [game concept](Ruinborn%20%E2%80%93%20Spielkonzept%20v1.md) is in German.
+
+## Play
+
+Ask the owner for access to the test server: you get its address and an invite code. Then download the app for your
+platform from the [latest release](https://github.com/nexus421/Ruinborn/releases/latest), enter the server address on
+the login screen and register with the invite code.
+
+| Platform | File | First start |
+| --- | --- | --- |
+| Android | `ruinborn.apk` | allow installing from unknown sources once |
+| Windows | `ruinborn-windows.msi` | SmartScreen warns about an unknown app: "Weitere Informationen" → "Trotzdem ausführen" |
+| macOS (Apple Silicon) | `ruinborn-macos.dmg` | macOS calls the app damaged because it is not signed: run `xattr -dr com.apple.quarantine /Applications/Ruinborn.app` once |
+| Linux | `ruinborn-linux.deb` or `ruinborn-linux.tar.gz` | none |
+
+The desktop apps bring their own Java.
+
+## Host your own server
+
+On Debian 13 (LXC container or VPS) with Java 25 or newer installed and a reverse proxy with TLS in front, as root:
+
+```bash
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh
+bash install.sh
+```
+
+The script asks four questions, installs a hardened systemd service and prints the invite code and what to point the
+reverse proxy at. Download and run it again to update. Details in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Tech stack
 
@@ -25,6 +53,7 @@ Kotlin Multiplatform, libGDX with KTX, Ktor (server and client), SQLite with Exp
 | `client` | HTTP and WebSocket client, game state |
 | `core` | libGDX client: screens, HUD, dialogs, isometric rendering |
 | `lwjgl3` | desktop launcher |
+| `desktop` | desktop packages with bundled Java (`.deb`, `.msi`, `.dmg`) |
 | `android` | Android launcher (only built if an Android SDK is found) |
 | `server` | Ktor server, single-writer engine, SQLite, jobs, admin commands, balancing simulation |
 | `tools` | texture packing and bitmap fonts |
@@ -52,12 +81,14 @@ Android app in the emulator:
 ./gradlew :android:installDebug -Pruinborn.androidServerUrl=http://10.0.2.2:8080
 ```
 
-Desktop launch options, deployment and admin commands are described in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+Development builds prefill the server field on the login screen with `http://localhost:8080`. Desktop launch options,
+deployment, releases and admin commands are described in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Tests
 
-`./gradlew build` runs 111 tests. The server tests use the real engine with a temporary SQLite file and a controllable
-clock. `./gradlew :server:runSim` runs a balancing simulation over 60 days and writes `sim-result.csv`.
+`./gradlew build` runs 349 tests. The server tests use the real engine with a temporary SQLite file and a controllable
+clock. One of them plays random games and checks the basic rules after every step. `./gradlew :server:runSim` runs a balancing simulation over 60 days and writes `sim-result.csv`.
+`python3 tools/balance/longrun.py` estimates in seconds how many years the way to HQ 100 takes.
 
 ## Graphics and fonts
 

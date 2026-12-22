@@ -66,11 +66,14 @@ data class AccountRow(
     val bannedUntil: Long,
     val banReason: String?,
     val mutedUntil: Long,
+    /** Start of the current ban, 0 if never banned (E-37). */
+    val bannedAt: Long = 0,
 )
 
 fun ResultRow.toAccount() = AccountRow(
     this[AccountT.id], this[AccountT.username], this[AccountT.pwHash], this[AccountT.role], this[AccountT.createdAt],
     this[AccountT.lastLoginAt], this[AccountT.bannedUntil], this[AccountT.banReason], this[AccountT.mutedUntil],
+    this[AccountT.bannedAt],
 )
 
 fun accountById(id: Long): AccountRow? = AccountT.selectAll().where { AccountT.id eq id }.firstOrNull()?.toAccount()
@@ -87,7 +90,6 @@ data class PlayerRow(
     val stock: Stock,
     val protectionUntil: Long,
     val shieldUntil: Long,
-    val catchupUntil: Long,
     val lastActiveAt: Long,
     val maxZombieLevel: Int,
     val zombiesDefeated: Long,
@@ -95,16 +97,19 @@ data class PlayerRow(
     val skin: Cosmetic,
     val frame: Cosmetic,
     val allianceBlockUntil: Long,
+    /** End of the offline shield (E-37), 0 if none. */
+    val offlineUntil: Long = 0,
+    val badges: Long = 0,
 ) {
-    fun protectedAt(now: Long): Boolean = maxOf(protectionUntil, shieldUntil) > now
+    fun protectedAt(now: Long): Boolean = maxOf(protectionUntil, shieldUntil, offlineUntil) > now
 }
 
 fun ResultRow.toPlayer() = PlayerRow(
     this[PlayerT.id],
     Stock(this[PlayerT.food], this[PlayerT.wood], this[PlayerT.steel], this[PlayerT.resAt]),
-    this[PlayerT.protectionUntil], this[PlayerT.shieldUntil], this[PlayerT.catchupUntil], this[PlayerT.lastActiveAt],
+    this[PlayerT.protectionUntil], this[PlayerT.shieldUntil], this[PlayerT.lastActiveAt],
     this[PlayerT.maxZombieLevel], this[PlayerT.zombiesDefeated], this[PlayerT.troopsTrained], this[PlayerT.skin],
-    this[PlayerT.frame], this[PlayerT.allianceBlockUntil],
+    this[PlayerT.frame], this[PlayerT.allianceBlockUntil], this[PlayerT.offlineUntil], this[PlayerT.badges],
 )
 
 fun playerOrNull(id: Long): PlayerRow? = PlayerT.selectAll().where { PlayerT.id eq id }.firstOrNull()?.toPlayer()
@@ -373,8 +378,10 @@ fun march(id: Long): MarchRow? = MarchT.selectAll().where { MarchT.id eq id }.fi
 fun marchesOf(pid: Long): List<MarchRow> = MarchT.selectAll().where { MarchT.playerId eq pid }.map { it.toMarch() }.sortedBy { it.id }
 fun allMarches(): List<MarchRow> = MarchT.selectAll().map { it.toMarch() }.sortedBy { it.id }
 
-fun setMarchTroops(id: Long, t: List<TroopCount>) {
+/** Everyone sees the size of a march on the map, so the new one is announced. */
+fun Ctx.setMarchTroops(id: Long, t: List<TroopCount>) {
     MarchT.update({ MarchT.id eq id }) { it[troops] = troopsToJson(t.normalized()) }
+    changedMarches += id
 }
 
 // ---------------------------------------------------------------- Alliance

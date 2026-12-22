@@ -28,8 +28,8 @@ import java.util.Base64
 /** Validity of a session after last use (concept section 13). */
 const val SESSION_VALID_MS = 30 * MS_PER_DAY
 
-/** Marks an inactivity shield (until the next login): 31.12.9999. */
-const val INACTIVITY_SHIELD_UNTIL = 253_402_300_799_000L
+/** "Forever" for permanent bans and their ban shield: 31.12.9999. */
+const val PERMANENT_UNTIL = 253_402_300_799_000L
 
 /**
  * Password hashing with KotNexLib: salted, iterated SHA-256, stored as `v1$<salt Base64>$<hash hex>`.
@@ -106,14 +106,18 @@ fun Ctx.login(accountId: Long): Res<String> {
 }
 
 fun banText(until: Long, reason: String?): String =
-    "Dein Konto ist gesperrt" + (if (until >= INACTIVITY_SHIELD_UNTIL) " (dauerhaft)" else "") + (reason?.let { ": $it" } ?: ".")
+    "Dein Konto ist gesperrt" + (if (until >= PERMANENT_UNTIL) " (dauerhaft)" else "") + (reason?.let { ": $it" } ?: ".")
 
-/** Records activity. An inactivity shield ends at the next login. */
+/** Records activity. An offline shield ends at the next login (E-37). */
 fun Ctx.markActive(pid: Long) {
     val p = playerOrNull(pid) ?: return
     PlayerT.update({ PlayerT.id eq pid }) {
         it[lastActiveAt] = now
-        if (p.shieldUntil == INACTIVITY_SHIELD_UNTIL) it[shieldUntil] = 0
+        it[offlineUntil] = 0
+    }
+    if (p.offlineUntil != 0L) {
+        changedObjects += listOfNotNull(baseOf(pid)?.id)
+        dirty(pid)
     }
 }
 
@@ -142,7 +146,6 @@ fun Ctx.createPlayer(id: Long) {
         it[resAt] = now
         it[protectionUntil] = now + rules.hoursMs(balance.protection.newbieHours)
         it[shieldUntil] = 0
-        it[catchupUntil] = 0
         it[lastActiveAt] = now
         it[maxZombieLevel] = 0
         it[zombiesDefeated] = 0
@@ -158,8 +161,6 @@ fun Ctx.createPlayer(id: Long) {
     ensureHeroes(id, s.buildings[Plot.HQ] ?: 1)
     s.items.forEach { (item, n) -> addItem(id, item, n) }
     placeBase(id)
-    // New players are checked against the current median for the catch-up bonus right away.
-    applyCatchupFor(id, currentHqMedian())
     dirty(id)
 }
 
@@ -191,19 +192,6 @@ fun Ctx.placeBase(pid: Long) {
         it[occupiedBy] = null
     }[MapObjectT.id]
     changedObjects += oid
-}
-
-// ---------------------------------------------------------------- Catch-up bonus
-
-fun Ctx.currentHqMedian(): Int? =
-    ServerMetaT.selectAll().where { ServerMetaT.key eq "hq_median" }.firstOrNull()?.get(ServerMetaT.value)?.toIntOrNull()
-
-/** Players with an HQ level ≤ median − 3 get the catch-up bonus until the next reset. */
-fun Ctx.applyCatchupFor(pid: Long, median: Int?) {
-    val hq = BuildingT.selectAll().where { (BuildingT.playerId eq pid) and (BuildingT.plot eq Plot.HQ) }
-        .firstOrNull()?.get(BuildingT.level) ?: 1
-    val until = if (median != null && hq <= median - balance.catchup.levelsBelowMedian) nextDailyReset() else 0L
-    PlayerT.update({ PlayerT.id eq pid }) { it[catchupUntil] = until }
 }
 
 fun hqOf(pid: Long): Int = buildings(pid)[Plot.HQ]?.level ?: 0

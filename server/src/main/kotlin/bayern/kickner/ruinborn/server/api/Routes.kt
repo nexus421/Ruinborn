@@ -37,6 +37,9 @@ import bayern.kickner.ruinborn.server.engine.equipCosmetics
 import bayern.kickner.ruinborn.server.engine.fail
 import bayern.kickner.ruinborn.server.engine.giftList
 import bayern.kickner.ruinborn.server.engine.heal
+import bayern.kickner.ruinborn.server.engine.buy
+import bayern.kickner.ruinborn.server.engine.donate
+import bayern.kickner.ruinborn.server.engine.giveUpOutpost
 import bayern.kickner.ruinborn.server.engine.helpAll
 import bayern.kickner.ruinborn.server.engine.helpRequests
 import bayern.kickner.ruinborn.server.engine.joinAlliance
@@ -50,12 +53,14 @@ import bayern.kickner.ruinborn.server.engine.markActive
 import bayern.kickner.ruinborn.server.engine.markAllReportsRead
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.openReport
+import bayern.kickner.ruinborn.server.engine.outpostsView
 import bayern.kickner.ruinborn.server.engine.orReturn
 import bayern.kickner.ruinborn.server.engine.playerState
 import bayern.kickner.ruinborn.server.engine.postChat
 import bayern.kickner.ruinborn.server.engine.profile
 import bayern.kickner.ruinborn.server.engine.ranking
 import bayern.kickner.ruinborn.server.engine.recall
+import bayern.kickner.ruinborn.server.engine.sendGarrisonHome
 import bayern.kickner.ruinborn.server.engine.register
 import bayern.kickner.ruinborn.server.engine.reportChat
 import bayern.kickner.ruinborn.server.engine.reportList
@@ -67,6 +72,8 @@ import bayern.kickner.ruinborn.server.engine.speedup
 import bayern.kickner.ruinborn.server.engine.startMarch
 import bayern.kickner.ruinborn.server.engine.train
 import bayern.kickner.ruinborn.server.engine.useItem
+import bayern.kickner.ruinborn.server.engine.openChests
+import bayern.kickner.ruinborn.shared.dto.OpenChestsRequest
 import bayern.kickner.ruinborn.server.respondError
 import bayern.kickner.ruinborn.shared.ApiJson
 import bayern.kickner.ruinborn.shared.Headers
@@ -74,6 +81,8 @@ import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceDetailDto
 import bayern.kickner.ruinborn.shared.dto.AllianceRequestDto
 import bayern.kickner.ruinborn.shared.dto.AllianceSettingsRequest
+import bayern.kickner.ruinborn.shared.dto.DonateRequest
+import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceSummaryDto
 import bayern.kickner.ruinborn.shared.dto.BuildRequest
 import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
@@ -90,6 +99,7 @@ import bayern.kickner.ruinborn.shared.dto.MapSnapshot
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
 import bayern.kickner.ruinborn.shared.dto.OkResponse
 import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
+import bayern.kickner.ruinborn.shared.dto.OutpostsDto
 import bayern.kickner.ruinborn.shared.dto.PlayerProfileDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.RallyDto
@@ -97,6 +107,7 @@ import bayern.kickner.ruinborn.shared.dto.RallyJoinRequest
 import bayern.kickner.ruinborn.shared.dto.RallyRequest
 import bayern.kickner.ruinborn.shared.dto.RankingDto
 import bayern.kickner.ruinborn.shared.dto.RegisterRequest
+import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.dto.ResearchRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
@@ -200,7 +211,8 @@ fun Application.apiRoutes(app: App) {
     /** Write command through the engine, protected against duplicate execution. */
     suspend fun <T> RoutingContext.cmd(ser: KSerializer<T>, block: Ctx.(Principal) -> Res<T>) {
         val p = call.principal() ?: return
-        call.respondOut(engine.http(p.accountId, call.requestId(), ser) { block(p) })
+        // Every command counts as activity, not only loading the state (E-37): no offline shield while playing.
+        call.respondOut(engine.http(p.accountId, call.requestId(), ser) { markActive(p.accountId); block(p) })
     }
 
     /** Command that responds with the new game state. */
@@ -226,9 +238,12 @@ fun Application.apiRoutes(app: App) {
     routing {
         // ------------------------------------------------ Without login
         get("/api/health") { call.respondText("ok") }
+        get("/api/rules") {
+            call.respondText(ApiJson.encodeToString(RulesDto.serializer(), RulesDto(app.rulesText)), ContentType.Application.Json)
+        }
         get("/api/version") {
             call.respondText(
-                ApiJson.encodeToString(VersionInfo.serializer(), VersionInfo(config.minClientVersion, config.latestClientVersion, config.apkUrl)),
+                ApiJson.encodeToString(VersionInfo.serializer(), VersionInfo(config.minClientVersion, config.effectiveLatestClientVersion, config.apkUrl)),
                 ContentType.Application.Json,
             )
         }
@@ -240,10 +255,11 @@ fun Application.apiRoutes(app: App) {
             } else call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Noch keine App hinterlegt.")
         }
         post("/api/auth/register") {
-            if (app.registerLimiter.tryAcquire("ip:" + call.clientIp()).not()) {
+            if (app.registerLimiter.tryAcquire("ip:" + call.clientIp(app)).not()) {
                 return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
             }
             val req = call.receive<RegisterRequest>()
+            if (req.rulesAccepted.not()) return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Bitte akzeptiere die Serverregeln.")
             Validation.username(req.username)?.let { return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it) }
             Validation.password(req.password)?.let { return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it) }
             val codeOk = MessageDigest.isEqual(req.inviteCode.toByteArray(), config.inviteCode.toByteArray())
@@ -254,7 +270,7 @@ fun Application.apiRoutes(app: App) {
             } })
         }
         post("/api/auth/login") {
-            if (app.loginLimiter.tryAcquire("ip:" + call.clientIp()).not()) {
+            if (app.loginLimiter.tryAcquire("ip:" + call.clientIp(app)).not()) {
                 return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
             }
             val req = call.receive<LoginRequest>()
@@ -311,6 +327,7 @@ fun Application.apiRoutes(app: App) {
             val id = call.longParam("id") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Auftrag.")
             stateCmd { requestHelp(it.accountId, id) }
         }
+        post("/api/items/open-chests") { val req = call.receive<OpenChestsRequest>(); stateCmd { openChests(it.accountId, req.resource) } }
         post("/api/items/use") { val req = call.receive<ItemUseRequest>(); stateCmd { useItem(it.accountId, req) } }
 
         // ------------------------------------------------ Map and marches
@@ -323,6 +340,15 @@ fun Application.apiRoutes(app: App) {
         post("/api/marches/{id}/send-home") {
             val id = call.longParam("id") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Marsch.")
             stateCmd { sendHome(it.accountId, id) }
+        }
+        get("/api/outposts") { read(OutpostsDto.serializer()) { p -> ok(outpostsView(p.accountId)) } }
+        post("/api/outposts/{site}/give-up") {
+            val site = call.longParam("site") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Außenposten.")
+            stateCmd { giveUpOutpost(it.accountId, site.toInt()) }
+        }
+        post("/api/outposts/garrison/{marchId}/send-home") {
+            val id = call.longParam("marchId") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Marsch.")
+            stateCmd { sendGarrisonHome(it.accountId, id) }
         }
         post("/api/rallies") { val req = call.receive<RallyRequest>(); stateCmd { createRally(it.accountId, req) } }
         post("/api/rallies/{id}/join") {
@@ -372,6 +398,8 @@ fun Application.apiRoutes(app: App) {
             call.respondOut(engine.http(p.accountId, null, ListSerializer(HelpRequestDto.serializer())) { helpRequests(p.accountId) })
         }
         post("/api/alliance/help-all") { stateCmd { helpAll(it.accountId) } }
+        post("/api/alliance/donate") { val req = call.receive<DonateRequest>(); stateCmd { donate(it.accountId, req.tech) } }
+        post("/api/shop/buy") { val req = call.receive<ShopBuyRequest>(); stateCmd { buy(it.accountId, req.item, req.count) } }
         get("/api/alliance/rallies") { read(ListSerializer(RallyDto.serializer())) { p -> ok(alliRallies(p.accountId)) } }
         get("/api/alliance/gifts") { read(ListSerializer(GiftDto.serializer())) { p -> ok(giftList(p.accountId)) } }
         post("/api/alliance/gifts/{id}/claim") {
@@ -475,14 +503,6 @@ fun Application.apiRoutes(app: App) {
     }
 }
 
-/**
- * Caller IP for rate limits. `X-Forwarded-For` only counts if the connection comes from a proxy on the
- * local network (Caddy on the host). Otherwise anyone could bypass the login limit with a made-up header.
- */
-private fun ApplicationCall.clientIp(): String {
-    val peer = request.local.remoteAddress
-    val trusted = runCatching { java.net.InetAddress.getByName(peer) }.getOrNull()
-        ?.let { it.isLoopbackAddress || it.isSiteLocalAddress || it.isLinkLocalAddress } ?: false
-    val forwarded = request.header("X-Forwarded-For")?.substringBefore(',')?.trim()?.takeIf { it.isNotEmpty() }
-    return if (trusted && forwarded != null) forwarded else peer
-}
+/** Caller IP for rate limits, see [ProxyGuard.clientIp] (E-30). */
+private fun ApplicationCall.clientIp(app: App): String =
+    ProxyGuard.clientIp(request.local.remoteAddress, ProxyGuard.joinForwarded(request.headers.getAll("X-Forwarded-For")), app.config.proxy)

@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.client
 
+import bayern.kickner.ruinborn.client.render.Relation
 import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
@@ -9,6 +10,8 @@ import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import bayern.kickner.ruinborn.client.render.gfx.TileSprite
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
+import bayern.kickner.ruinborn.client.render.outpostRelation
+import bayern.kickner.ruinborn.shared.balance.BalanceCodec
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Plot
 import com.badlogic.gdx.files.FileHandle
@@ -51,9 +54,35 @@ class AssetsTest {
         assertTrue(data.pages.all { it.width <= 2048 && it.height <= 2048 }, "Seiten höchstens 2048 × 2048 (Android)")
     }
 
+    /** The font has no arrows, for example. A missing character just disappears on screen. */
+    @Test
+    fun fontsCanDrawEveryText() {
+        val used = asset("i18n/strings.properties").readString("UTF-8").filter { it.isISOControl().not() }.toSet()
+        listOf("noto-16", "noto-20", "noto-28", "noto-bold-20", "noto-bold-28").forEach { name ->
+            val font = BitmapFont.BitmapFontData(asset("fonts/$name.fnt"), false)
+            // hasGlyph() is always true for a font with a placeholder glyph.
+            assertEquals(emptySet(), used.filter { c -> font.getGlyph(c).let { it == null || it === font.missingGlyph } }.toSet(), name)
+        }
+    }
+
     @Test
     fun everyBuildingTypeHasASprite() {
         BuildingType.entries.forEach { assertNotNull(SpriteMap.building(it)) }
+    }
+
+    @Test
+    fun everyOutpostHasItsOwnSprite() {
+        val sprites = BalanceCodec.default.outposts.sites.map { SpriteMap.outpost(it) }
+        assertEquals(sprites.size, sprites.toSet().size, sprites.toString())
+    }
+
+    @Test
+    fun outpostColorsShowOwnAndForeignAlliances() {
+        assertEquals(Relation.NEUTRAL, outpostRelation(null, 7))
+        assertEquals(Relation.NEUTRAL, outpostRelation(null, null))
+        assertEquals(Relation.ALLY, outpostRelation(7, 7))
+        assertEquals(Relation.ENEMY, outpostRelation(7, 8))
+        assertEquals(Relation.ENEMY, outpostRelation(7, null))
     }
 
     @Test
@@ -86,6 +115,7 @@ class AssetsTest {
             bayern.kickner.ruinborn.shared.model.AchievementId.entries.map { "achievement.$it" },
             bayern.kickner.ruinborn.shared.model.DailyTask.entries.flatMap { listOf("daily.$it", "daily.desc.$it") },
             bayern.kickner.ruinborn.shared.model.ItemId.entries.map { "ItemId.$it" },
+            bayern.kickner.ruinborn.shared.model.MarchKind.entries.map { "MarchKind.$it" },
             bayern.kickner.ruinborn.shared.model.Tech.entries.map { "Tech.$it" },
             bayern.kickner.ruinborn.shared.model.BonusKind.entries.map { "BonusKind.$it" },
             bayern.kickner.ruinborn.shared.model.Cosmetic.entries.map { "Cosmetic.$it" },

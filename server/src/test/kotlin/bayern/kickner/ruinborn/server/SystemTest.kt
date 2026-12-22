@@ -84,43 +84,30 @@ class SystemTest {
         assertEquals("2026-10-25", GameTime.dayKey(Instant.parse("2026-10-25T03:00:00Z").toEpochMilli(), z, t))
     }
 
+    /** E-52: whoever invested more time stays ahead, latecomers get no bonus. */
     @Test
-    fun catchupBonusForPlayersFarBelowMedian() {
+    fun playersFarBehindGetNoBonus() {
         TestWorld().use { w ->
-            val strong = (1..3).map { w.register("stark$it").also { p -> w.setLevels(p, Plot.HQ to 10) } }
+            repeat(3) { w.register("stark$it").also { p -> w.setLevels(p, Plot.HQ to 10) } }
             val weak = w.register("neu")
-            val next = w.app.game.events.all().first { it.type == EventType.DAILY_RESET }.dueAt
-            w.clock.time = next
+            w.clock.time = w.app.game.events.all().first { it.type == EventType.DAILY_RESET }.dueAt
             w.advance(0)
-            // Median of [1, 10, 10, 10] = (10 + 10) / 2 = 10 → HQ 1 ≤ 7
-            assertTrue(w.state(weak).catchupUntil > w.clock.now())
-            assertEquals(0L, w.state(strong.first()).catchupUntil)
-            // New players are checked against the current median right away
             val late = w.register("spaet")
-            assertTrue(w.state(late).catchupUntil > w.clock.now())
-            // +25 % production: farm 1 = 125/h
-            assertEquals(125L, w.state(late).resources.first().perHour)
+            assertEquals(100L, w.state(weak).resources.first().perHour)
+            assertEquals(100L, w.state(late).resources.first().perHour)
         }
     }
 
     @Test
-    fun timerDuringCatchupBonusCountsFromItsEnd() {
+    fun productionCountsFromTheEndOfATimer() {
         TestWorld().use { w ->
-            val p = w.register("aufholer")
+            val p = w.register("bauer")
             val rules = w.app.game.rules
-            val farms = w.state(p).buildings.filter { it.type == BuildingType.FARM }
-            val plot = farms.first().plot
-            val bonus = Bonuses.catchup(w.balance, true)[BonusKind.prod(Resource.FOOD)]
+            val plot = w.state(p).buildings.single { it.type == BuildingType.FARM }.plot
             val food0 = w.amount(p, Resource.FOOD)
-            w.run {
-                PlayerT.update({ PlayerT.id eq p }) { it[catchupUntil] = T0 + 2 * MS_PER_HOUR }
-                insertTimer(p, TimerKind.BUILD, plot.name, TimerPayload(plot = plot, type = BuildingType.FARM, level = 2), Cost.ZERO, T0, MS_PER_HOUR)
-            }
+            w.run { insertTimer(p, TimerKind.BUILD, plot.name, TimerPayload(plot = plot, type = BuildingType.FARM, level = 2), Cost.ZERO, T0, MS_PER_HOUR) }
             w.clock.time = T0 + 3 * MS_PER_HOUR
-            // 1 h farm 1 with bonus, 1 h farm 2 with bonus, 1 h farm 2 without bonus (other farms 2 h with, 1 h without bonus)
-            val others = farms.drop(1).sumOf { 2 * rules.productionPerHour(BuildingType.FARM, it.level, bonus) + rules.productionPerHour(BuildingType.FARM, it.level) }
-            val expected = food0 + rules.productionPerHour(BuildingType.FARM, 1, bonus) + rules.productionPerHour(BuildingType.FARM, 2, bonus) +
-                rules.productionPerHour(BuildingType.FARM, 2) + others
+            val expected = food0 + rules.productionPerHour(BuildingType.FARM, 1) + 2 * rules.productionPerHour(BuildingType.FARM, 2)
             assertTrue(kotlin.math.abs(expected - w.amount(p, Resource.FOOD)) <= 1, "erwartet $expected, ist ${w.amount(p, Resource.FOOD)}")
         }
     }
@@ -133,9 +120,10 @@ class SystemTest {
             val next = w.app.game.events.all().first { it.type == EventType.DAILY_RESET }.dueAt
             w.clock.time = next
             w.advance(0)
-            assertTrue(w.state(p).shieldUntil > w.clock.now() + 365 * MS_PER_DAY)
+            // Offline shield (E-37): ends 60 days after the last login or at the next login.
+            assertEquals(T0 - 8 * MS_PER_DAY + 60 * MS_PER_DAY, w.state(p).offlineUntil)
             w.run { markActive(p) }
-            assertEquals(0L, w.state(p).shieldUntil)
+            assertEquals(0L, w.state(p).offlineUntil)
         }
     }
 
@@ -149,7 +137,7 @@ class SystemTest {
             val tables = db.newConnection().use { c ->
                 c.createStatement().executeQuery("SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").use { it.next(); it.getInt(1) }
             }
-            assertEquals(29, tables)
+            assertEquals(33, tables)
         } finally {
             dir.deleteRecursively()
         }
@@ -193,8 +181,6 @@ class SystemTest {
             assertEquals("Nachricht entfernt", w.exec { chatHistory(p, "world", null, 50) }.single().text)
             w.exec { adminCommand(admin, AdminCommand.parse("/mute max 30m")!!) }
             expectError(ErrorCode.MUTED, w.tryExec { postChat(p, "world", "Darf ich?") })
-            w.exec { adminCommand(admin, AdminCommand.parse("/shield max 12h")!!) }
-            assertEquals(w.clock.now() + 12 * MS_PER_HOUR, w.state(p).shieldUntil)
             w.exec { adminCommand(admin, AdminCommand.parse("/give max SPEED_8H 3")!!) }
             assertEquals(3, w.exec { ok(itemCount(p, ItemId.SPEED_8H)) })
             w.exec { adminCommand(admin, AdminCommand.parse("/ban max 7d Test")!!) }

@@ -4,6 +4,7 @@ import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.MarchT
 import bayern.kickner.ruinborn.server.db.RallyT
 import bayern.kickner.ruinborn.shared.balance.Cost
+import bayern.kickner.ruinborn.shared.combat.distributeCost
 import bayern.kickner.ruinborn.shared.dto.BattleReport
 import bayern.kickner.ruinborn.shared.dto.ItemCount
 import bayern.kickner.ruinborn.shared.dto.RallyDto
@@ -25,10 +26,10 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 
-data class RallyRow(val id: Long, val allianceId: Long, val leaderId: Long, val targetId: Long, val launchAt: Long, val state: RallyState)
+data class RallyRow(val id: Long, val allianceId: Long, val leaderId: Long, val targetId: Long, val launchAt: Long, val state: RallyState, val versusAlliance: Boolean)
 
 fun rallyRow(id: Long): RallyRow? = RallyT.selectAll().where { RallyT.id eq id }.firstOrNull()?.let {
-    RallyRow(it[RallyT.id], it[RallyT.allianceId], it[RallyT.leaderId], it[RallyT.targetId], it[RallyT.launchAt], it[RallyT.state])
+    RallyRow(it[RallyT.id], it[RallyT.allianceId], it[RallyT.leaderId], it[RallyT.targetId], it[RallyT.launchAt], it[RallyT.state], it[RallyT.versusAlliance])
 }
 
 private fun setRallyState(id: Long, s: RallyState) {
@@ -37,19 +38,20 @@ private fun setRallyState(id: Long, s: RallyState) {
 
 fun rallyMarches(rallyId: Long): List<MarchRow> = allMarches().filter { it.rallyId == rallyId }
 
-/** Valid rally target: zombie nest, or another player's unprotected base outside the alliance. */
-private fun Ctx.rallyTargetProblem(pid: Long, target: MapObjectRow?): ResultFailure? {
+/** Valid rally target: zombie nest, outpost, or another player's unprotected base outside the alliance. */
+private fun Ctx.rallyTargetProblem(pid: Long, target: MapObjectRow?, starting: Boolean): ResultFailure? {
     target ?: return fail(ErrorCode.TARGET_INVALID, "Das Ziel existiert nicht mehr.")
     return when (target.kind) {
         MapObjectKind.NEST -> null
+        MapObjectKind.OUTPOST -> outpostOf(target.id)?.let { outpostProblem(pid, it, starting) }
         MapObjectKind.BASE -> when {
             target.playerId == pid || sameAlliance(pid, target.playerId!!) -> fail(ErrorCode.TARGET_INVALID, "Allianzmitglieder können nicht angegriffen werden.")
             else -> {
                 settle(target.playerId)
-                if (isProtected(target.playerId)) fail(ErrorCode.TARGET_SHIELDED, "Die Basis ist geschützt.") else null
+                if (isProtected(target.playerId)) fail(ErrorCode.TARGET_SHIELDED, "Die Basis ist geschützt.") else levelGapProblem(listOf(pid), target.playerId)
             }
         }
-        else -> fail(ErrorCode.TARGET_INVALID, "Sammelangriffe gehen nur gegen Nester und Spielerbasen.")
+        else -> fail(ErrorCode.TARGET_INVALID, "Sammelangriffe gehen nur gegen Nester, Außenposten und Spielerbasen.")
     }
 }
 
@@ -59,9 +61,11 @@ fun Ctx.createRally(pid: Long, req: RallyRequest): Res<Long> {
     ensure(req.waitMinutes in balance.rally.waitMinutes, ErrorCode.VALIDATION) { "Wartezeit ${balance.rally.waitMinutes.joinString()} Minuten." }?.let { return it }
     ensure(rules.inBounds(req.x, req.y), ErrorCode.VALIDATION) { "Das Feld liegt außerhalb der Karte." }?.let { return it }
     val target = mapObjectAt(req.x, req.y)
-    rallyTargetProblem(pid, target)?.let { return it }
+    rallyTargetProblem(pid, target, starting = true)?.let { return it }
     val army = validateArmy(pid, req.heroId, req.troops).orReturn { return it }
-    if (target!!.kind == MapObjectKind.BASE) endOwnProtection(pid)
+    target!!
+    val outpost = outpostOf(target.id)
+    if (target.kind == MapObjectKind.BASE || outpost?.allianceId != null) endOwnProtection(pid)
     val base = baseOf(pid)!!
     val launch = now + rules.rallyWaitMs(req.waitMinutes)
     val rallyId = RallyT.insert {
@@ -70,10 +74,11 @@ fun Ctx.createRally(pid: Long, req: RallyRequest): Res<Long> {
         it[targetId] = target.id
         it[launchAt] = launch
         it[state] = RallyState.WAITING
+        it[versusAlliance] = outpost?.allianceId != null
     }[RallyT.id]
     insertMarch(pid, MarchKind.RALLY, req.heroId, army, base.x, base.y, base.x, base.y, null, MarchState.WAITING, launch, rallyId = rallyId)
     schedule(EventType.RALLY_LAUNCH, launch, EventPayload(rallyId = rallyId))
-    target.playerId?.let { victim ->
+    rallyVictims(target).forEach { victim ->
         notify(victim, WsEvent.Incoming(0, accountName(pid), MarchKind.RALLY, launch))
         dirty(victim)
     }
@@ -82,6 +87,10 @@ fun Ctx.createRally(pid: Long, req: RallyRequest): Res<Long> {
 }
 
 private fun List<Int>.joinString() = joinToString(", ")
+
+/** Everyone who is warned of a rally: the owner of a base or all members of the alliance that holds an outpost. */
+private fun Ctx.rallyVictims(target: MapObjectRow): List<Long> =
+    target.playerId?.let { listOf(it) } ?: outpostOf(target.id)?.let { holdersOf(it) } ?: emptyList()
 
 fun Ctx.joinRally(pid: Long, rallyId: Long, req: RallyJoinRequest): Res<Long> {
     settle(pid)
@@ -93,13 +102,13 @@ fun Ctx.joinRally(pid: Long, rallyId: Long, req: RallyJoinRequest): Res<Long> {
     val marches = rallyMarches(rallyId)
     ensure(marches.none { it.playerId == pid }, ErrorCode.VALIDATION) { "Du nimmst bereits teil." }?.let { return it }
     ensure(marches.count { it.playerId != r.leaderId } < balance.rally.maxJoiners, ErrorCode.MARCH_LIMIT) { "Der Sammelangriff ist voll." }?.let { return it }
-    rallyTargetProblem(pid, mapObject(r.targetId))?.let { return it }
+    rallyTargetProblem(pid, mapObject(r.targetId), starting = false)?.let { return it }
     val army = validateArmy(pid, req.heroId, req.troops).orReturn { return it }
     val base = baseOf(pid)!!
     val leaderBase = baseOf(r.leaderId)!!
     val arrive = now + travelMs(pid, base.x.toDouble(), base.y.toDouble(), leaderBase.x, leaderBase.y, rules.slowestSecPerTile(army))
     ensure(arrive < r.launchAt, ErrorCode.VALIDATION) { "Dein Marsch käme zu spät an." }?.let { return it }
-    if (mapObject(r.targetId)?.kind == MapObjectKind.BASE) endOwnProtection(pid)
+    if (mapObject(r.targetId)?.kind == MapObjectKind.BASE || r.versusAlliance) endOwnProtection(pid)
     val id = insertMarch(pid, MarchKind.RALLY, req.heroId, army, base.x, base.y, leaderBase.x, leaderBase.y, null, MarchState.OUTBOUND, arrive,
         rallyId = rallyId, hostId = r.leaderId)
     schedule(EventType.MARCH_ARRIVE, arrive, EventPayload(marchId = id))
@@ -136,7 +145,7 @@ fun Ctx.cancelRally(pid: Long, rallyId: Long): Res<Unit> {
             }
         }
     }
-    mapObject(r.targetId)?.playerId?.let { dirty(it) }
+    mapObject(r.targetId)?.let { t -> rallyVictims(t).forEach { dirty(it) } }
     notifyAlliance(r.allianceId)
     return OK
 }
@@ -154,7 +163,15 @@ fun Ctx.onRallyLaunch(rallyId: Long) {
     val leaderMarch = waiting.firstOrNull { it.playerId == r.leaderId }
     val target = mapObject(r.targetId)
     val leaderBase = baseOf(r.leaderId)
-    if (leaderMarch == null || target == null || leaderBase == null) {
+    // Attack limit at departure: the strongest participant counts (E-36).
+    val tooStrong = target?.playerId?.let { victim -> levelGapProblem(waiting.map { it.playerId }, victim) } != null
+    val obstacle = if (tooStrong) LEVEL_GAP_TEXT else target?.let { outpostOf(it.id) }?.let { outpostRallyObsolete(r, waiting, it) }
+    if (obstacle != null) {
+        waiting.map { it.playerId }.distinct().forEach { p ->
+            addReport(p, SystemReport("Sammelangriff abgebrochen", obstacle), "Sammelangriff abgebrochen")
+        }
+    }
+    if (leaderMarch == null || target == null || leaderBase == null || obstacle != null) {
         setRallyState(rallyId, RallyState.CANCELLED)
         waiting.forEach { if (it.playerId == r.leaderId) dissolveMarch(it.id) else startReturn(it.id, it.toX.toDouble(), it.toY.toDouble()) }
         notifyAlliance(r.allianceId)
@@ -179,7 +196,7 @@ fun Ctx.onRallyLaunch(rallyId: Long) {
     }
     setRallyState(rallyId, RallyState.MARCHING)
     schedule(EventType.MARCH_ARRIVE, arrive, EventPayload(marchId = leaderMarch.id, rallyId = rallyId))
-    target.playerId?.let { victim ->
+    rallyVictims(target).forEach { victim ->
         notify(victim, WsEvent.Incoming(leaderMarch.id, accountName(r.leaderId), MarchKind.RALLY, arrive))
         dirty(victim)
     }
@@ -195,53 +212,83 @@ fun Ctx.onRallyArrive(rallyId: Long) {
     if (marches.isEmpty()) return
     marches.forEach { settle(it.playerId) }
     val target = mapObject(r.targetId)?.takeIf { it.x == marches.first().toX && it.y == marches.first().toY }
+    val obsolete = target?.let { outpostOf(it.id) }?.let { outpostRallyObsolete(r, marches, it) }
     val valid = when (target?.kind) {
         MapObjectKind.NEST -> true
-        MapObjectKind.BASE -> validPlayerTarget(r.leaderId, target)
+        MapObjectKind.OUTPOST -> obsolete == null
+        MapObjectKind.BASE -> validPlayerTarget(r.leaderId, target) && levelGapProblem(marches.map { it.playerId }, target.playerId!!) == null
         else -> false
     }
     if (valid.not()) {
-        marches.forEach { targetUnavailable(it) }
+        marches.forEach { targetUnavailable(it, obsolete) }
+        target?.let { t -> rallyVictims(t).forEach { dirty(it) } }
         notifyAlliance(r.allianceId)
         return
     }
     target!!
     marches.map { it.playerId }.distinct().forEach { achievementEvent(it, AchievementKind.RALLY_FIGHT) }
-    if (target.kind == MapObjectKind.BASE) battleBase(marches, target, MarchKind.RALLY) else battleNest(r, marches, target)
+    when (target.kind) {
+        MapObjectKind.BASE -> battleBase(marches, target, MarchKind.RALLY)
+        MapObjectKind.OUTPOST -> {
+            val victims = rallyVictims(target)
+            battleOutpost(r, marches, target)
+            victims.forEach { dirty(it) }
+        }
+        else -> battleNest(r, marches, target)
+    }
     notifyAlliance(r.allianceId)
 }
 
-/** Battle against a nest: full rewards per participant, gifts for all alliance members. */
+/** A nest garrison, the guards of an outpost or a horde. */
+internal fun Ctx.monsterFighter(name: String, level: Int) =
+    Fighter(null, name, null, 0, null, emptyList(), Bonuses.NONE, monster = rules.nest(level), monsterLevel = level)
+
+/** What one participant got: value of the chests and items. */
+internal class NestLoot(val value: Cost, val items: List<ItemCount>)
+
+/** Hands out the loot of a nest: one pot shared by the combat power sent, speed-ups, rare drops and experience for everyone (E-47). */
+internal fun Ctx.shareNestLoot(level: Int, marches: List<MarchRow>, fighters: List<Fighter>): Map<Long, NestLoot> {
+    val reward = rules.nestReward(level)
+    val powers = fighters.map { rules.power(it.troops) }
+    val shares = distributeCost(rules.nestPot(level, powers), powers)
+    return marches.zip(fighters).mapIndexed { i, (m, f) ->
+        val items = listOf(ItemCount(reward.speedupItem, reward.speedups)) + rollDrops(m.playerId, balance.nests.drops)
+        val value = giveChests(m.playerId, shares[i])
+        addItem(m.playerId, reward.speedupItem, reward.speedups)
+        awardXp(f, reward.heroXp)
+        m.playerId to NestLoot(value, items)
+    }.toMap()
+}
+
+/**
+ * Battle against a nest: one pot shared by the combat power sent, a full share for the strongest army (E-47).
+ * Gifts for all alliance members.
+ */
 private fun Ctx.battleNest(r: RallyRow, marches: List<MarchRow>, nest: MapObjectRow) {
     val level = nest.level
     val setup = BattleSetup(vsMonsters = true, wallBonus = 0.0)
     val fighters = marches.map { marchFighter(it) }
     setup.attackers += fighters
-    setup.defenders += Fighter(null, "Zombie-Nest Stufe $level", null, 0, null, emptyList(), Bonuses.NONE, monster = rules.nest(level), monsterLevel = level)
+    setup.defenders += monsterFighter("Zombie-Nest Stufe $level", level)
     val out = fight(setup)
     marches.zip(fighters).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
-    val reward = rules.nestReward(level)
-    val rewardCost = Cost(reward.food, reward.wood, reward.steel)
+    if (out.result.fought) marches.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perRally) }
+    val loot = if (out.attackerWon) shareNestLoot(level, marches, fighters) else emptyMap()
     if (out.attackerWon) {
-        marches.zip(fighters).forEach { (m, f) ->
-            credit(m.playerId, rewardCost)
-            addItem(m.playerId, reward.speedupItem, reward.speedups)
-            awardXp(f, reward.heroXp)
-            achievementValue(m.playerId, AchievementKind.NEST_LEVEL, level.toLong())
-        }
+        marches.forEach { achievementValue(it.playerId, AchievementKind.NEST_LEVEL, level.toLong()) }
         MapObjectT.deleteWhere { MapObjectT.id eq nest.id }
         removedObjects += nest.id
         giveAllianceGifts(r.allianceId, level)
     }
-    val drops = if (out.attackerWon) listOf(ItemCount(reward.speedupItem, reward.speedups)) else emptyList()
     val report = BattleReport(
         at = now, x = nest.x, y = nest.y, marchKind = MarchKind.RALLY, targetKind = MapObjectKind.NEST, targetLevel = level,
         isAttacker = true, won = out.attackerWon, attackerWon = out.attackerWon, fought = out.result.fought, rounds = out.result.rounds,
         attackers = fighters.map { it.toReport() }, defenders = out.defenders.map { it.toReport() },
-        drops = drops, rewards = if (out.attackerWon) rewardCost else Cost.ZERO,
     )
     marches.map { it.playerId }.distinct().forEach { pid ->
-        addReport(pid, report, if (out.attackerWon) "Nest Stufe $level besiegt" else "Niederlage gegen Nest Stufe $level")
+        // Everyone sees their own share and drops in their copy of the report.
+        val own = report.copy(drops = loot[pid]?.items ?: emptyList(), rewards = loot[pid]?.value ?: Cost.ZERO)
+        addReport(pid, own, if (out.attackerWon) "Nest Stufe $level besiegt" else "Niederlage gegen Nest Stufe $level")
     }
     marches.forEach { startReturn(it.id, nest.x.toDouble(), nest.y.toDouble()) }
 }
@@ -257,7 +304,12 @@ fun Ctx.alliRallies(pid: Long): List<RallyDto> {
             val marches = rallyMarches(r.id)
             RallyDto(
                 id = r.id, allianceId = r.allianceId, leaderId = r.leaderId, leaderName = accountName(r.leaderId), targetId = t.id,
-                targetKind = t.kind, targetName = if (t.kind == MapObjectKind.BASE) accountName(t.playerId!!) else "Zombie-Nest",
+                targetKind = t.kind,
+                targetName = when (t.kind) {
+                    MapObjectKind.BASE -> accountName(t.playerId!!)
+                    MapObjectKind.OUTPOST -> outpostOf(t.id)?.let { siteOf(it).name } ?: "Außenposten"
+                    else -> "Zombie-Nest"
+                },
                 targetLevel = t.level, x = t.x, y = t.y, launchAt = r.launchAt, state = r.state,
                 participants = marches.map { RallyParticipantDto(it.playerId, accountName(it.playerId), it.id, it.units, it.state, it.arriveAt) },
                 arriveAt = if (r.state == RallyState.MARCHING) marches.firstOrNull()?.arriveAt else null,

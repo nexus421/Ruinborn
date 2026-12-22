@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.server
 
+import bayern.kickner.ruinborn.server.api.ProxyGuard
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -12,6 +13,11 @@ data class ServerConfig(
     val bindHost: String = "127.0.0.1",
     val port: Int = 8080,
     val publicUrl: String = "http://localhost:8080",
+    /**
+     * IP of the reverse proxy (E-30). Only it gets in, and only its `X-Forwarded-For` counts. `null` turns the
+     * check off and is meant for local development only.
+     */
+    val proxy: String? = "127.0.0.1",
     val dbPath: String,
     val balancePath: String,
     val backupDir: String,
@@ -26,7 +32,8 @@ data class ServerConfig(
     val backupTime: String = "03:30",
     val cleanupTime: String = "03:45",
     val minClientVersion: Int = 1,
-    val latestClientVersion: Int = 1,
+    /** Absent means the versionCode of this server build, see [effectiveLatestClientVersion] (E-31). */
+    val latestClientVersion: Int? = null,
     val logLevel: String = "INFO",
     val devMode: Boolean = false,
     /**
@@ -34,10 +41,15 @@ data class ServerConfig(
      * no longer match. Tests use a small value to keep run times short.
      */
     val passwordIterations: Int = 100_000,
+    /** File with the server rules (E-43). Without it the built-in default text applies. */
+    val rulesPath: String? = null,
 ) {
     val zone: ZoneId get() = ZoneId.of(timezone)
     val resetTime: LocalTime get() = LocalTime.parse(dailyResetTime)
     val apkUrl: String get() = publicUrl.trimEnd('/') + "/download/ruinborn.apk"
+
+    /** Newest client version. Server and apps are always released together (E-31). */
+    val effectiveLatestClientVersion: Int get() = latestClientVersion ?: ServerBuildInfo.VERSION_CODE
 
     /** Validates the configuration and returns all problems. */
     fun problems(): List<String> = buildList {
@@ -47,7 +59,8 @@ data class ServerConfig(
         if (gameSpeed <= 0.0) add("gameSpeed muss > 0 sein")
         if (backupKeep <= 0) add("backupKeep muss > 0 sein")
         if (passwordIterations <= 0) add("passwordIterations muss > 0 sein")
-        if (minClientVersion > latestClientVersion) add("minClientVersion darf nicht größer als latestClientVersion sein")
+        if (minClientVersion > effectiveLatestClientVersion) add("minClientVersion darf nicht größer als latestClientVersion ($effectiveLatestClientVersion) sein")
+        if (proxy != null && ProxyGuard.parseIp(proxy) == null) add("proxy muss eine IP-Adresse sein: $proxy")
         runCatching { ZoneId.of(timezone) }.onFailure { add("timezone ungültig: $timezone") }
         listOf("dailyResetTime" to dailyResetTime, "backupTime" to backupTime, "cleanupTime" to cleanupTime).forEach { (k, v) ->
             runCatching { LocalTime.parse(v) }.onFailure { add("$k ungültig: $v") }

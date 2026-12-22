@@ -133,7 +133,7 @@ fun Ctx.marchFighter(m: MarchRow, reinforcement: Boolean = false): Fighter {
     val h = m.hero?.let { hero(m.playerId, it) }
     return Fighter(
         m.playerId, accountName(m.playerId), m.hero, h?.level ?: 0, m.id, m.troops,
-        Bonuses.research(balance, researchLevels(m.playerId)) + heroBonus(m.playerId, m.hero), reinforcement,
+        playerBonuses(m.playerId) + heroBonus(m.playerId, m.hero), reinforcement,
     )
 }
 
@@ -146,7 +146,7 @@ fun Ctx.homeFighter(pid: Long): Fighter {
     val h = defenseHero(pid)
     return Fighter(
         pid, accountName(pid), h?.hero, h?.level ?: 0, null, homeTroops(pid),
-        Bonuses.research(balance, researchLevels(pid)) + (h?.let { Bonuses.hero(balance, it.hero, it.level) } ?: Bonuses.NONE),
+        playerBonuses(pid) + (h?.let { Bonuses.hero(balance, it.hero, it.level) } ?: Bonuses.NONE),
     )
 }
 

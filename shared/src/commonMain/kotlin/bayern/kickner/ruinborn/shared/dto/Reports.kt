@@ -67,8 +67,13 @@ data class BattleReport(
     val defenders: List<BattleParticipant>,
     val loot: Cost = Cost.ZERO,
     val drops: List<ItemCount> = emptyList(),
+    /** Loot from monsters, handed out as supply chests. */
     val rewards: Cost = Cost.ZERO,
     val againstGatherer: Boolean = false,
+    /** Lucky find: the chests were worth several times the usual amount (E-47). */
+    val lucky: Boolean = false,
+    /** Name of the outpost (E-55). */
+    val targetName: String? = null,
 ) : ReportPayload()
 
 @Serializable

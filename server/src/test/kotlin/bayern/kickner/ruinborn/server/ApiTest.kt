@@ -4,7 +4,9 @@ import bayern.kickner.ruinborn.shared.ApiJson
 import bayern.kickner.ruinborn.shared.Headers
 import bayern.kickner.ruinborn.shared.dto.ChatPostResponse
 import bayern.kickner.ruinborn.shared.dto.ErrorDto
+import bayern.kickner.ruinborn.shared.dto.OutpostsDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
+import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.TokenResponse
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.ErrorCode
@@ -26,6 +28,8 @@ import io.ktor.server.testing.testApplication
 import io.ktor.websocket.Frame
 import io.ktor.websocket.readText
 import kotlinx.coroutines.withTimeout
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -52,11 +56,39 @@ class ApiTest {
             requestId?.let { header(Headers.REQUEST_ID, it) }
         }
 
-    private suspend fun HttpClient.register(name: String, code: String = "code"): HttpResponse =
-        postJson("/api/auth/register", """{"username":"$name","password":"geheim123","inviteCode":"$code"}""")
+    private suspend fun HttpClient.register(name: String, code: String = "code", rules: Boolean = true): HttpResponse =
+        postJson("/api/auth/register", """{"username":"$name","password":"geheim123","inviteCode":"$code","rulesAccepted":$rules}""")
 
     private suspend fun HttpResponse.error(): ErrorDto = ApiJson.decodeFromString(ErrorDto.serializer(), bodyAsText())
     private suspend fun HttpResponse.token(): String = ApiJson.decodeFromString(TokenResponse.serializer(), bodyAsText()).token
+
+    @Test
+    fun registerWithoutAcceptingRulesFails() = api {
+        val r = client.register("max", rules = false)
+        assertEquals(ErrorCode.VALIDATION, r.error().code)
+        assertTrue(r.error().message.contains("Serverregeln"))
+        assertEquals(HttpStatusCode.OK, client.register("max").status)
+    }
+
+    @Test
+    fun anyCommandCountsAsActivity() = api {
+        val token = client.register("max").token()
+        val pid = w.exec { bayern.kickner.ruinborn.server.engine.ok(bayern.kickner.ruinborn.server.engine.accountByName("max")!!.id) }
+        w.run {
+            bayern.kickner.ruinborn.server.db.PlayerT.update({ bayern.kickner.ruinborn.server.db.PlayerT.id eq pid }) {
+                it[offlineUntil] = w.clock.now() + 1_000_000
+                it[lastActiveAt] = 0
+            }
+        }
+        client.postJson("/api/reports/read-all", "{}", token)
+        assertEquals(0L, w.state(pid).offlineUntil)
+    }
+
+    @Test
+    fun rulesEndpointServesDefaultText() = api {
+        val text = ApiJson.decodeFromString(RulesDto.serializer(), client.get("/api/rules").bodyAsText()).text
+        assertTrue(text.startsWith("Serverregeln"), text.take(40))
+    }
 
     @Test
     fun publicEndpoints() = api {
@@ -133,6 +165,17 @@ class ApiTest {
             header(HttpHeaders.IfNoneMatch, etag)
         }
         assertEquals(HttpStatusCode.NotModified, again.status)
+    }
+
+    @Test
+    fun outpostEndpoints() = api {
+        assertEquals(HttpStatusCode.Unauthorized, client.get("/api/outposts").status)
+        val token = client.register("max").token()
+        val r = client.get("/api/outposts") { header("Authorization", "Bearer $token") }
+        assertEquals(9, ApiJson.decodeFromString(OutpostsDto.serializer(), r.bodyAsText()).outposts.size)
+        assertEquals(ErrorCode.NOT_IN_ALLIANCE, client.postJson("/api/outposts/1/give-up", "{}", token).error().code)
+        assertEquals(ErrorCode.NOT_IN_ALLIANCE, client.postJson("/api/outposts/garrison/7/send-home", "{}", token).error().code)
+        assertEquals(HttpStatusCode.NotFound, client.postJson("/api/outposts/x/give-up", "{}", token).status)
     }
 
     @Test

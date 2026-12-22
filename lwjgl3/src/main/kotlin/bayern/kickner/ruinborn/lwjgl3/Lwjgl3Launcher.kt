@@ -1,6 +1,5 @@
 package bayern.kickner.ruinborn.lwjgl3
 
-import bayern.kickner.ruinborn.client.BuildInfo
 import bayern.kickner.ruinborn.client.LaunchOptions
 import bayern.kickner.ruinborn.client.RuinbornGame
 import com.badlogic.gdx.backends.lwjgl3.Lwjgl3Application
@@ -18,7 +17,7 @@ import io.ktor.client.engine.cio.CIO
 fun main(args: Array<String>) {
     fun arg(name: String) = args.indexOf(name).takeIf { it >= 0 }?.let { args.getOrNull(it + 1) }
     val options = LaunchOptions(
-        serverUrl = arg("--server") ?: BuildInfo.SERVER_URL,
+        serverUrl = arg("--server"),
         profile = arg("--profile") ?: "",
         autoLogin = arg("--login")?.split(":", limit = 2)?.takeIf { it.size == 2 }?.let { it[0] to it[1] },
         autoRegisterInvite = arg("--register"),

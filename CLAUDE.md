@@ -11,6 +11,7 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 | `client` | Kotlin Multiplatform (`jvm`), `commonMain` only | `ApiClient` (Ktor), `GameSocket`, `GameClient`, `GameState` |
 | `core` | Kotlin/JVM 17 | libGDX client: screens, HUD, dialogs, rendering, assets |
 | `lwjgl3` | Kotlin/JVM 25 | desktop launcher (Ktor engine CIO) |
+| `desktop` | no sources | packages `lwjgl3` per OS with bundled Java (Compose Multiplatform Gradle plugin, E-32) |
 | `android` | Android (AGP 9, JVM 17) | Android launcher (Ktor engine OkHttp), manifest, icons. Only included if an Android SDK is found |
 | `server` | Kotlin/JVM 25 | Ktor server, single-writer engine, SQLite/Exposed, jobs, admin, simulation |
 | `tools` | Kotlin/JVM 25 | `packTextures`, `generateFonts` |
@@ -21,13 +22,17 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 - Style: `runCatching` instead of `try/catch`, `.not()` instead of `!`, sealed classes against invalid states.
 - Server: expected errors are `ResultOf2<T, GameError>` (KotNexLib). Helpers `ok()`, `fail()`, `ensure(...)?.let { return it }`, `orReturn { return it }`.
 - Game logic consists of extension functions on `Ctx` (one engine transaction). Never call engine commands from inside the engine.
-- Every game number lives in `shared/balance/balance.json` (embedded as `DefaultBalance.JSON`). No numbers in code.
+- Every game number lives in `shared/balance/balance.json` (embedded as `DefaultBalance.JSON`). No numbers in code. The `balance.json` of a server
+  and `dev/balance.json` only hold values that differ from it (E-59).
 - Time only via `Clock` (tests: `ManualClock`), randomness only via the injected `Random`.
 - `commonMain` contains no `java.*` imports.
 - New DTO fields always get a default value (older clients ignore unknown fields).
 - Dialogs: after `close()`, `stage` is null. Store it in a variable first if another dialog is opened afterwards.
 - All client texts live in `assets/i18n/strings.properties` (German). The test `AssetsTest` checks that every key used exists.
 - KDoc, comments and documentation are written in English. The concept and in-game texts stay German.
+- Version: only `ruinborn.versionName` in `gradle.properties`. `versionCode` is computed from it (E-31), never add it by hand.
+- Server access goes through the reverse proxy (`proxy` in `config.json`, `ProxyGuard`, E-30). The client's session token is bound to the server address (`ServerSelection`, E-29).
+- `deploy/install.sh` installs and updates servers. Change it only together with `deploy/test/scenarios.sh` and run `deploy/test/run.sh`.
 - Migrations: new file `server/src/main/resources/db/V00N__….sql` and an entry in `db/index.txt`. Never change `V001` once a server runs with it.
 
 ## Common commands
@@ -38,5 +43,8 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 ./gradlew :lwjgl3:run                                   # desktop client
 ./gradlew :android:installDebug -Pruinborn.androidServerUrl=http://10.0.2.2:8080   # app in the emulator
 ./gradlew :server:runSim                                # balancing simulation → sim-result.csv
+python3 tools/balance/longrun.py                        # years to HQ 100, estimated from balance.json
 python3 tools/sprites/generate.py && ./gradlew :tools:packTextures   # regenerate and pack sprites
+./gradlew :desktop:packageDistributionForCurrentOS      # desktop package for this OS with bundled Java
+deploy/test/run.sh                                      # install script scenarios in Debian 13 containers (Docker)
 ```

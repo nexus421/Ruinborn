@@ -30,7 +30,7 @@ dependencyResolutionManagement {
 
 rootProject.name = "ruinborn"
 
-include("shared", "client", "core", "lwjgl3", "server", "tools")
+include("shared", "client", "core", "lwjgl3", "desktop", "server", "tools")
 
 // The Android app is only built if an Android SDK is found (ANDROID_HOME, local.properties or
 // ~/Android/Sdk). This keeps the server and desktop client buildable without an SDK.

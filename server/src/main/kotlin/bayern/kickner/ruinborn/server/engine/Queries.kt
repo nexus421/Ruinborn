@@ -87,7 +87,7 @@ private fun Ctx.allianceSummary(row: org.jetbrains.exposed.v1.core.ResultRow, vi
     val requested = viewer != null && AllianceRequestT.selectAll().where { (AllianceRequestT.allianceId eq id) and (AllianceRequestT.playerId eq viewer) }.empty().not()
     return AllianceSummaryDto(
         id, row[AllianceT.name], row[AllianceT.tag], members.size, members.sumOf { powerOf(it.playerId) }, row[AllianceT.joinMode],
-        accountName(row[AllianceT.leaderId]), requested,
+        accountName(row[AllianceT.leaderId]), requested, memberLimit(id),
     )
 }
 
@@ -103,7 +103,10 @@ fun Ctx.allianceDetail(viewer: Long, id: Long): Res<AllianceDetailDto> {
         val p = playerOrNull(m.playerId)
         AllianceMemberDto(m.playerId, accountName(m.playerId), m.rank, powerOf(m.playerId), hqOf(m.playerId), p?.lastActiveAt ?: 0, p?.frame ?: balance.cosmetics.defaultFrame)
     }.sortedWith(compareBy<AllianceMemberDto> { it.rank.ordinal }.thenByDescending { it.power })
-    return ok(AllianceDetailDto(allianceSummary(row, viewer), row[AllianceT.description], row[AllianceT.createdAt], members))
+    return ok(AllianceDetailDto(
+        allianceSummary(row, viewer), row[AllianceT.description], row[AllianceT.createdAt], members,
+        allianceTechDtos(row[AllianceT.id]), memberLimit(row[AllianceT.id]),
+    ))
 }
 
 fun Ctx.allianceRequests(pid: Long): Res<List<AllianceRequestDto>> {

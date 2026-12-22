@@ -7,6 +7,8 @@ import java.util.PriorityQueue
 enum class EventType(val recurring: Boolean = false) {
     MARCH_ARRIVE, MARCH_HOME, GATHER_END, RALLY_LAUNCH, SHIELD_END,
     SPAWN(true), DAILY_RESET(true), BACKUP(true), CLEANUP(true),
+    /** Weekly attack on the outposts (E-55). */
+    HORDE(true),
 }
 
 @Serializable

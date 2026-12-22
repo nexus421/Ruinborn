@@ -37,7 +37,7 @@ kotlin {
 tasks.withType<JavaCompile>().configureEach { options.release = 17 }
 
 // The default balance file is the single source of all game numbers. It is embedded as a constant
-// so tests, server (writes it to balancePath on first start) and simulation use the same values
+// so tests, server (own values from balancePath are merged over it) and simulation use the same values
 // without platform-specific resource loading.
 val generateDefaultBalance = tasks.register("generateDefaultBalance") {
     val input = layout.projectDirectory.file("balance/balance.json")

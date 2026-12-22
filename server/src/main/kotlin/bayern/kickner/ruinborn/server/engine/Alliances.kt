@@ -46,6 +46,12 @@ fun Ctx.notifyAlliance(allianceId: Long?) {
     allianceMembers(allianceId).forEach { notify(it.playerId, WsEvent.AllianceChanged); dirty(it.playerId) }
 }
 
+/** Name or alliance of a player changed: base and marches on the map show both. */
+fun Ctx.refreshOnMap(pid: Long) {
+    changedObjects += listOfNotNull(baseOf(pid)?.id)
+    changedMarches += marchesOf(pid).map { it.id }
+}
+
 private fun Ctx.addMember(pid: Long, allianceId: Long, rank: AllianceRank) {
     AllianceMemberT.insert {
         it[playerId] = pid
@@ -55,7 +61,7 @@ private fun Ctx.addMember(pid: Long, allianceId: Long, rank: AllianceRank) {
     }
     AllianceRequestT.deleteWhere { AllianceRequestT.playerId eq pid }
     achievementEvent(pid, AchievementKind.ALLIANCE_JOINED)
-    changedObjects += listOfNotNull(baseOf(pid)?.id)
+    refreshOnMap(pid)
     notifyAlliance(allianceId)
 }
 
@@ -96,7 +102,7 @@ fun Ctx.joinAlliance(pid: Long, allianceId: Long): Res<Unit> {
     checkCanJoin(pid)?.let { return it }
     val a = AllianceT.selectAll().where { AllianceT.id eq allianceId }.firstOrNull() ?: return fail(ErrorCode.NOT_FOUND, "Allianz nicht gefunden.")
     ensure(hqOf(pid) >= balance.alliance.joinMinHq, ErrorCode.REQUIREMENT_NOT_MET) { "Beitritt ab HQ ${balance.alliance.joinMinHq}." }?.let { return it }
-    ensure(allianceMembers(allianceId).size < balance.alliance.maxMembers, ErrorCode.ALLIANCE_FULL) { "Die Allianz ist voll." }?.let { return it }
+    ensure(allianceMembers(allianceId).size < memberLimit(allianceId), ErrorCode.ALLIANCE_FULL) { "Die Allianz ist voll." }?.let { return it }
     if (a[AllianceT.joinMode] == JoinMode.OPEN) addMember(pid, allianceId, AllianceRank.MEMBER)
     else {
         AllianceRequestT.insertIgnore {
@@ -110,7 +116,7 @@ fun Ctx.joinAlliance(pid: Long, allianceId: Long): Res<Unit> {
     return OK
 }
 
-private fun Ctx.requireRank(pid: Long, vararg ranks: AllianceRank): Res<MembershipRow> {
+internal fun Ctx.requireRank(pid: Long, vararg ranks: AllianceRank): Res<MembershipRow> {
     val m = membership(pid) ?: return fail(ErrorCode.NOT_IN_ALLIANCE, "Du bist in keiner Allianz.")
     ensure(m.rank in ranks, ErrorCode.FORBIDDEN) { "Dafür fehlt dir das Recht." }?.let { return it }
     return ok(m)
@@ -134,25 +140,26 @@ fun Ctx.answerRequest(pid: Long, applicant: Long, accept: Boolean): Res<Unit> {
     AllianceRequestT.deleteWhere { (allianceId eq m.allianceId) and (playerId eq applicant) }
     if (accept) {
         checkCanJoin(applicant)?.let { return it }
-        ensure(allianceMembers(m.allianceId).size < balance.alliance.maxMembers, ErrorCode.ALLIANCE_FULL) { "Die Allianz ist voll." }?.let { return it }
+        settle(applicant)
+        ensure(allianceMembers(m.allianceId).size < memberLimit(m.allianceId), ErrorCode.ALLIANCE_FULL) { "Die Allianz ist voll." }?.let { return it }
         addMember(applicant, m.allianceId, AllianceRank.MEMBER)
     } else notifyAlliance(m.allianceId)
     dirty(applicant)
     return OK
 }
 
-/** Consequences of leaving (concept section 9): reinforcements and waiting rally marches return home, gifts expire. */
-private fun Ctx.leaveEffects(pid: Long, allianceId: Long) {
-    val base = baseOf(pid)
+/** Consequences of leaving (concept section 9): reinforcements, garrisons and waiting rally marches return home, gifts expire. */
+internal fun Ctx.leaveEffects(pid: Long, allianceId: Long) {
+    // Production up to now still counts with the alliance bonus (E-39).
+    settle(pid)
     allMarches().forEach { mr ->
         val own = mr.playerId == pid
         when {
-            own && mr.kind == MarchKind.REINFORCE && (mr.state == MarchState.OUTBOUND || mr.state == MarchState.STATIONED) -> {
+            own && (mr.kind == MarchKind.REINFORCE || mr.kind == MarchKind.GARRISON) && (mr.state == MarchState.OUTBOUND || mr.state == MarchState.STATIONED) ||
+                mr.kind == MarchKind.REINFORCE && mr.hostId == pid -> {
                 val (x, y) = mr.positionAt(now)
                 startReturn(mr.id, x, y, if (mr.state == MarchState.OUTBOUND) now - mr.departAt else null)
             }
-            mr.kind == MarchKind.REINFORCE && mr.hostId == pid && mr.playerId != pid ->
-                startReturn(mr.id, (base?.x ?: mr.toX).toDouble(), (base?.y ?: mr.toY).toDouble(), if (mr.state == MarchState.OUTBOUND) now - mr.departAt else null)
             own && mr.kind == MarchKind.RALLY && mr.rallyId != null && (mr.state == MarchState.WAITING || (mr.state == MarchState.OUTBOUND && mr.hostId != null)) -> {
                 val rally = rallyRow(mr.rallyId)
                 if (rally != null && rally.leaderId == pid) cancelRally(pid, rally.id)
@@ -164,7 +171,7 @@ private fun Ctx.leaveEffects(pid: Long, allianceId: Long) {
     AllianceGiftT.deleteWhere { (playerId eq pid) and (claimed eq false) }
     AllianceMemberT.deleteWhere { playerId eq pid }
     PlayerT.update({ PlayerT.id eq pid }) { it[allianceBlockUntil] = now + rules.hoursMs(balance.alliance.joinBlockHours) }
-    changedObjects += listOfNotNull(base?.id)
+    refreshOnMap(pid)
     notify(pid, WsEvent.AllianceChanged)
     dirty(pid)
     notifyAlliance(allianceId)
@@ -185,10 +192,11 @@ fun Ctx.disbandAlliance(pid: Long): Res<Unit> {
     return leaveAlliance(pid)
 }
 
-private fun Ctx.deleteAlliance(allianceId: Long) {
+internal fun Ctx.deleteAlliance(allianceId: Long) {
     RallyT.selectAll().where { (RallyT.allianceId eq allianceId) and (RallyT.state eq RallyState.WAITING) }.forEach { r ->
         cancelRally(r[RallyT.leaderId], r[RallyT.id])
     }
+    outpostsOf(allianceId).forEach { setOutpostOwner(it, null) }
     AllianceRequestT.deleteWhere { AllianceRequestT.allianceId eq allianceId }
     AllianceT.deleteWhere { AllianceT.id eq allianceId }
 }
@@ -225,7 +233,7 @@ fun Ctx.manageMember(pid: Long, target: Long, action: String): Res<Unit> {
     return OK
 }
 
-private fun setRank(pid: Long, rank: AllianceRank) {
+internal fun setRank(pid: Long, rank: AllianceRank) {
     AllianceMemberT.update({ AllianceMemberT.playerId eq pid }) { it[AllianceMemberT.rank] = rank }
 }
 
@@ -260,6 +268,11 @@ fun Ctx.requestHelp(pid: Long, timerId: Long): Res<Unit> {
     return OK
 }
 
+/** A timer with a help request is gone: the others no longer see it. */
+fun Ctx.endHelpRequest(t: TimerRow) {
+    if (t.helpMax > 0) notifyAlliance(allianceIdOf(t.playerId))
+}
+
 private fun Ctx.helpableTimers(pid: Long, settleOwners: Boolean): List<TimerRow> {
     val m = membership(pid) ?: return emptyList()
     val helped = TimerHelpT.selectAll().where { TimerHelpT.helperId eq pid }.map { it[TimerHelpT.timerId] }.toSet()
@@ -287,6 +300,7 @@ fun Ctx.helpAll(pid: Long): Res<Int> {
     }
     if (list.isNotEmpty()) {
         addDaily(pid, DailyTask.COMRADE, list.size.toLong())
+        addBadges(pid, balance.badges.perHelp * list.size)
         notifyAlliance(m.allianceId)
     }
     dirty(pid)

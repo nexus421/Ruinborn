@@ -4,6 +4,8 @@ import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.ui.Ui
 import bayern.kickner.ruinborn.client.ui.tr
+import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -81,6 +83,8 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         refresh()
         stage.addActor(this)
         layoutIn(stage)
+        // Otherwise the on-screen keyboard of a text field behind the dialog would stay open and cover it.
+        Gdx.input.setOnscreenKeyboardVisible(false)
         stage.keyboardFocus = this
         game.openDialogs += this
         return this
@@ -91,7 +95,8 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
      * once wrapping texts know their width, so lay out with maximum height first, then measure.
      */
     fun layoutIn(stage: Stage) {
-        val maxH = stage.height - 300f
+        val keyboard = game.keyboardTop(stage)
+        val maxH = if (keyboard > 0f) (stage.height - keyboard - 90f).coerceAtLeast(220f) else stage.height - 300f
         setSize(stage.width - 32f, maxH)
         validate()
         content.width = scroll.width
@@ -99,9 +104,19 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         content.validate()
         val wanted = content.prefHeight + padTop + padBottom + 8f
         height = wanted.coerceIn(220f, maxH)
-        setPosition((stage.width - width) / 2, (stage.height - height) / 2 + 10f)
+        setPosition((stage.width - width) / 2, (stage.height + keyboard - height) / 2 + 10f)
         invalidateHierarchy()
         validate()
+    }
+
+    /** Moves the dialog above the on-screen keyboard and keeps the field being typed in visible. */
+    fun onKeyboardHeight() {
+        val st = stage ?: return
+        layoutIn(st)
+        val field = st.keyboardFocus?.takeIf { it.isDescendantOf(content) } ?: return
+        val pos = field.localToActorCoordinates(content, Vector2())
+        scroll.scrollTo(pos.x, pos.y, field.width, field.height)
+        scroll.updateVisualScroll()
     }
 
     /** Called after closing (e.g. to clear a selection on the map). */
@@ -113,7 +128,7 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         val focus = stage?.keyboardFocus
         if (focus != null && focus.isDescendantOf(this)) {
             stage.keyboardFocus = null
-            com.badlogic.gdx.Gdx.input.setOnscreenKeyboardVisible(false)
+            Gdx.input.setOnscreenKeyboardVisible(false)
         }
         remove()
         onClosed()

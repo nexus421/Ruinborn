@@ -8,6 +8,7 @@ import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.VersionInfo
 import bayern.kickner.ruinborn.shared.dto.WsEvent
+import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.rules.Rules
 
 /** Map data on the client, quick to update by ID. */
@@ -20,6 +21,8 @@ data class MapData(
     /** Object on a tile (each tile holds at most one object). */
     val byTile: Map<Pair<Int, Int>, MapObjectDto> by lazy { objects.values.associateBy { it.x to it.y } }
 
+    val outposts: List<MapObjectDto> by lazy { objects.values.filter { it.kind == MapObjectKind.OUTPOST } }
+
     fun apply(e: WsEvent.MapChanged): MapData = copy(
         objects = (objects - e.removedObjectIds.toSet()) + e.objects.associateBy { it.id },
         marches = (marches - e.removedMarchIds.toSet()) + e.marches.associateBy { it.id },
@@ -29,6 +32,19 @@ data class MapData(
         fun of(s: MapSnapshot) = MapData(s.width, s.height, s.objects.associateBy { it.id }, s.marches.associateBy { it.id })
     }
 }
+
+/** Tile in the territory of a held outpost. [edge]: at least one neighbour lies outside. */
+data class TerritoryTile(val outpost: MapObjectDto, val edge: Boolean)
+
+/** All tiles that belong to an alliance (E-55). Outposts of the zombies have no territory. */
+fun MapData.territory(rules: Rules): Map<Pair<Int, Int>, TerritoryTile> = outposts.filter { it.allianceId != null }.flatMap { o ->
+    val radius = rules.outpostLevel(rules.outpostSite(o.site) ?: return@flatMap emptyList()).radius
+    val r = radius.toInt()
+    fun inside(x: Int, y: Int) = rules.distance(x, y, o.x, o.y) <= radius
+    (o.x - r..o.x + r).flatMap { x -> (o.y - r..o.y + r).map { y -> x to y } }
+        .filter { (x, y) -> x in 0 until width && y in 0 until height && inside(x, y) }
+        .map { (x, y) -> (x to y) to TerritoryTile(o, listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).any { (nx, ny) -> inside(nx, ny).not() }) }
+}.toMap()
 
 /**
  * Immutable app state. Only replaced on the render thread (concept section 12).

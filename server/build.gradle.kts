@@ -51,6 +51,33 @@ dependencies {
     testImplementation(libs.ktor.client.websockets)
 }
 
+// Generates ServerBuildInfo.kt with the computed versionCode (default of latestClientVersion, E-31).
+val generateServerBuildInfo = tasks.register("generateServerBuildInfo") {
+    val versionCode = rootProject.extra["ruinbornVersionCode"] as Int
+    val versionName = providers.gradleProperty("ruinborn.versionName")
+    inputs.property("versionCode", versionCode)
+    inputs.property("versionName", versionName)
+    val output = layout.buildDirectory.dir("generated/buildinfo")
+    outputs.dir(output)
+    doLast {
+        val file = output.get().file("bayern/kickner/ruinborn/server/ServerBuildInfo.kt").asFile
+        file.parentFile.mkdirs()
+        file.writeText(
+            """
+            |// GENERATED from gradle.properties. Do not edit by hand.
+            |package bayern.kickner.ruinborn.server
+            |
+            |/** Version of this server build. */
+            |object ServerBuildInfo {
+            |    const val VERSION_CODE: Int = $versionCode
+            |    const val VERSION_NAME: String = "${versionName.get()}"
+            |}
+            |""".trimMargin()
+        )
+    }
+}
+sourceSets.main { kotlin.srcDir(generateServerBuildInfo) }
+
 tasks.named<JavaExec>("run") {
     workingDir = rootProject.projectDir
 }

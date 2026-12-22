@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.server.db
 
 import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.AllianceRank
+import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.DailyTask
@@ -43,6 +44,7 @@ object AccountT : Table("account") {
     val createdAt = long("created_at")
     val lastLoginAt = long("last_login_at")
     val bannedUntil = long("banned_until")
+    val bannedAt = long("banned_at")
     val banReason = text("ban_reason").nullable()
     val mutedUntil = long("muted_until")
     override val primaryKey = PrimaryKey(id)
@@ -64,7 +66,6 @@ object PlayerT : Table("player") {
     val resAt = long("res_at")
     val protectionUntil = long("protection_until")
     val shieldUntil = long("shield_until")
-    val catchupUntil = long("catchup_until")
     val lastActiveAt = long("last_active_at")
     val maxZombieLevel = integer("max_zombie_level")
     val zombiesDefeated = long("zombies_defeated")
@@ -72,6 +73,12 @@ object PlayerT : Table("player") {
     val skin = enumerationByName("skin", ENUM_LEN, Cosmetic::class)
     val frame = enumerationByName("frame", ENUM_LEN, Cosmetic::class)
     val allianceBlockUntil = long("alliance_block_until")
+    val offlineUntil = long("offline_until")
+    val badges = long("badges")
+    val donationDay = text("donation_day")
+    val donations = integer("donations")
+    val badgeDay = text("badge_day")
+    val combatBadges = long("combat_badges")
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -179,6 +186,7 @@ object RallyT : Table("rally") {
     val targetId = long("target_id")
     val launchAt = long("launch_at")
     val state = enumerationByName("state", ENUM_LEN, RallyState::class)
+    val versusAlliance = bool("versus_alliance").default(false)
     override val primaryKey = PrimaryKey(id)
 }
 
@@ -206,6 +214,38 @@ object AllianceRequestT : Table("alliance_request") {
     val playerId = long("player_id")
     val createdAt = long("created_at")
     override val primaryKey = PrimaryKey(allianceId, playerId)
+}
+
+object AllianceTechT : Table("alliance_tech") {
+    val allianceId = long("alliance_id")
+    val category = enumerationByName("category", ENUM_LEN, AllianceTech::class)
+    val level = integer("level")
+    val progress = integer("progress")
+    override val primaryKey = PrimaryKey(allianceId, category)
+}
+
+object OutpostT : Table("outpost") {
+    val site = integer("site")
+    val objectId = long("object_id")
+    val allianceId = long("alliance_id").nullable()
+    val heldSince = long("held_since")
+    val hordes = integer("hordes")
+    override val primaryKey = PrimaryKey(site)
+}
+
+object OutpostLockT : Table("outpost_lock") {
+    val site = integer("site")
+    val allianceId = long("alliance_id")
+    val until = long("until")
+    override val primaryKey = PrimaryKey(site, allianceId)
+}
+
+object ShopPurchaseT : Table("shop_purchase") {
+    val playerId = long("player_id")
+    val item = enumerationByName("item", ENUM_LEN, ItemId::class)
+    val week = text("week")
+    val count = integer("count")
+    override val primaryKey = PrimaryKey(playerId, item, week)
 }
 
 object AllianceGiftT : Table("alliance_gift") {

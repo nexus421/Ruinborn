@@ -8,7 +8,8 @@ import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.db.SessionT
 import bayern.kickner.ruinborn.server.engine.Ctx
 import bayern.kickner.ruinborn.server.engine.EventType
-import bayern.kickner.ruinborn.server.engine.INACTIVITY_SHIELD_UNTIL
+import bayern.kickner.ruinborn.server.engine.MAX_COUNT
+import bayern.kickner.ruinborn.server.engine.PERMANENT_UNTIL
 import bayern.kickner.ruinborn.server.engine.Res
 import bayern.kickner.ruinborn.server.engine.accountByName
 import bayern.kickner.ruinborn.server.engine.accountName
@@ -21,8 +22,10 @@ import bayern.kickner.ruinborn.server.engine.credit
 import bayern.kickner.ruinborn.server.engine.deleteChat
 import bayern.kickner.ruinborn.server.engine.fail
 import bayern.kickner.ruinborn.server.engine.formatTime
+import bayern.kickner.ruinborn.server.engine.giftToAll
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.player
+import bayern.kickner.ruinborn.server.engine.refreshOnMap
 import bayern.kickner.ruinborn.server.engine.resettle
 import bayern.kickner.ruinborn.server.engine.setTimerEnd
 import bayern.kickner.ruinborn.server.engine.settle
@@ -56,7 +59,7 @@ data class AdminCommand(val name: String, val args: List<String>, val raw: Strin
 
 /** Duration in the format `30m`, `12h`, `7d` or `perm`. perm yields a duration until the year 9999. */
 fun parseDuration(s: String, now: Long): Long? {
-    if (s.equals("perm", ignoreCase = true)) return INACTIVITY_SHIELD_UNTIL - now
+    if (s.equals("perm", ignoreCase = true)) return PERMANENT_UNTIL - now
     val m = Regex("^(\\d+)([mhd])$").matchEntire(s.lowercase()) ?: return null
     val n = m.groupValues[1].toLong()
     if (n <= 0) return null
@@ -68,7 +71,7 @@ fun parseDuration(s: String, now: Long): Long? {
 }
 
 const val ADMIN_HELP = "Befehle: /ban <name> <dauer> [grund], /unban <name>, /mute <name> <dauer>, /unmute <name>, /del <id>, " +
-    "/rename <alt> <neu>, /password <name> <neues-passwort>, /shield <name> <dauer>, /announce <text>, /reports, /resolve <id>" +
+    "/rename <alt> <neu>, /password <name> <neues-passwort>, /gift <item> <anzahl> [text], /announce <text>, /reports, /resolve <id>" +
     " – Dauer: 30m, 12h, 7d oder perm."
 
 private fun Ctx.audit(adminId: Long, action: String, target: String?, details: String?) {
@@ -96,6 +99,7 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             val until = now + dur
             AccountT.update({ AccountT.id eq acc.id }) {
                 it[bannedUntil] = until
+                it[bannedAt] = now
                 it[banReason] = reason
             }
             SessionT.deleteWhere { SessionT.accountId eq acc.id }
@@ -107,7 +111,8 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
         "unban" -> {
             val acc = target(0) ?: return missing()
             AccountT.update({ AccountT.id eq acc.id }) {
-                it[bannedUntil] = 0
+                // "Ended now" instead of 0: the 120 days until deletion count from the unban (E-37).
+                it[bannedUntil] = now
                 it[banReason] = null
             }
             if (player(acc.id).shieldUntil == acc.bannedUntil) {
@@ -145,7 +150,7 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             val other = accountByName(newName)
             if (other != null && other.id != acc.id) return fail(ErrorCode.NAME_TAKEN, "Der Name ist bereits vergeben.")
             AccountT.update({ AccountT.id eq acc.id }) { it[username] = newName }
-            changedObjects += listOfNotNull(baseOf(acc.id)?.id)
+            refreshOnMap(acc.id)
             dirty(acc.id)
             audit(adminId, "rename", acc.username, newName)
             ok("${acc.username} heißt jetzt $newName.")
@@ -159,13 +164,13 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             audit(adminId, "password", acc.username, null)
             ok("Neues Passwort für ${acc.username} gesetzt, alle Sitzungen beendet.")
         }
-        "shield" -> {
-            val acc = target(0) ?: return missing()
-            val dur = cmd.args.getOrNull(1)?.let { parseDuration(it, now) } ?: return missing()
-            settle(acc.id)
-            activateShield(acc.id, dur, "Schutzschild")
-            audit(adminId, "shield", acc.username, cmd.args.getOrNull(1))
-            ok("${acc.username} hat einen Schild bis ${formatTime(player(acc.id).shieldUntil)}.")
+        "gift" -> {
+            val item = cmd.args.getOrNull(0)?.let { runCatching { ItemId.valueOf(it.uppercase()) }.getOrNull() } ?: return missing()
+            val n = cmd.args.getOrNull(1)?.toIntOrNull()?.takeIf { it in 1..MAX_COUNT } ?: return missing()
+            val text = cmd.args.drop(2).joinToString(" ").ifBlank { null }
+            val receivers = giftToAll(item, n, text)
+            audit(adminId, "gift", null, "$n × $item an $receivers Konten${text?.let { ": $it" } ?: ""}")
+            ok("$n × $item an alle $receivers Konten verschenkt.")
         }
         "announce" -> {
             val text = cmd.raw.removePrefix("/").trim().removePrefix(cmd.name).trim()

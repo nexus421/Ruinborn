@@ -11,6 +11,7 @@ import bayern.kickner.ruinborn.server.engine.build
 import bayern.kickner.ruinborn.server.engine.claimAchievement
 import bayern.kickner.ruinborn.server.engine.claimDaily
 import bayern.kickner.ruinborn.server.engine.heal
+import bayern.kickner.ruinborn.server.engine.markActive
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.playerState
 import bayern.kickner.ruinborn.server.engine.register
@@ -53,12 +54,29 @@ import kotlin.random.Random
 /** Player types of the simulation with logins per day (concept section 17). */
 enum class BotType(val loginsPerDay: Int) { GELEGENHEIT(2), NORMAL(4), AKTIV(8) }
 
+/** A login lasts ten minutes: after the first round the bots look at their build queues twice more. */
+private const val SESSION_STEPS = 2
+private const val SESSION_STEP_MS = 5 * 60_000L
+
+/** Sum of the shares of the stock that go into troops on one day. */
+private const val MILITARY_SHARE_PER_DAY = 0.8
+
+/** Bots only start fights that cost at most one in so many soldiers. With heavier losses almost all of them end up wounded. */
+private const val MAX_LOSS_DIVISOR = 10
+
+/** HQ levels whose first day is reported. */
+private val HQ_TARGETS = listOf(10, 15, 20, 30, 40, 50, 60, 70, 80, 90, 100)
+
+/** Early pace the normal player must keep (E-45). */
+private val EARLY_TARGETS = mapOf(10 to 7..11, 15 to 14..21, 20 to 25..36)
+
 data class Bot(val id: Long, val name: String, val type: BotType)
 
 /**
  * Balancing simulation: real engine with a controllable clock, three player types with two bots each, 60 days by default.
  * On every login: claim rewards, fill the build queues (HQ prerequisites first, then production, then
- * military), start research and training, attack the highest allowed zombies, send free marches gathering.
+ * military), start research and training, attack the highest allowed zombies, send free marches gathering. A login lasts
+ * ten minutes, so short orders finish and the queues are filled again.
  * Output: CSV with day, player type, HQ level, power and resources, plus an evaluation of the target values.
  */
 fun main(args: Array<String>) {
@@ -101,7 +119,7 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
             Bot(id, name, t)
         }
         val csv = StringBuilder("tag;typ;spieler;hq;macht;nahrung;holz;stahl;zombies;max_zombie;beschleuniger_h;einheiten\n")
-        val reached = BotType.entries.associateWith { mutableMapOf<Int, Int?>(10 to null, 15 to null, 20 to null) }
+        val reached = BotType.entries.associateWith { HQ_TARGETS.associateWith<Int, Int?> { null }.toMutableMap() }
         for (day in 1..days) {
             val dayStart = start + (day - 1) * MS_PER_DAY
             val logins = bots.flatMap { b ->
@@ -113,6 +131,12 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
                 if (t > clock.now()) clock.time = t
                 runBlocking { app.engine.tick() }
                 act(b)
+                // Short orders finish while the player is online, then the queues are filled again.
+                repeat(SESSION_STEPS) {
+                    clock.time = clock.now() + SESSION_STEP_MS
+                    runBlocking { app.engine.tick() }
+                    buildAndSpeedUp(b)
+                }
             }
             clock.time = maxOf(clock.now(), dayStart + 18 * MS_PER_HOUR)
             runBlocking { app.engine.tick() }
@@ -132,18 +156,20 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
 
     private fun summary(reached: Map<BotType, Map<Int, Int?>>): String = buildString {
         appendLine("Erreichte HQ-Stufen (erster Tag, schnellster Bot je Typ):")
-        reached.forEach { (t, m) -> appendLine("  $t: " + m.entries.joinToString(", ") { "HQ ${it.key} an Tag ${it.value ?: "–"}" }) }
+        reached.forEach { (t, m) -> appendLine("  $t: " + m.entries.filter { it.value != null || it.key <= 20 }.joinToString(", ") { "HQ ${it.key} an Tag ${it.value ?: "–"}" }) }
         val n = reached.getValue(BotType.NORMAL)
         fun check(target: Int, range: IntRange) = n[target]?.let { it in range } ?: false
-        appendLine("Zielwerte Normal-Spieler: HQ 10 an Tag 7–10: ${check(10, 7..10)}, HQ 15 an Tag 21–28: ${check(15, 21..28)}, HQ 20 an Tag 45–60: ${check(20, 45..60)}")
+        appendLine("Zielwerte Normal-Spieler: " + EARLY_TARGETS.entries.joinToString(", ") { (hq, r) -> "HQ $hq an Tag ${r.first}–${r.last}: ${check(hq, r)}" })
         val casual = reached.getValue(BotType.GELEGENHEIT)
-        val slow = listOf(10, 15, 20).all { t -> val a = n[t]; val c = casual[t]; a == null || (c != null && c <= a * 1.3) }
-        appendLine("Gelegenheitsspieler höchstens 30 % langsamer: $slow")
+        val slow = listOf(10, 15, 20).all { t -> val a = n[t]; val c = casual[t]; a == null || (c != null && c <= a * 1.5) }
+        appendLine("Gelegenheitsspieler bis HQ 20 höchstens 50 % langsamer: $slow")
     }
 
     // ---------------------------------------------------------------- Bot behavior
 
     private fun act(b: Bot) {
+        // A real client loads its state on every login. Without this the bots would count as inactive and be deleted.
+        exec { markActive(b.id); ok(Unit) }
         var s = state(b)
         s.achievements.filter { it.completed && it.claimed.not() }.forEach { a -> exec { claimAchievement(b.id, a.id) } }
         s.daily.filter { it.task != DailyTask.BONUS && it.claimed.not() && it.progress >= it.target }.forEach { d -> exec { claimDaily(b.id, d.task) } }
@@ -151,11 +177,10 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
         s = state(b)
         s.items.filter { it.item.isChest }.forEach { i -> exec { useItem(b.id, ItemUseRequest(i.item, i.count)) } }
         s.items.filter { it.item.isHeroBook }.forEach { i -> exec { useItem(b.id, ItemUseRequest(i.item, i.count, heroId = bayern.kickner.ruinborn.shared.model.HeroId.RHEA)) } }
-        buildStep(b)
-        researchStep(b)
-        speedupStep(b)
-        trainStep(b)
         healStep(b)
+        buildAndSpeedUp(b)
+        researchStep(b)
+        trainStep(b)
         marchStep(b)
     }
 
@@ -163,10 +188,9 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
     private fun reserve(s: PlayerState): bayern.kickner.ruinborn.shared.balance.Cost {
         val rules = app.game.rules
         val hq = s.buildings.first { it.plot == Plot.HQ }.level
-        if (hq >= 20) return bayern.kickner.ruinborn.shared.balance.Cost.ZERO
         val building = s.timers.any { it.kind == TimerKind.BUILD && it.plot == Plot.HQ }
         val next = if (building) hq + 2 else hq + 1
-        if (next > 20) return bayern.kickner.ruinborn.shared.balance.Cost.ZERO
+        if (next > rules.building(BuildingType.HQ).maxLevel) return bayern.kickner.ruinborn.shared.balance.Cost.ZERO
         val wall = s.buildings.firstOrNull { it.plot == Plot.MAUER }?.level ?: 0
         val wallCost = if (wall < next - 1) rules.buildingCost(BuildingType.WALL, wall + 1) else bayern.kickner.ruinborn.shared.balance.Cost.ZERO
         return rules.buildingCost(BuildingType.HQ, next) + wallCost
@@ -197,6 +221,10 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
             val candidates = mutableListOf<BuildRequest>()
             candidates += BuildRequest(Plot.HQ)
             if ((levels[Plot.MAUER] ?: 0) < hq) candidates += BuildRequest(Plot.MAUER)
+            // Fixed buildings that keep the HQ from growing (E-46) count like the wall.
+            val blocker = app.game.rules.hqBlocker(BuildingType.entries.associateWith { t -> s.buildings.filter { it.type == t }.maxOfOrNull { it.level } ?: 0 }, hq + 1)
+                ?.let { Plot.ofType(it.first) }
+            blocker?.let { candidates += BuildRequest(it) }
             candidates += BuildRequest(Plot.LAGER)
             // Production: scarcest resource first (lowest amount relative to its rate).
             val scarce = s.resources.sortedBy { it.amount.toDouble() / (it.perHour + 1) }.map { it.resource }
@@ -214,7 +242,7 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
             // Always try HQ and wall, everything else only from the surplus above the HQ reserve.
             val started = candidates.filter { it.plot !in busy }.any { req ->
                 // Production and warehouse are investments and may dip into the reserve.
-                val priority = req.plot == Plot.HQ || req.plot == Plot.MAUER || req.plot == Plot.LAGER || req.plot.isResourcePlot
+                val priority = req.plot == Plot.HQ || req.plot == Plot.MAUER || req.plot == Plot.LAGER || req.plot == blocker || req.plot.isResourcePlot
                 (priority || affordableAfterReserve(s, req)) && exec { build(b.id, req) } is ResultOf2.Success
             }
             if (started.not()) return
@@ -229,11 +257,35 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
         (order + Tech.entries.filter { it !in order }).sortedBy { levels[it] ?: 0 }.any { t -> exec { research(b.id, t) } is ResultOf2.Success }
     }
 
-    /** Speed-ups go to the HQ upgrade, otherwise to the longest build timer. */
-    private fun speedupStep(b: Bot) {
+    /** Fills the queues, finishes orders with speed-ups and fills them again until the speed-ups are used up. */
+    private fun buildAndSpeedUp(b: Bot) {
+        repeat(20) {
+            buildStep(b)
+            if (speedupStep(b).not()) return
+        }
+        buildStep(b)
+    }
+
+    /**
+     * Speeds up HQ and wall first, then the longest build timer, with the biggest speed-ups that waste nothing.
+     * Returns whether a timer finished.
+     */
+    private fun speedupStep(b: Bot): Boolean {
         val s = state(b)
-        val timer = s.timers.filter { it.kind == TimerKind.BUILD }.maxByOrNull { if (it.plot == Plot.HQ) Long.MAX_VALUE else it.endsAt } ?: return
-        s.items.filter { it.item.isSpeedup }.forEach { i -> exec { speedup(b.id, timer.id, i.item, i.count) } }
+        val timer = s.timers.filter { it.kind == TimerKind.BUILD }
+            .maxWithOrNull(compareBy({ it.plot == Plot.HQ || it.plot == Plot.MAUER }, { it.endsAt })) ?: return false
+        var left = timer.endsAt - clock.now()
+        s.items.filter { it.item.isSpeedup && it.count > 0 }.map { it to balance.items.speedups.getValue(it.item) * 1000L }
+            .sortedByDescending { it.second }.forEach { (i, ms) ->
+                val n = minOf(i.count.toLong(), left / ms).toInt()
+                if (n > 0 && exec { speedup(b.id, timer.id, i.item, n) } is ResultOf2.Success) left -= n * ms
+            }
+        // The rest is shorter than every speed-up left: one of the smallest ends it.
+        val smallest = state(b).items.filter { it.item.isSpeedup && it.count > 0 }.minByOrNull { balance.items.speedups.getValue(it.item) }
+        if (left > 0 && smallest != null && balance.items.speedups.getValue(smallest.item) * 1000L >= left) {
+            return exec { speedup(b.id, timer.id, smallest.item, 1) } is ResultOf2.Success
+        }
+        return left <= 0
     }
 
     private fun trainStep(b: Bot) {
@@ -243,8 +295,8 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
         val rules = app.game.rules
         val tier = rules.maxTierFor(level)
         val cost = rules.unitStats(UnitType.INFANTRY, tier).cost
-        // Like a real player: one fifth of the resources goes into the military per login (training runs in parallel to building).
-        val budget = s.resources.map { it.amount / 5 }
+        // The same share per day for every type: with a fixed share per login, active bots would spend far more on troops.
+        val budget = s.resources.map { (it.amount * MILITARY_SHARE_PER_DAY / b.type.loginsPerDay).toLong() }
         val affordable = minOf(budget[0] / cost.food.coerceAtLeast(1), budget[1] / cost.wood.coerceAtLeast(1), budget[2] / cost.steel.coerceAtLeast(1))
         val count = minOf(rules.orderSize(BuildingType.BARRACKS, level).toLong(), affordable).toInt()
         if (count >= 10) exec { train(b.id, TrainRequest(BuildingType.BARRACKS, tier, count)) }
@@ -271,7 +323,16 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
         val att = troops.mapIndexed { i, t -> val u = rules.unitStats(t.type, t.tier); CombatStack(i + 1, 1, t.type, t.tier, t.count, u.atk, u.def, u.hp) }
         val z = rules.zombie(level)
         val r = simulateCombat(att, listOf(CombatStack(999, 0, null, level, z.count, z.atk, z.def, z.hp)), balance.combat)
-        return r.attackerWon && r.losses.filterKeys { it != 999 }.values.sum() < troops.sumOf { it.count } / 4
+        return r.attackerWon && r.losses.filterKeys { it != 999 }.values.sum() < troops.sumOf { it.count } / MAX_LOSS_DIVISOR
+    }
+
+    /** Resource whose stock lasts shortest relative to its production. */
+    private fun scarcest(s: PlayerState) = s.resources.minBy { it.amount.toDouble() / (it.perHour + 1) }.resource
+
+    private fun fieldAllowed(s: PlayerState, field: bayern.kickner.ruinborn.server.engine.MapObjectRow): Boolean {
+        val rules = app.game.rules
+        val producer = rules.producerOf(field.resType ?: return false)
+        return (s.buildings.filter { it.type == producer }.maxOfOrNull { it.level } ?: 0) >= rules.fieldNeedsProduction(field.level)
     }
 
     private fun marchStep(b: Bot) {
@@ -287,13 +348,14 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
             val targeted = (exec { ok(allMarches().mapNotNull { it.targetId }.toSet()) } as ResultOf2.Success).value
             fun dist(x: Int, y: Int) = app.game.rules.distance(base.x, base.y, x, y)
             val maxLevel = s.limits.maxZombieAttackLevel
-            val zombie = objects.filter { it.kind == MapObjectKind.ZOMBIE && it.level <= maxLevel && it.id !in targeted && dist(it.x, it.y) <= 30 }
+            val zombie = objects.filter { it.kind == MapObjectKind.ZOMBIE && it.level <= maxLevel && it.id !in targeted }
                 .sortedWith(compareByDescending<bayern.kickner.ruinborn.server.engine.MapObjectRow> { it.level }.thenBy { dist(it.x, it.y) })
                 .firstOrNull { predictWin(troops, it.level) }
             val ok = if (zombie != null) {
                 exec { startMarch(b.id, MarchRequest(MarchKind.ATTACK, hero.hero, troops, zombie.x, zombie.y)) } is ResultOf2.Success
             } else {
-                val field = objects.filter { it.kind == MapObjectKind.FIELD && it.occupiedBy == null && it.id !in targeted }.minByOrNull { dist(it.x, it.y) }
+                val field = objects.filter { it.kind == MapObjectKind.FIELD && it.occupiedBy == null && it.id !in targeted && fieldAllowed(s, it) }
+                    .maxWithOrNull(compareBy({ it.resType == scarcest(s) }, { it.level }, { -dist(it.x, it.y) }))
                 field != null && exec { startMarch(b.id, MarchRequest(MarchKind.GATHER, hero.hero, troops, field.x, field.y)) } is ResultOf2.Success
             }
             if (ok.not()) return

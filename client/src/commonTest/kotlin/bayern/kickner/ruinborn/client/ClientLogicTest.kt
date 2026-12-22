@@ -6,10 +6,13 @@ import bayern.kickner.ruinborn.client.net.ServerTime
 import bayern.kickner.ruinborn.client.state.GameStore
 import bayern.kickner.ruinborn.client.state.MapData
 import bayern.kickner.ruinborn.client.state.mergeChat
+import bayern.kickner.ruinborn.client.state.territory
+import bayern.kickner.ruinborn.shared.balance.BalanceCodec
 import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
+import bayern.kickner.ruinborn.shared.rules.Rules
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -29,6 +32,29 @@ class ClientLogicTest {
         assertEquals(4_000L, t.offsetMs)
         local = 2_000
         assertEquals(6_000L, t.now())
+    }
+
+    @Test
+    fun territoryCoversTheCircleOfHeldOutposts() {
+        val rules = Rules(BalanceCodec.default)
+        val farm = MapObjectDto(1, MapObjectKind.OUTPOST, 20, 20, 1, allianceId = 7, site = 1)
+        val zombies = MapObjectDto(2, MapObjectKind.OUTPOST, 80, 80, 1, site = 3)
+        val t = MapData(objects = mapOf(1L to farm, 2L to zombies)).territory(rules)
+        assertEquals(farm, t.getValue(20 to 20).outpost)
+        assertEquals(false, t.getValue(20 to 20).edge)
+        assertEquals(true, t.getValue(29 to 20).edge, "Radius 9")
+        assertEquals(null, t[30 to 20])
+        assertEquals(null, t[80 to 80], "Zombies halten kein Gebiet")
+        // Same answer as the server for every tile.
+        val expected = (0..99).flatMap { x -> (0..99).map { y -> x to y } }.filter { (x, y) -> rules.outpostSiteAt(x, y, mapOf(1 to (20 to 20))) != null }.toSet()
+        assertEquals(expected, t.keys)
+    }
+
+    @Test
+    fun territoryIsCutOffAtTheMapEdge() {
+        val rules = Rules(BalanceCodec.default)
+        val o = MapObjectDto(1, MapObjectKind.OUTPOST, 2, 2, 1, allianceId = 7, site = 1)
+        assertTrue(MapData(objects = mapOf(1L to o)).territory(rules).keys.all { (x, y) -> x >= 0 && y >= 0 })
     }
 
     @Test

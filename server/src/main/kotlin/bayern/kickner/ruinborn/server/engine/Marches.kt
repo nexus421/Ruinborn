@@ -55,8 +55,8 @@ fun Ctx.validateArmy(pid: Long, heroId: HeroId?, troops: List<TroopCount>): Res<
     return ok(army)
 }
 
-/** March speed bonus of a player (logistics). */
-fun Ctx.marchSpeedBonus(pid: Long): Double = Bonuses.research(balance, researchLevels(pid))[BonusKind.MARCH_SPEED]
+/** March speed bonus of a player (logistics, airfield). */
+fun Ctx.marchSpeedBonus(pid: Long): Double = playerBonuses(pid)[BonusKind.MARCH_SPEED]
 
 fun Ctx.travelMs(pid: Long, fromX: Double, fromY: Double, toX: Int, toY: Int, secPerTile: Double): Long {
     val dx = fromX - toX
@@ -70,10 +70,12 @@ fun Ctx.secPerTileOf(m: MarchRow): Double =
 /** Starts an own PvP action: peace shield and beginner protection end immediately. */
 fun Ctx.endOwnProtection(pid: Long) {
     val p = player(pid)
-    if (p.shieldUntil > now || p.protectionUntil > now) {
+    if (p.shieldUntil > now || p.protectionUntil > now || p.offlineUntil > now) {
         PlayerT.update({ PlayerT.id eq pid }) {
-            if (p.shieldUntil > now && p.shieldUntil != INACTIVITY_SHIELD_UNTIL) it[shieldUntil] = now
+            if (p.shieldUntil > now && p.shieldUntil != PERMANENT_UNTIL) it[shieldUntil] = now
             if (p.protectionUntil > now) it[protectionUntil] = now
+            // Whoever attacks is not offline (E-37).
+            it[offlineUntil] = 0
         }
         cancelEvents(EventType.SHIELD_END) { it.playerId == pid }
         changedObjects += listOfNotNull(baseOf(pid)?.id)
@@ -82,6 +84,14 @@ fun Ctx.endOwnProtection(pid: Long) {
 }
 
 fun Ctx.isProtected(pid: Long): Boolean = player(pid).protectedAt(now)
+
+const val LEVEL_GAP_TEXT = "Dieses Ziel ist zu schwach für dich (HQ-Abstand)."
+
+/** Attack limit (E-36): a failure if the strongest of [actors] is too strong for the player [targetPid]. */
+fun Ctx.levelGapProblem(actors: Collection<Long>, targetPid: Long): ResultFailure? {
+    val actorHq = actors.maxOfOrNull { hqOf(it) } ?: return null
+    return if (rules.levelGapBlocks(actorHq, hqOf(targetPid))) fail(ErrorCode.LEVEL_GAP, LEVEL_GAP_TEXT) else null
+}
 
 fun Ctx.insertMarch(
     pid: Long, kind: MarchKind, hero: HeroId?, troops: List<TroopCount>, fromX: Int, fromY: Int, toX: Int, toY: Int,
@@ -127,6 +137,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
         MarchKind.SCOUT -> {
             ensure(target.kind == MapObjectKind.BASE && target.playerId != pid, ErrorCode.TARGET_INVALID) { "Aufklären geht nur bei fremden Basen." }?.let { return it }
             ensure(sameAlliance(pid, target.playerId!!).not(), ErrorCode.TARGET_INVALID) { "Allianzmitglieder können nicht aufgeklärt werden." }?.let { return it }
+            levelGapProblem(listOf(pid), target.playerId)?.let { return it }
             ensure(isProtected(target.playerId).not(), ErrorCode.TARGET_SHIELDED) { "Die Basis ist geschützt." }?.let { return it }
             val scouts = marchesOf(pid).count { it.kind == MarchKind.SCOUT }
             ensure(scouts < balance.marches.maxScouts, ErrorCode.MARCH_LIMIT) { "Es läuft bereits eine Aufklärung." }?.let { return it }
@@ -143,6 +154,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
             MapObjectKind.BASE -> {
                 ensure(target.playerId != pid, ErrorCode.TARGET_INVALID) { "Die eigene Basis kann nicht angegriffen werden." }?.let { return it }
                 ensure(sameAlliance(pid, target.playerId!!).not(), ErrorCode.TARGET_INVALID) { "Allianzmitglieder können nicht angegriffen werden." }?.let { return it }
+                levelGapProblem(listOf(pid), target.playerId)?.let { return it }
                 ensure(isProtected(target.playerId).not(), ErrorCode.TARGET_SHIELDED) { "Die Basis ist geschützt." }?.let { return it }
                 pvp = true
             }
@@ -151,13 +163,18 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
                 ensure(g != null && g.playerId != pid && sameAlliance(pid, g.playerId).not(), ErrorCode.TARGET_INVALID) {
                     "Hier sammelt kein fremder Marsch."
                 }?.let { return it }
+                levelGapProblem(listOf(pid), g!!.playerId)?.let { return it }
                 pvp = true
             }
             MapObjectKind.NEST -> return fail(ErrorCode.TARGET_INVALID, "Zombie-Nester sind nur per Sammelangriff angreifbar.")
+            MapObjectKind.OUTPOST -> return fail(ErrorCode.TARGET_INVALID, "Außenposten sind nur per Sammelangriff angreifbar.")
         }
         MarchKind.GATHER -> {
             ensure(target.kind == MapObjectKind.FIELD, ErrorCode.TARGET_INVALID) { "Sammeln geht nur auf Ressourcenfeldern." }?.let { return it }
             ensure(target.occupiedBy == null, ErrorCode.TARGET_INVALID) { "Das Feld wird bereits besammelt." }?.let { return it }
+            ensure(meetsFieldRequirement(pid, target), ErrorCode.REQUIREMENT_NOT_MET) {
+                fieldRequirementText(target)
+            }?.let { return it }
         }
         MarchKind.REINFORCE -> {
             val host = target.playerId
@@ -169,6 +186,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
             }?.let { return it }
             hostId = host
         }
+        MarchKind.GARRISON -> garrisonProblem(pid, target)?.let { return it }
         MarchKind.RALLY -> return fail(ErrorCode.VALIDATION, "Sammelangriffe werden über das Allianzmenü gestartet.")
     }
 
@@ -197,6 +215,13 @@ fun Ctx.announceIncoming(marchId: Long) {
     dirty(victim)
 }
 
+/** The outpost a running rally against an alliance is heading for. */
+private fun Ctx.attackedOutpost(m: MarchRow): OutpostRow? {
+    if (m.kind != MarchKind.RALLY || m.state != MarchState.OUTBOUND || m.hostId != null) return null
+    if (m.rallyId?.let { rallyRow(it) }?.versusAlliance != true) return null
+    return m.targetId?.let { outpostOf(it) }
+}
+
 /** Player a march is directed at (base or gathering march), otherwise null. */
 fun Ctx.victimOf(m: MarchRow): Long? {
     if (m.state != MarchState.OUTBOUND) return null
@@ -219,14 +244,22 @@ fun Ctx.incomingFor(pid: Long): List<IncomingDto> {
             val r = RallyT.selectAll().where { RallyT.id eq m.rallyId }.firstOrNull() ?: return@forEach
             if (r[RallyT.leaderId] != m.playerId || m.hostId != null) return@forEach
         }
+        val outpost = attackedOutpost(m)
+        if (outpost != null && outpost.allianceId == allianceIdOf(pid) && allianceIdOf(m.playerId) != outpost.allianceId) {
+            result += IncomingDto(m.id, accountName(m.playerId), m.kind, m.arriveAt, rallyId = m.rallyId, target = siteOf(outpost).name)
+        }
         if (victimOf(m) == pid) result += IncomingDto(m.id, accountName(m.playerId), m.kind, m.arriveAt, rallyId = m.rallyId)
     }
-    val myBase = baseOf(pid)?.id
-    if (myBase != null) {
-        RallyT.selectAll().where { RallyT.state eq RallyState.WAITING }.filter { it[RallyT.targetId] == myBase }.forEach { r ->
+    // Waiting rallies against the own base or an outpost of the own alliance.
+    val own = (allianceIdOf(pid)?.let { outpostsOf(it) } ?: emptyList()).associate { it.objectId to siteOf(it).name } + listOfNotNull(baseOf(pid)?.let { it.id to null })
+    if (own.isNotEmpty()) {
+        // A rally against zombies that is still waiting although the alliance has taken the outpost is called off, not a threat.
+        RallyT.selectAll().where { RallyT.state eq RallyState.WAITING }.filter { r ->
+            r[RallyT.targetId] in own && (own[r[RallyT.targetId]] == null || r[RallyT.versusAlliance] && r[RallyT.allianceId] != allianceIdOf(pid))
+        }.forEach { r ->
             val leader = r[RallyT.leaderId]
             val leaderMarch = marchesOf(leader).firstOrNull { it.rallyId == r[RallyT.id] && it.state == MarchState.WAITING }
-            result += IncomingDto(leaderMarch?.id ?: 0, accountName(leader), MarchKind.RALLY, r[RallyT.launchAt], r[RallyT.launchAt], r[RallyT.id])
+            result += IncomingDto(leaderMarch?.id ?: 0, accountName(leader), MarchKind.RALLY, r[RallyT.launchAt], r[RallyT.launchAt], r[RallyT.id], own[r[RallyT.targetId]])
         }
     }
     return result.sortedBy { it.arriveAt }
@@ -241,6 +274,8 @@ fun Ctx.stationedUnitsAt(hostId: Long): Long =
 fun Ctx.startReturn(marchId: Long, fromX: Double, fromY: Double, durationMs: Long? = null) {
     val m = march(marchId) ?: return
     val base = baseOf(m.playerId) ?: return
+    // The host no longer has the reinforcement, the target is no longer threatened.
+    listOfNotNull(m.hostId, victimOf(m)).forEach { dirty(it) }
     cancelMarchEvents(m.id)
     val dur = durationMs ?: travelMs(m.playerId, fromX, fromY, base.x, base.y, secPerTileOf(m))
     val arrive = now + maxOf(1_000L, dur)
@@ -308,7 +343,10 @@ fun Ctx.recall(pid: Long, marchId: Long): Res<Unit> {
             finishGathering(m)
             startReturn(m.id, m.toX.toDouble(), m.toY.toDouble())
         }
-        MarchState.STATIONED -> startReturn(m.id, m.toX.toDouble(), m.toY.toDouble())
+        MarchState.STATIONED -> {
+            startReturn(m.id, m.toX.toDouble(), m.toY.toDouble())
+            if (m.kind == MarchKind.GARRISON) notifyAlliance(allianceIdOf(pid))
+        }
         MarchState.WAITING -> {
             val rally = m.rallyId?.let { rallyRow(it) }
             if (rally != null && rally.leaderId == pid) return cancelRally(pid, rally.id)
@@ -342,30 +380,39 @@ fun Ctx.onMarchArrive(marchId: Long, rallyId: Long?) {
     }
     val target = m.targetId?.let { mapObject(it) }?.takeIf { it.x == m.toX && it.y == m.toY }
     val done = when (m.kind) {
-        MarchKind.GATHER -> target != null && target.kind == MapObjectKind.FIELD && target.occupiedBy == null && startGathering(m, target)
+        MarchKind.GATHER -> target != null && target.kind == MapObjectKind.FIELD && target.occupiedBy == null &&
+            meetsFieldRequirement(m.playerId, target) && startGathering(m, target)
         MarchKind.SCOUT -> target != null && validPlayerTarget(m.playerId, target) && scout(m, target)
         MarchKind.ATTACK -> target != null && when (target.kind) {
             MapObjectKind.ZOMBIE -> battleZombie(m, target)
             MapObjectKind.BASE -> validPlayerTarget(m.playerId, target) && battleBase(listOf(m), target, MarchKind.ATTACK)
-            MapObjectKind.FIELD -> battleGatherer(m, target)
-            MapObjectKind.NEST -> false
+            MapObjectKind.FIELD -> gathererAllowed(m.playerId, target) && battleGatherer(m, target)
+            MapObjectKind.NEST, MapObjectKind.OUTPOST -> false
         }
         MarchKind.REINFORCE -> target != null && station(m, target)
+        MarchKind.GARRISON -> target != null && stationGarrison(m, target)
         MarchKind.RALLY -> false
     }
-    if (done.not()) targetUnavailable(m)
+    val lacksProduction = m.kind == MarchKind.GATHER && target?.kind == MapObjectKind.FIELD && meetsFieldRequirement(m.playerId, target).not()
+    if (done.not()) targetUnavailable(m, if (lacksProduction) fieldRequirementText(target!!) else null)
 }
 
 fun Ctx.validPlayerTarget(attacker: Long, target: MapObjectRow): Boolean {
     val owner = target.playerId ?: return false
     if (target.kind != MapObjectKind.BASE || owner == attacker) return false
     settle(owner)
-    return sameAlliance(attacker, owner).not() && isProtected(owner).not()
+    return sameAlliance(attacker, owner).not() && isProtected(owner).not() && levelGapProblem(listOf(attacker), owner) == null
 }
 
-/** Report "target not available" and turn back. */
-fun Ctx.targetUnavailable(m: MarchRow) {
-    addReport(m.playerId, SystemReport("Ziel nicht verfügbar", "Dein Marsch fand bei (${m.toX}, ${m.toY}) kein gültiges Ziel und kehrt um."), "Ziel nicht verfügbar")
+/** Attack limit on arrival at a gathering march: measured by the march owner's HQ (E-36). */
+private fun Ctx.gathererAllowed(attacker: Long, field: MapObjectRow): Boolean {
+    val owner = field.occupiedBy?.let { march(it) }?.playerId ?: return true
+    return levelGapProblem(listOf(attacker), owner) == null
+}
+
+/** Report "target not available", with the [reason] if there is one, and turn back. */
+fun Ctx.targetUnavailable(m: MarchRow, reason: String? = null) {
+    addReport(m.playerId, SystemReport("Ziel nicht verfügbar", "Dein Marsch fand bei (${m.toX}, ${m.toY}) kein gültiges Ziel und kehrt um." + (reason?.let { " $it" } ?: "")), "Ziel nicht verfügbar")
     startReturn(m.id, m.toX.toDouble(), m.toY.toDouble())
 }
 
@@ -382,9 +429,22 @@ private fun Ctx.station(m: MarchRow, target: MapObjectRow): Boolean {
 
 // ---------------------------------------------------------------- Gathering
 
+/** Bigger fields need better machines: the best own production building of the same resource counts (E-49). */
+private fun Ctx.meetsFieldRequirement(pid: Long, field: MapObjectRow): Boolean =
+    buildings(pid).levelOf(rules.producerOf(field.resType!!)) >= rules.fieldNeedsProduction(field.level)
+
+private fun Ctx.fieldRequirementText(field: MapObjectRow): String =
+    "Für dieses Feld brauchst du ${producerName(field.resType!!)} Stufe ${rules.fieldNeedsProduction(field.level)}."
+
+private fun producerName(r: Resource): String = when (r) {
+    Resource.FOOD -> "eine Farm"
+    Resource.WOOD -> "ein Sägewerk"
+    Resource.STEEL -> "ein Stahlwerk"
+}
+
 private fun Ctx.startGathering(m: MarchRow, field: MapObjectRow): Boolean {
-    val bon = Bonuses.research(balance, researchLevels(m.playerId)) + heroBonus(m.playerId, m.hero)
-    val rate = rules.gatherRatePerHour(field.level, field.resType!!, bon[BonusKind.GATHER_SPEED])
+    val bon = playerBonuses(m.playerId) + heroBonus(m.playerId, m.hero)
+    val rate = rules.gatherRatePerHour(field.level, field.resType!!, bon[BonusKind.GATHER_SPEED] + territoryGatherBonus(m.playerId, field.x, field.y))
     MarchT.update({ MarchT.id eq m.id }) {
         it[state] = MarchState.GATHERING
         it[gatherStart] = now
@@ -457,7 +517,12 @@ fun Ctx.relocate(pid: Long, x: Int, y: Int): Res<Unit> {
     val zone = rules.zoneOf(x, y)
     val need = balance.relocation.minHqByZone.getValue(zone)
     ensure(hqOf(pid) >= need, ErrorCode.REQUIREMENT_NOT_MET) { "Zone $zone erfordert HQ $need." }?.let { return it }
-    ensure(marchesOf(pid).isEmpty(), ErrorCode.VALIDATION) { "Umzug nur, wenn kein eigener Marsch unterwegs ist." }?.let { return it }
+    territoryAt(x, y)?.takeIf { it.allianceId != allianceIdOf(pid) }?.let { o ->
+        return fail(ErrorCode.TARGET_INVALID, "Das Feld gehört zum Gebiet der Allianz ${o.allianceId?.let { allianceTag(it) }}.")
+    }
+    // A garrison may stay where it is: it guards the land the base moves to.
+    val away = marchesOf(pid).filter { it.kind != MarchKind.GARRISON || it.state != MarchState.STATIONED }
+    ensure(away.isEmpty(), ErrorCode.VALIDATION) { "Umzug nur, wenn kein eigener Marsch unterwegs ist." }?.let { return it }
     val base = baseOf(pid)!!
     val foreignIncoming = allMarches().any {
         it.playerId != pid && it.state == MarchState.OUTBOUND && (it.targetId == base.id || it.hostId == pid)

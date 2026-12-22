@@ -13,7 +13,10 @@ import bayern.kickner.ruinborn.client.render.gfx.drawAnchored
 import bayern.kickner.ruinborn.client.render.gfx.drawSprite
 import bayern.kickner.ruinborn.client.render.gfx.drawTile
 import bayern.kickner.ruinborn.client.render.gfx.drawUnit
+import bayern.kickner.ruinborn.client.render.gfx.fillTile
 import bayern.kickner.ruinborn.client.state.GameState
+import bayern.kickner.ruinborn.client.state.TerritoryTile
+import bayern.kickner.ruinborn.client.state.territory
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
@@ -42,6 +45,13 @@ fun relationOf(playerId: Long?, allianceId: Long?, me: Long, myAlliance: Long?):
     else -> Relation.ENEMY
 }
 
+/** Outposts belong to an alliance, not to a player: blue for the own one, red for others, gray for zombies. */
+fun outpostRelation(holder: Long?, myAlliance: Long?): Relation = when (holder) {
+    null -> Relation.NEUTRAL
+    myAlliance -> Relation.ALLY
+    else -> Relation.ENEMY
+}
+
 fun Relation.color(): Color = when (this) {
     Relation.OWN -> Palette.own
     Relation.ALLY -> Palette.ally
@@ -58,6 +68,9 @@ class MapRenderer(private val assets: Assets) {
     private val sprites = assets.sprites
     private val theme = assets.theme
     private val glyph = GlyphLayout()
+
+    private var territoryOf: List<MapObjectDto> = emptyList()
+    private var territory: Map<Pair<Int, Int>, TerritoryTile> = emptyMap()
 
     private class Drawable(val depth: Float, val draw: () -> Unit)
 
@@ -81,6 +94,11 @@ class MapRenderer(private val assets: Assets) {
         val maxY = (corners.maxOf { it.second }.toInt() + 2).coerceAtMost(h - 1)
         val byTile = s.map.byTile
 
+        if (territoryOf != s.map.outposts) {
+            territoryOf = s.map.outposts
+            territory = s.map.territory(rules)
+        }
+
         // 1) Ground per zone: grass outside, dirt in the middle, concrete in the core (ruins)
         for (ty in minY..maxY) for (tx in minX..maxX) {
             when (rules.zoneOf(tx, ty)) {
@@ -95,6 +113,11 @@ class MapRenderer(private val assets: Assets) {
                 }
             }
             batch.color = Color.WHITE
+            // Held land in the colour of its owner, the border stronger
+            territory[tx to ty]?.let { t ->
+                val c = outpostRelation(t.outpost.allianceId, myAlliance).color()
+                batch.fillTile(theme.white, tx, ty, Color.toFloatBits(c.r, c.g, c.b, if (t.edge) 0.50f else 0.18f))
+            }
         }
         selected?.let { (x, y) -> batch.drawTile(sprites, TileSprite.SELECT, x, y) }
 
@@ -116,7 +139,7 @@ class MapRenderer(private val assets: Assets) {
                 }
                 continue
             }
-            list += Drawable(Iso.depth(cx, cy)) { drawObject(batch, o, cx, cy, time, me, myAlliance) }
+            list += Drawable(Iso.depth(cx, cy)) { drawObject(batch, rules, o, cx, cy, time, me, myAlliance) }
         }
         // Marches: lines below the units
         val marches = s.allMarches.filter { it.state == MarchState.OUTBOUND || it.state == MarchState.RETURNING }
@@ -153,16 +176,23 @@ class MapRenderer(private val assets: Assets) {
                     val name = (o.allianceTag?.let { "[$it] " } ?: "") + (o.playerName ?: "?")
                     label(batch, font, sx, sy + 150f * 0.45f + 18f * scale, name, rel.color(), scale)
                     if (o.shielded) batch.drawAnchored(assets.icon(IconSprite.SHIELD), sx + 60f, sy + 40f, 32, 32, 0.7f)
+                    if (o.offline) label(batch, font, sx + 88f, sy + 62f, "Zz", Palette.muted, scale)
                 }
                 MapObjectKind.ZOMBIE -> if (labels) label(batch, font, sx, sy + 70f, o.level.toString(), Palette.bad, scale)
                 MapObjectKind.NEST -> if (labels) label(batch, font, sx, sy + 70f, "Nest ${o.level}", Palette.bad, scale)
                 MapObjectKind.FIELD -> if (labels) label(batch, font, sx, sy + 56f, "${o.level} · ${Fmt.short(o.amount ?: 0)}", Palette.accent, scale)
+                MapObjectKind.OUTPOST -> {
+                    val site = rules.outpostSite(o.site) ?: continue
+                    val name = o.allianceTag?.let { "[$it] ${site.name}" } ?: "${site.name} · ${rules.outpostThreat(site, o.hordes)}"
+                    val color = if (o.allianceId == null) Palette.bad else outpostRelation(o.allianceId, myAlliance).color()
+                    label(batch, font, sx, sy + 92f + 18f * scale, name, color, scale)
+                }
             }
         }
         font.data.setScale(1f)
     }
 
-    private fun drawObject(batch: Batch, o: MapObjectDto, cx: Float, cy: Float, time: Float, me: Long, myAlliance: Long?) {
+    private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, cx: Float, cy: Float, time: Float, me: Long, myAlliance: Long?) {
         when (o.kind) {
             MapObjectKind.BASE -> {
                 val rel = relationOf(o.playerId, o.allianceId, me, myAlliance)
@@ -185,6 +215,14 @@ class MapRenderer(private val assets: Assets) {
                 batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, cx - 0.22f, cy - 0.1f, time + o.id)
                 batch.drawUnit(sprites, unit, UnitAction.IDLE, Dir.SE, cx + 0.15f, cy + 0.12f, time + o.id * 0.7f)
                 if (o.level >= 6) batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.NE, cx + 0.3f, cy - 0.3f, time + o.id * 0.3f)
+            }
+            MapObjectKind.OUTPOST -> {
+                val def = SpriteMap.outpost(rules.outpostSite(o.site) ?: return).def
+                batch.drawAnchored(sprites.anim(def).getKeyFrame(time), Iso.screenX(cx, cy), Iso.screenY(cx, cy), def.anchorX, def.anchorY, 0.65f)
+                if (o.allianceId == null) {
+                    batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, cx + 0.45f, cy + 0.15f, time + o.id)
+                    batch.drawUnit(sprites, UnitSprite.BRUTE, UnitAction.IDLE, Dir.SE, cx + 0.15f, cy + 0.5f, time + o.id * 0.7f)
+                }
             }
             MapObjectKind.NEST -> batch.drawSprite(sprites, BuildingSprite.NEST.def, cx, cy, time)
             MapObjectKind.FIELD -> {

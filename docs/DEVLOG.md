@@ -52,7 +52,7 @@ Sources: `maven-metadata.xml` from Maven Central, Gradle Plugin Portal, `service
 ## 4. Phase B: game rules in `shared` (tasks 2 to 6)
 
 - `model/Enums.kt`: all IDs and states from sections 3 to 15. Slots keep the German IDs of the concept (`HQ`, `MAUER`, …, `R1` to `R10`), building types use English names as in the balance example (`FARM`, …).
-- `shared/balance/balance.json`: complete default balance with every number from sections 2 to 11. A Gradle task embeds it as `DefaultBalance.JSON` (single source. The server writes it to `balancePath` on first start).
+- `shared/balance/balance.json`: complete default balance with every number from sections 2 to 11. A Gradle task embeds it as `DefaultBalance.JSON` (single source. The file at `balancePath` only holds the values an admin changed, E-59).
 - `balance/Balance.kt` + `BalanceValidator.kt`: one data class per top-level key. Required fields without default values, unknown keys are an error. `validate()` checks the completeness of all maps and the value ranges.
 - `rules/Rules.kt`: all formulas (costs, durations, production, capacities, troop tiers, healing, hero experience, zombies, nests, fields, zones, travel times, helps, speed-ups, power). `floorSafe`/`ceilSafe` guard against floating point artifacts.
 - `rules/Bonuses.kt`: bonuses per kind, additive. Research, hero, catch-up bonus.
@@ -155,7 +155,7 @@ Tests (`./gradlew :server:test`): **55 tests, all green**, among them:
 Added at the user's request (the app is the actual target, E-02 revised).
 
 - Versions: Android Gradle Plugin **9.4.1** (ships its own Kotlin support, no `kotlin-android` plugin),
-  `gdx-backend-android` 1.14.2, `ktor-client-okhttp` 3.6.0. compileSdk and targetSdk **37** instead of 36 from gdx-liftoff,
+  `gdx-backend-android` 1.14.2, `ktor-client-okhttp` 3.6.0. compileSdk and targetSdk **37** (targetSdk 36 since E-54) instead of 36 from gdx-liftoff,
   because OkHttp 5.5 (from Ktor 3.6) requires at least compileSdk 37 (the AAR metadata check failed) (E-25).
 - Module `android`: `AndroidLauncher` (immersive mode, no sensors, OkHttp engine, server URL from `BuildConfig`),
   manifest (only `INTERNET`, portrait, `singleTask`), debug manifest with cleartext HTTP, theme without bars
@@ -213,13 +213,185 @@ Android lint without findings, debug and unsigned release APK built, `-Pruinborn
 - `tools/sprites/verify/VerifyAssets.kt`: imports now point to the project package instead of the package of the
   original asset package.
 - AGP lowered from 9.4.1 to 9.1.0 because IntelliJ IDEA does not support newer versions (E-25). Debug and release APK
-  build, lint reports 0 errors. Not yet tested on the emulator with this version.
+  build, lint reports 0 errors. Tested on the emulator on 22.12.2026 (section 16).
 - `gradle/gradle-daemon-jvm.properties` pins the Gradle daemon to Corretto 25, because Gradle 9.8 does not run on Java 27.
 - Removed the archived original concept, the original asset package and its README, and references to third-party
   product names. Added `LICENSE` (MIT).
 
+## 14. Release and one-step install (21.12.2026)
+
+Spec `docs/superpowers/specs/2026-12-21-release-and-install-design.md`, plan
+`docs/superpowers/plans/2026-12-21-release-and-install.md`, decisions E-29 to E-35.
+
+- `versionCode` is computed from `ruinborn.versionName` (1.0.0 → 10000). The server knows its own version
+  (`ServerBuildInfo`) and uses it as default `latestClientVersion`.
+- Server: `proxy` key and `ProxyGuard`. Only the proxy gets in, the client IP is the last `X-Forwarded-For` entry,
+  loopback reaches only `/api/health` when the proxy is remote. Config and balance errors exit with 78.
+- Client: server address field on the login screen, `ServerSelection` binds the token to the server. Update hints link
+  to the APK (Android) or the release page (desktop).
+- New module `desktop`: packages `lwjgl3` with bundled Java as `.deb`, `.msi`, `.dmg` with the Compose Multiplatform
+  Gradle plugin 1.13.0. The plugin needs the Kotlin Compose compiler plugin, which fails on any code without the
+  Compose runtime and whose `run` task clashes with `application` in `lwjgl3`, so the module has no sources.
+- `deploy/install.sh` installs and updates a server on Debian 13. `deploy/test/run.sh` tests it in containers
+  (install, rerun, update, wrong checksum, failed update with rollback of JAR and database, refused downgrade, remote
+  proxy). The scenarios found that sourcing `/etc/os-release` overwrote the script's `VERSION`.
+- `.github/workflows/release.yml` builds, tests, signs and attaches all files to a published release.
+- Found while checking by hand: the launch option `--register` skipped storing the server (session lost on restart),
+  and the empty server field had focus in release builds, which hid its hint. Both fixed.
+
+## 15. Fairness package (21.12.2026)
+
+Spec `docs/superpowers/specs/2026-12-21-fairness-package-design.md`, plan
+`docs/superpowers/plans/2026-12-21-fairness-package.md`, decisions E-36 to E-44. Schema changes went directly into
+`V001__init.sql` (no migration before 1.0, `docs/RELEASE_NOTES.md`).
+
+- Attack limit below HQ 15 (5 levels), checked when sending, joining a rally, at rally departure (strongest
+  participant) and on arrival. The map DTO carries the owner's HQ so the tile dialog explains the limit.
+- Offline shield after 7 days (own column, falls 60 days after the last login, "Zz" on the map). Accounts are
+  deleted after 120 days, bans count from their end (permanent bans from their start); deletion hands over or
+  dissolves the alliance, cancels rallies and sends hosted marches home. `/shield` is gone.
+- Shields 1 h, 3 days and 7 days, rare drops, 7-day shields for HQ 15, HQ 20 and 200 zombie groups, year gift once
+  per year (a new server starts with its current year).
+- Alliance progress: five categories, donations with a daily limit, members 5 to 10, bonuses through the `Bonuses`
+  sum; members are settled before production bonuses change (checked with a mutation of the settle call).
+- Badges (help, rally fight, reinforcement in a fought defense, donation), shop with weekly limits (ISO week in the
+  server zone), `/gift` to every account.
+- Server rules: `rulesPath`, `GET /api/rules`, `rulesAccepted` at registration, install script writes
+  `/etc/ruinborn/rules.txt` once (a test keeps its text equal to the built-in default).
+- Client: alliance tab "Fortschritt", shop and rules in "Mehr", rules buttons on the register tab, level gap and
+  offline hints in the tile dialog. Screenshots found two layout overflows (alliance tabs, rules buttons), fixed.
+
+## 16. Long game (22.12.2026)
+
+Spec `docs/superpowers/specs/2026-12-22-long-game-design.md`, plan `docs/superpowers/plans/2026-12-22-long-game.md`,
+decisions E-45 to E-54. The catch-up column left `V001__init.sql` directly (no migration before 1.0).
+
+- Levels up to 100 (research 50, heroes 100) with linear growth above the old maximum. Values up to the old maximum are
+  unchanged. The validator refuses a balance in which a next level would not fit into the warehouse.
+- The HQ needs every fixed building at most five levels below, the message names the building.
+- Monster loot comes as supply chests, packed into the fewest chests. Lucky find 5 % × 5. A nest has one pot that
+  grows up to three participants and is split by combat power. "Alle öffnen" opens all chests of one resource.
+- Fields to level 10; from level 5 the own production of the same resource decides, checked when sending and on arrival.
+- Zombies to 50, nests to 10. The spawn job fills up the rarest level of a zone. Before, a zone whose weak zombies were
+  hunted lost them for good (test `spawnKeepsEveryLevel` was red with levels 1 and 2 missing).
+- Troops T6 to T8, milestones every ten HQ levels, 5 skins and 6 frames as colours.
+- Catch-up bonus removed from code, schema, DTOs, client and concept.
+- Client: chests grouped by resource, field requirement and nest pot in the tile dialog, lucky find in the report.
+  Screenshots with an HQ 52 base found the building dialog and the header bar cut off by amounts in the millions, fixed.
+- Simulation: the bots never counted as active, chose the nearest field, healed last and left after two orders. With
+  ten-minute logins the normal player reaches HQ 10 / 15 / 20 on day 9 / 18 / 32 (targets 7–11 / 14–21 / 25–36).
+- Fixes after the independent review: a nest participant gets at most one share (one-soldier helpers no longer multiply the
+  leader's loot), missing levels respawn even in a full zone, the validator refuses balances in which the HQ gets stuck, the
+  arrival report names the missing production, the client says when the warehouse is too small.
+- Found by the long simulation after that review: with six players nothing was left to hunt within 30 tiles after about 60
+  days. A fifth of the map objects now moves every night (test `mapObjectsWanderAtNight`). In a 130-day run the normal
+  player then kept winning 20 fights a day until the end.
+- SQL statements are only formatted for the log if debug is on.
+- Android test in two throwaway emulators (Android 17 with 16 KB pages, 1080 × 2424, and Android 12, 720 × 1280), signed
+  release APK and a debug build with the release settings: installation, server rules, registration, login, session after a
+  restart, late-game base (HQ 52), map, attack and report, inventory, chat, back key, background and return, airplane
+  mode, server restart. Three faults found and fixed:
+  - On Android 17 a server at a private address was unreachable and the app gave no reason. targetSdk is 36 now (E-54).
+  - In a full chat the input field lay under the on-screen keyboard. On small screens so did the button for creating an
+    account. Dialogs and the login form now move above the keyboard.
+  - The keyboard stayed open over a dialog opened from the login screen.
+- **Pace, engine against model.** The engine is slower than `longrun.py`, so read "about five years" as a lower estimate:
+
+  | First day with HQ | Engine (100 days) | Model |
+  | --- | --- | --- |
+  | Casual, HQ 24 | 84 | 67 |
+  | Normal, HQ 26 | 94 | 79 |
+  | Very active, HQ 26 | 81 | 57 |
+
+- **Activity and the HQ from HQ 22 on (cause found).** In earlier runs the very active bot was hardly faster than the
+  normal one (HQ 26 on day 93 and 96), although it won about 50 % more fights. Two habits of the bots caused it, not the game: they only looked for
+  targets within 30 tiles, and they started fights that cost up to a quarter of their soldiers. With more targets in reach
+  the active bots had 90 to 95 % of their soldiers wounded and spent the loot on healing and training. With no radius and at
+  most 10 % losses per fight the lead grows with the level (100 days, both bots of a type):
+
+  | First day with HQ | 22 | 23 | 24 | 25 | 26 |
+  | --- | --- | --- | --- | --- | --- |
+  | Casual | 62–64 | 72–74 | 84–86 | 98–100 | – |
+  | Normal | 45–46 | 54–56 | 67–68 | 79–80 | 94–96 |
+  | Very active | 38 | 47 | 57 | 67 | 81–82 |
+
+  Being active pays off, and fighting carelessly does not. No game value was changed.
+
+## 17. Alliance territory (22.12.2026)
+
+Spec `docs/superpowers/specs/2026-12-22-alliance-territory-design.md`, plan
+`docs/superpowers/plans/2026-12-22-alliance-territory.md`, decisions E-55 to E-58. The owner left the decisions to the
+implementer; the spec lists them. Table `outpost` and column `rally.versus_alliance` went directly into `V001__init.sql`.
+
+- Nine fixed outposts from `balance.json`, created by the spawn job. `engine/Outposts.kt` holds everything about them:
+  owner, bonuses, land, battle time, attack rules, garrison, horde and the view for the client.
+- Bonuses go into the same `Bonuses` sum as research and alliance progress. All members are settled before an outpost
+  changes hands. `PlayerState.allianceBonuses` carries everything the alliance gives, so the dialogs now also count the
+  production bonus of the alliance progress, which they had left out.
+- Taking is a rally. The winning marches become `GARRISON` marches in place. A rally remembers whether it was sent against
+  zombies or an alliance and turns back if that changed meanwhile.
+- The horde is a recurring event on Sunday 12:00. After downtime it runs once.
+- Client: land tinted in the relation colour, outposts with a sprite per bonus, tile dialog, alliance tab "Gebiet", warnings
+  with the outpost's name. A waiting rally now says "Aufbruch in" instead of a wrong arrival time. The tab bar no longer
+  overflows when a counter is shown.
+- Fixes after the independent review (nine findings, none critical, all fixed):
+  - Two friendly alliances could avoid every horde by giving up, taking and giving up again. The lock is now kept per
+    alliance (table `outpost_lock`), and the threat only falls after a full week in the hands of the zombies.
+  - Marches of the former holder that were still on the way took places in the new garrison.
+  - A rally that was already waiting ignored the lock, and members were warned of their own rally.
+  - A site removed from `balance.json` stayed on the map until the next spawn job and would have crashed the app. A changed
+    day or hour of the horde only counted after the next horde. Both are handled at server start now.
+  - The validator refuses combat bonuses on outposts and a garrison smaller than a full rally.
+  - Recalling a garrison did not update the other members, and a text said "24.0 Stunden".
+- End-to-end run over HTTP against a local server with five accounts and two alliances (28 checks): taking from zombies,
+  garrison, attack in the battle time, one attack per evening, warning, no relocation into foreign land, horde won and lost,
+  gifts, giving up with lock, restart.
+- Android test of the territory in two new throwaway emulators (Android 17 and Android 12), signed release APK over HTTPS and
+  WSS with two members of one alliance: rally from the app, joining on the second phone, garrison, sending home, recall,
+  warning, attack repelled, outpost lost and retaken, horde with gift, giving up with lock, foreign land, airplane mode,
+  server restart. No crash. Found and fixed:
+  - An open outpost dialog kept the old garrison after a repelled attack (`aRepelledAttackUpdatesTheOtherMembers`).
+  - The font has no arrow, so march titles had a gap (`fontsCanDrawEveryText`), and long titles were cut off.
+  - The rally dialog grew by a line when choosing troops and pushed its button half out of view.
+  - Every server restart with players online logged "Unerwarteter Fehler" (`stoppingWithPlayersOnlineLogsNoError`).
+- `balance.json` in a running world: 15 different changes with a restart and eight more days each, no crash. The rules are in
+  `docs/OPERATIONS.md`.
+
+## 18. Own balance values and test coverage (22.12.2026)
+
+- `balance.json` of a server only holds the admin's own values and is merged over `DefaultBalance.JSON` (E-59). New default
+  values arrive with every update. A typo, a wrong type or an invalid value stops the server with a message that names it.
+- Question behind the new tests: 254 tests looked few for this many rules. Measured with small deliberate mistakes in the code of
+  `server` and `shared` (a comparison turned around, a call left out, another return value) that the tests should notice:
+
+  | | before | after |
+  | --- | --- | --- |
+  | Tests | 254 | 349 |
+  | Executed lines | 91.0 % | 97.1 % |
+  | Deliberate mistakes noticed | about 51 % | about 70 % |
+
+  The last row comes from about 2,900 mistakes, 500 of the unnoticed ones were checked again with more tests (±2 points). Many
+  of those left are doubled safety checks, exact boundaries or a refresh that another call already sends. Not each one was examined.
+- New tests: access rules of every HTTP route (`ApiAccessTest`), battles down to the last unit (`BattleFlowTest`), life between
+  players (`SocialFlowTest`), admin commands and engine errors (`AdminTest`), map and marches (`MapFlowTest`), rallies
+  (`RallyTest`), leaving and deletion (`LeavingTest`), nightly jobs (`JobsTest`), limits of the formulas (`RuleLimitsTest`), every single number of the balance
+  (`BalanceAndDtoTest.everyNumberIsChecked`).
+- `RandomPlayTest` lets eight players and a spectator do random things and checks the basic rules after every step: nothing
+  negative, no unit lost or created, no two objects on a tile, a refused command changes nothing, and every app knows the
+  current state. Other games: `RANDOM_PLAY_SEED=1000 RANDOM_PLAY_GAMES=5 ./gradlew :server:test --tests '*RandomPlayTest'`.
+- Bugs found on the way, all in what the apps showed, none in the rules themselves. Each has a test that failed first:
+  - Allies kept seeing an open help request after its timer was cancelled or finished with speed-ups.
+  - The attack warning at the target and the reinforcement at the host stayed after the march had turned back.
+  - Marches kept the old alliance colour or name on other maps after joining, leaving or renaming.
+  - A march kept its old size on other maps after losses.
+  - When the host left the alliance, a reinforcement on its way jumped to the host's base before turning back.
+- The validator now also refuses invalid start troops, start items and a missing HQ at the start, and non-positive effects of
+  barracks, laboratory, rally point and alliance center, relocation levels and chest amounts.
+
 ## Open items (after the v1 scope of this stage)
 
-1. Balancing with beta data (M6). Simulation and findings exist (E-20).
+1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch the strength of hordes and
+   the battle time (section 17), no real alliance has fought for an outpost yet.
 2. Testing on real Android devices (so far only the emulator) and beta with friends (M6).
-3. Create the release signing key (concept section 16) and add `ruinborn.storeFile` etc. to `~/.gradle/gradle.properties`.
+3. Create the release signing key and add the four `RUINBORN_*` repository secrets (docs/OPERATIONS.md, Releases), then
+   publish a pre-release to run `release.yml` for real (Windows and macOS packages are only built there).

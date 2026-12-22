@@ -20,6 +20,7 @@ CREATE TABLE account (
     created_at    INTEGER NOT NULL,
     last_login_at INTEGER NOT NULL DEFAULT 0,
     banned_until  INTEGER NOT NULL DEFAULT 0,
+    banned_at     INTEGER NOT NULL DEFAULT 0,
     ban_reason    TEXT,
     muted_until   INTEGER NOT NULL DEFAULT 0
 );
@@ -39,14 +40,19 @@ CREATE TABLE player (
     res_at               INTEGER NOT NULL,
     protection_until     INTEGER NOT NULL DEFAULT 0,
     shield_until         INTEGER NOT NULL DEFAULT 0,
-    catchup_until        INTEGER NOT NULL DEFAULT 0,
     last_active_at       INTEGER NOT NULL,
     max_zombie_level     INTEGER NOT NULL DEFAULT 0,
     zombies_defeated     INTEGER NOT NULL DEFAULT 0,
     troops_trained       INTEGER NOT NULL DEFAULT 0,
     skin                 TEXT    NOT NULL DEFAULT 'SKIN_DEFAULT',
     frame                TEXT    NOT NULL DEFAULT 'FRAME_DEFAULT',
-    alliance_block_until INTEGER NOT NULL DEFAULT 0
+    alliance_block_until INTEGER NOT NULL DEFAULT 0,
+    offline_until        INTEGER NOT NULL DEFAULT 0,
+    badges               INTEGER NOT NULL DEFAULT 0,
+    donation_day         TEXT    NOT NULL DEFAULT '',
+    donations            INTEGER NOT NULL DEFAULT 0,
+    badge_day            TEXT    NOT NULL DEFAULT '',
+    combat_badges        INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE building (
@@ -150,7 +156,9 @@ CREATE TABLE rally (
     leader_id   INTEGER NOT NULL REFERENCES player (id) ON DELETE CASCADE,
     target_id   INTEGER NOT NULL,
     launch_at   INTEGER NOT NULL,
-    state       TEXT    NOT NULL
+    state       TEXT    NOT NULL,
+    -- Outposts: 1 if an alliance held the target when the rally was started.
+    versus_alliance INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE alliance (
@@ -175,6 +183,39 @@ CREATE TABLE alliance_request (
     player_id   INTEGER NOT NULL REFERENCES player (id) ON DELETE CASCADE,
     created_at  INTEGER NOT NULL,
     PRIMARY KEY (alliance_id, player_id)
+);
+
+CREATE TABLE alliance_tech (
+    alliance_id INTEGER NOT NULL REFERENCES alliance (id) ON DELETE CASCADE,
+    category    TEXT    NOT NULL,
+    level       INTEGER NOT NULL DEFAULT 0,
+    progress    INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (alliance_id, category)
+);
+
+-- Alliance territory (E-55): alliance_id is empty while zombies hold the outpost.
+CREATE TABLE outpost (
+    site        INTEGER PRIMARY KEY,
+    object_id   INTEGER NOT NULL REFERENCES map_object (id) ON DELETE CASCADE,
+    alliance_id INTEGER REFERENCES alliance (id) ON DELETE SET NULL,
+    held_since  INTEGER NOT NULL DEFAULT 0,
+    hordes      INTEGER NOT NULL DEFAULT 0
+);
+
+-- An alliance that lost an outpost to the zombies cannot attack it until then.
+CREATE TABLE outpost_lock (
+    site        INTEGER NOT NULL REFERENCES outpost (site) ON DELETE CASCADE,
+    alliance_id INTEGER NOT NULL REFERENCES alliance (id) ON DELETE CASCADE,
+    until       INTEGER NOT NULL,
+    PRIMARY KEY (site, alliance_id)
+);
+
+CREATE TABLE shop_purchase (
+    player_id INTEGER NOT NULL REFERENCES player (id) ON DELETE CASCADE,
+    item      TEXT    NOT NULL,
+    week      TEXT    NOT NULL,
+    count     INTEGER NOT NULL,
+    PRIMARY KEY (player_id, item, week)
 );
 
 CREATE TABLE alliance_gift (

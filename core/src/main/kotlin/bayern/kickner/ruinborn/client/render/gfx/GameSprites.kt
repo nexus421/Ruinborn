@@ -110,6 +110,22 @@ fun Batch.drawTile(sprites: GameSprites, tile: TileSprite, tx: Int, ty: Int, var
     drawAnchored(sprites.frame(tile.def, variant), Iso.screenX(cx, cy), Iso.screenY(cx, cy), tile.def.anchorX, tile.def.anchorY)
 }
 
+/** Fills a ground tile with a plain color. [white] is a region of white pixels. */
+fun Batch.fillTile(white: TextureRegion, tx: Int, ty: Int, color: Float) {
+    val u = (white.u + white.u2) / 2
+    val v = (white.v + white.v2) / 2
+    val corners = listOf(tx to ty, tx + 1 to ty, tx + 1 to ty + 1, tx to ty + 1)
+    val vertices = FloatArray(20)
+    corners.forEachIndexed { i, (x, y) ->
+        vertices[i * 5] = Iso.screenX(x.toFloat(), y.toFloat())
+        vertices[i * 5 + 1] = Iso.screenY(x.toFloat(), y.toFloat())
+        vertices[i * 5 + 2] = color
+        vertices[i * 5 + 3] = u
+        vertices[i * 5 + 4] = v
+    }
+    draw(white.texture, vertices, 0, vertices.size)
+}
+
 /** Unit at the world point (wx, wy), e.g. (tx + 0.5, ty + 0.5) for the tile center. */
 fun Batch.drawUnit(
     sprites: GameSprites,

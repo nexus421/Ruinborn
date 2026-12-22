@@ -3,6 +3,8 @@ package bayern.kickner.ruinborn.shared.dto
 import bayern.kickner.ruinborn.shared.balance.Cost
 import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.AllianceRank
+import bayern.kickner.ruinborn.shared.model.AllianceTech
+import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.DailyTask
@@ -40,7 +42,17 @@ data class ItemCount(val item: ItemId, val count: Int)
 // ---------------------------------------------------------------- Login
 
 @Serializable
-data class RegisterRequest(val username: String, val password: String, val inviteCode: String)
+data class RegisterRequest(
+    val username: String,
+    val password: String,
+    val inviteCode: String,
+    /** The player accepted the server rules (E-43). Registration fails without it. */
+    val rulesAccepted: Boolean = false,
+)
+
+/** Server rules as plain text (E-43). */
+@Serializable
+data class RulesDto(val text: String)
 
 @Serializable
 data class LoginRequest(val username: String, val password: String)
@@ -136,6 +148,8 @@ data class IncomingDto(
     /** For rallies: departure time while they are still waiting. */
     val launchAt: Long? = null,
     val rallyId: Long? = null,
+    /** Name of the outpost under attack, `null` for the own base or a gathering march (E-55). */
+    val target: String? = null,
 )
 
 /** Derived limits so the client does not have to recompute them. */
@@ -167,7 +181,14 @@ data class PlayerState(
     val base: Pos,
     val protectionUntil: Long = 0,
     val shieldUntil: Long = 0,
-    val catchupUntil: Long = 0,
+    /** End of the offline shield (E-37), 0 if none. */
+    val offlineUntil: Long = 0,
+    /** Donations left today (E-39). */
+    val donationsLeft: Int = 0,
+    /** Badges for supporting the alliance (E-40). */
+    val badges: Long = 0,
+    /** Shop purchases of the current week (E-40). */
+    val shopBought: Map<ItemId, Int> = emptyMap(),
     val alliance: AllianceRef? = null,
     val daily: List<DailyDto> = emptyList(),
     val nextDailyResetAt: Long = 0,
@@ -185,6 +206,8 @@ data class PlayerState(
     val devMode: Boolean = false,
     /** Game speed of the server. The client computes costs and durations with the same formulas. */
     val gameSpeed: Double = 1.0,
+    /** Everything the alliance gives its members: progress (E-39) and outposts (E-55). */
+    val allianceBonuses: Map<BonusKind, Double> = emptyMap(),
 )
 
 // ---------------------------------------------------------------- Map
@@ -206,6 +229,13 @@ data class MapObjectDto(
     val shielded: Boolean = false,
     val occupiedByMarchId: Long? = null,
     val power: Long? = null,
+    /** The owner has an offline shield (E-37). */
+    val offline: Boolean = false,
+    /** HQ level of the base owner, for the attack limit in the client (E-36). */
+    val hq: Int = 0,
+    /** Outposts (E-55): site in the balance file and hordes beaten off. [allianceId] is the holder. */
+    val site: Int = 0,
+    val hordes: Int = 0,
 )
 
 @Serializable
@@ -264,6 +294,10 @@ data class SpeedupRequest(val item: ItemId, val count: Int)
 @Serializable
 data class ItemUseRequest(val item: ItemId, val count: Int = 1, val heroId: HeroId? = null, val x: Int? = null, val y: Int? = null)
 
+/** Opens all supply chests of one resource. */
+@Serializable
+data class OpenChestsRequest(val resource: Resource)
+
 @Serializable
 data class MarchRequest(val kind: MarchKind, val heroId: HeroId? = null, val troops: List<TroopCount> = emptyList(), val x: Int, val y: Int)
 
@@ -294,6 +328,7 @@ data class AllianceSummaryDto(
     val joinMode: JoinMode,
     val leaderName: String,
     val requested: Boolean = false,
+    val memberLimit: Int = 0,
 )
 
 @Serializable
@@ -313,7 +348,20 @@ data class AllianceDetailDto(
     val description: String,
     val createdAt: Long,
     val members: List<AllianceMemberDto>,
+    /** Alliance progress per category (E-39). */
+    val tech: List<AllianceTechDto> = emptyList(),
+    val memberLimit: Int = 0,
 )
+
+/** One category of alliance progress. [nextCost] is `null` when the category is maxed. */
+@Serializable
+data class AllianceTechDto(val tech: AllianceTech, val level: Int, val progress: Int, val needed: Int, val nextCost: Cost? = null)
+
+@Serializable
+data class DonateRequest(val tech: AllianceTech)
+
+@Serializable
+data class ShopBuyRequest(val item: ItemId, val count: Int = 1)
 
 @Serializable
 data class AllianceRequestDto(val playerId: Long, val name: String, val hqLevel: Int, val power: Long, val createdAt: Long)
@@ -357,6 +405,33 @@ data class RallyDto(
     val participants: List<RallyParticipantDto>,
     val arriveAt: Long? = null,
 )
+
+/** An outpost of the alliance territory (E-55). Name, level and bonus are in the balance file under [site]. */
+@Serializable
+data class OutpostDto(
+    val site: Int,
+    val x: Int,
+    val y: Int,
+    /** Holder, `null` = zombies. */
+    val allianceId: Long? = null,
+    val allianceTag: String? = null,
+    val allianceName: String? = null,
+    val heldSince: Long = 0,
+    /** Nest level of the guards or of the next horde. */
+    val threat: Int = 1,
+    val garrisonMarches: Int = 0,
+    val garrisonUnits: Long = 0,
+    /** Only for members of the holding alliance. */
+    val garrison: List<RallyParticipantDto> = emptyList(),
+    /** The own alliance lost it to the zombies and cannot attack it before. 0 = no lock. */
+    val lockedUntil: Long = 0,
+    /** The own alliance has used its attack of this battle time. */
+    val attacked: Boolean = false,
+)
+
+/** All outposts with the current or next battle time and the next horde. */
+@Serializable
+data class OutpostsDto(val battleFrom: Long, val battleUntil: Long, val hordeAt: Long, val outposts: List<OutpostDto>)
 
 @Serializable
 data class GiftDto(val id: Long, val level: Int, val createdAt: Long, val expiresAt: Long)

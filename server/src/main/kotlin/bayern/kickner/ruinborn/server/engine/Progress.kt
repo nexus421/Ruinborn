@@ -3,7 +3,12 @@ package bayern.kickner.ruinborn.server.engine
 import bayern.kickner.ruinborn.server.db.AchievementT
 import bayern.kickner.ruinborn.server.db.CosmeticT
 import bayern.kickner.ruinborn.server.db.DailyProgressT
+import bayern.kickner.ruinborn.server.db.ServerMetaT
+import bayern.kickner.ruinborn.shared.balance.Cost
+import bayern.kickner.ruinborn.shared.balance.Drop
 import bayern.kickner.ruinborn.shared.balance.Reward
+import bayern.kickner.ruinborn.shared.dto.ItemCount
+import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.AchievementKind
 import bayern.kickner.ruinborn.shared.model.Cosmetic
@@ -136,13 +141,19 @@ fun Ctx.achievementStates(pid: Long): List<AchievementState> {
 
 // ---------------------------------------------------------------- Rewards and cosmetics
 
-/** Credits rewards. Chests without a fixed size depend on the HQ level when claimed. */
+/** Adds [value] as supply chests and returns what they are really worth. */
+fun Ctx.giveChests(pid: Long, value: Cost): Cost {
+    rules.packChests(value).forEach { (item, n) -> addItem(pid, item, n) }
+    return rules.chestValue(value)
+}
+
+/** Credits rewards. Chests without a fixed amount depend on the HQ level when claimed. */
 fun Ctx.grantRewards(pid: Long, rewards: List<Reward>) {
     val hq = buildings(pid).hqLevel()
     rewards.forEach { r ->
         when {
             r.item != null -> addItem(pid, r.item!!, r.count)
-            r.chest != null -> addItem(pid, ItemId.chest(r.chest!!, r.chestSize ?: rules.chestSizeFor(hq)), r.count)
+            r.chest != null -> giveChests(pid, Cost.of(r.chest!!, (r.chestAmount ?: rules.dailyChestAmount(hq)) * r.count))
             r.cosmetic != null -> unlockCosmetic(pid, r.cosmetic!!)
         }
     }
@@ -168,3 +179,33 @@ fun Ctx.insertAchievement(pid: Long, id: AchievementId) {
         it[claimedAt] = 0
     }
 }
+
+/** Rolls each drop on its own with the injected randomness and adds the items (E-38). */
+fun Ctx.rollDrops(pid: Long, drops: List<Drop>): List<ItemCount> =
+    drops.filter { random.nextDouble() < it.chance }.map { d ->
+        addItem(pid, d.item, 1)
+        ItemCount(d.item, 1)
+    }
+
+/**
+ * Year gift (E-38): at the first daily reset of a calendar year every account gets the items of `yearStart` and a
+ * report. The server meta key `year_gift` remembers the year. A new server starts with its current year, so the
+ * first gift comes at the next New Year.
+ */
+fun Ctx.giveYearGift() {
+    val year = Instant.ofEpochMilli(now).atZone(config.zone).year
+    val last = ServerMetaT.selectAll().where { ServerMetaT.key eq YEAR_GIFT_KEY }.firstOrNull()?.get(ServerMetaT.value)?.toIntOrNull()
+    if (last != null && last >= year) return
+    ServerMetaT.upsert {
+        it[key] = YEAR_GIFT_KEY
+        it[value] = year.toString()
+    }
+    if (last == null) return
+    allPlayerIds().forEach { pid ->
+        balance.yearStart.forEach { addItem(pid, it.item, it.count) }
+        addReport(pid, SystemReport("Neujahrsgeschenk", "Frohes neues Jahr! Zum Jahresanfang liegen Schilde für dich im Inventar."), "Neujahrsgeschenk")
+        dirty(pid)
+    }
+}
+
+private const val YEAR_GIFT_KEY = "year_gift"

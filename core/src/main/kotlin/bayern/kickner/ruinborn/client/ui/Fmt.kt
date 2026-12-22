@@ -18,6 +18,9 @@ object Fmt {
 
     fun num(n: Int): String = num(n.toLong())
 
+    /** 24.0 → "24", 1.5 → "1,5" */
+    fun num(v: Double): String = if (v == kotlin.math.floor(v)) num(v.toLong()) else String.format(java.util.Locale.GERMANY, "%.1f", v)
+
     /** Short form for tight bars: 12.345 → "12,3 Tsd.", 1.234.567 → "1,23 Mio." */
     fun short(n: Long): String = when {
         n >= 10_000_000 -> String.format(java.util.Locale.GERMANY, "%.1f Mio.", n / 1_000_000.0)

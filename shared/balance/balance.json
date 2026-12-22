@@ -13,28 +13,31 @@
     "minBaseDistance": 3.0
   },
   "buildings": {
-    "HQ":              { "baseCost": [500, 500, 250], "baseTimeSec": 120, "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1 },
-    "WALL":            { "baseCost": [300, 400, 200], "baseTimeSec": 90,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "defensePerLevel": 0.02 },
-    "WAREHOUSE":       { "baseCost": [200, 300, 100], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "capacityBase": 5000, "capacityGrowth": 1.32, "protectedShare": 0.25 },
-    "FARM":            { "baseCost": [120, 150, 50],  "baseTimeSec": 45,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "prodPerHour": 100, "prodGrowth": 1.25 },
-    "SAWMILL":         { "baseCost": [150, 120, 50],  "baseTimeSec": 45,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "prodPerHour": 100, "prodGrowth": 1.25 },
-    "STEEL_MILL":      { "baseCost": [150, 150, 30],  "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "prodPerHour": 50,  "prodGrowth": 1.25 },
-    "BARRACKS":        { "baseCost": [250, 250, 150], "baseTimeSec": 75,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "orderBase": 100, "orderPerLevel": 50 },
-    "FACTORY":         { "baseCost": [250, 250, 150], "baseTimeSec": 75,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 2, "orderBase": 100, "orderPerLevel": 50 },
-    "RANGE":           { "baseCost": [250, 250, 150], "baseTimeSec": 75,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 3, "orderBase": 100, "orderPerLevel": 50 },
-    "HOSPITAL":        { "baseCost": [200, 200, 100], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "capacityBase": 300, "capacityGrowth": 1.25 },
-    "LAB":             { "baseCost": [300, 300, 200], "baseTimeSec": 90,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 3, "labPerResearchLevel": 2, "labOffset": -1 },
-    "RALLY_POINT":     { "baseCost": [200, 250, 100], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 1, "marchBase": 500, "marchPerLevel": 400 },
-    "ALLIANCE_CENTER": { "baseCost": [300, 300, 150], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "maxLevel": 20, "unlockHq": 4, "helpBase": 5, "helpLevelDivisor": 2, "reinforceBase": 2000, "reinforcePerLevel": 1000 }
+    "HQ":              { "baseCost": [500, 500, 250], "baseTimeSec": 120, "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1 },
+    "WALL":            { "baseCost": [300, 400, 200], "baseTimeSec": 90,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "defensePerLevel": 0.02 },
+    "WAREHOUSE":       { "baseCost": [200, 300, 100], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "capacityBase": 5000, "capacityGrowth": 1.32, "protectedShare": 0.25 },
+    "FARM":            { "baseCost": [120, 150, 50],  "baseTimeSec": 45,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "prodPerHour": 100, "prodGrowth": 1.25 },
+    "SAWMILL":         { "baseCost": [150, 120, 50],  "baseTimeSec": 45,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "prodPerHour": 100, "prodGrowth": 1.25 },
+    "STEEL_MILL":      { "baseCost": [150, 150, 30],  "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "prodPerHour": 50,  "prodGrowth": 1.25 },
+    "BARRACKS":        { "baseCost": [250, 250, 150], "baseTimeSec": 75,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "orderBase": 100, "orderPerLevel": 50 },
+    "FACTORY":         { "baseCost": [250, 250, 150], "baseTimeSec": 75,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 2, "orderBase": 100, "orderPerLevel": 50 },
+    "RANGE":           { "baseCost": [250, 250, 150], "baseTimeSec": 75,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 3, "orderBase": 100, "orderPerLevel": 50 },
+    "HOSPITAL":        { "baseCost": [200, 200, 100], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "capacityBase": 300, "capacityGrowth": 1.25 },
+    "LAB":             { "baseCost": [300, 300, 200], "baseTimeSec": 90,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 3, "labPerResearchLevel": 2, "labOffset": -1 },
+    "RALLY_POINT":     { "baseCost": [200, 250, 100], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 1, "marchBase": 500, "marchPerLevel": 400 },
+    "ALLIANCE_CENTER": { "baseCost": [300, 300, 150], "baseTimeSec": 60,  "costGrowth": 1.40, "timeGrowth": 1.30, "lateFrom": 20, "maxLevel": 100, "unlockHq": 4, "helpBase": 5, "helpLevelDivisor": 2, "reinforceBase": 2000, "reinforcePerLevel": 1000 }
   },
   "resourcePlots": { "R1": 1, "R2": 1, "R3": 1, "R4": 1, "R5": 3, "R6": 5, "R7": 7, "R8": 9, "R9": 11, "R10": 13 },
+  "hqMaxGap": 5,
+  "late": { "costPerLevel": 2.0, "timePerLevel": 0.5, "yieldPerLevel": 0.16, "bonusShare": 0.2 },
   "timers": { "buildQueues": 2, "cancelRefundShare": 0.5 },
   "research": {
     "baseCost": [1000, 1000, 500],
     "costGrowth": 1.6,
     "baseTimeSec": 300,
     "timeGrowth": 1.4,
-    "maxLevel": 10,
+    "lateFrom": 10,
+    "maxLevel": 50,
     "unlockHq": 3,
     "techs": {
       "AGRICULTURE":      { "PROD_FOOD": 0.05 },
@@ -59,10 +62,11 @@
     "VEHICLE":  { "atk": 12, "def": 10, "hp": 120, "load": 8,  "secPerTile": 20, "cost": [20, 30, 10], "trainSec": 12 },
     "SHOOTER":  { "atk": 14, "def": 8,  "hp": 80,  "load": 10, "secPerTile": 25, "cost": [25, 25, 5],  "trainSec": 11 }
   },
-  "tiers": { "maxTier": 5, "statGrowth": 1.6, "loadGrowth": 1.3, "trainGrowth": 1.4, "unlockLevels": [1, 5, 9, 13, 17] },
+  "tiers": { "maxTier": 8, "statGrowth": 1.6, "loadGrowth": 1.3, "trainGrowth": 1.4, "unlockLevels": [1, 5, 9, 13, 17, 35, 60, 90] },
   "hospital": { "healCostShare": 0.5, "healTimeShare": 0.3 },
   "heroes": {
-    "maxLevel": 30,
+    "lateFrom": 30,
+    "maxLevel": 100,
     "xpBase": 100,
     "xpGrowth": 1.25,
     "pvpXpFactor": 2,
@@ -76,35 +80,42 @@
   },
   "map": { "width": 100, "height": 100, "centerX": 50, "centerY": 50, "zone3MaxR": 15, "zone2MaxR": 32 },
   "zombies": {
-    "minLevel": 1, "maxLevel": 20,
+    "minLevel": 1, "maxLevel": 50,
+    "late": { "from": 20, "countPerLevel": 0.17, "statPerLevel": 0.17, "rewardPerLevel": 0.6, "xpPerLevel": 0.16 },
     "countBase": 60, "countGrowth": 1.25,
     "atkBase": 9, "defBase": 8, "hpBase": 90, "statGrowth": 1.12,
     "rewardBase": 400, "rewardGrowth": 1.30, "steelShare": 0.4,
     "xpBase": 50, "xpGrowth": 1.25,
-    "dropChance": 0.25,
+    "luckyChance": 0.05, "luckyFactor": 5,
     "drops": [
-      { "maxLevel": 5,  "item": "SPEED_5M" },
-      { "maxLevel": 10, "item": "SPEED_15M" },
-      { "maxLevel": 15, "item": "SPEED_60M" },
-      { "maxLevel": 20, "item": "SPEED_3H" }
+      { "item": "SPEED_1M", "chance": 0.5 }, { "item": "SPEED_5M", "chance": 0.1 }, { "item": "SPEED_60M", "chance": 0.005 },
+      { "item": "SHIELD_1H", "chance": 0.02 }, { "item": "SHIELD_8H", "chance": 0.005 }
     ]
   },
   "nests": {
-    "minLevel": 1, "maxLevel": 5,
+    "minLevel": 1, "maxLevel": 10,
+    "late": { "from": 5, "countPerLevel": 0.6, "statPerLevel": 0.6, "rewardPerLevel": 1.0, "xpPerLevel": 0.6 },
     "countBase": 3000, "countGrowth": 2,
     "atkBase": 20, "defBase": 18, "hpBase": 200, "statGrowth": 1.4,
     "rewardFoodWoodBase": 20000, "rewardSteelBase": 8000, "rewardGrowth": 2,
-    "speedupItem": "SPEED_60M", "speedupsPerLevel": 1,
-    "xpBase": 1000, "xpGrowth": 2
+    "potMaxShares": 3,
+    "speedupItem": "SPEED_1M", "speedupsPerLevel": 5,
+    "xpBase": 1000, "xpGrowth": 2,
+    "drops": [ { "item": "SPEED_5M", "chance": 0.5 }, { "item": "SPEED_60M", "chance": 0.01 }, { "item": "SHIELD_8H", "chance": 0.1 } ]
   },
-  "fields": { "minLevel": 1, "maxLevel": 4, "stockBase": 30000, "stockGrowth": 2, "steelShare": 0.5, "rateBase": 4000, "ratePerLevel": 1000 },
+  "fields": {
+    "minLevel": 1, "maxLevel": 10, "stockBase": 30000, "stockGrowth": 2, "steelShare": 0.5, "rateBase": 4000, "ratePerLevel": 1000,
+    "lateFrom": 4, "lateRatePerLevel": 2.0,
+    "minProductionLevel": { "5": 30, "6": 40, "7": 50, "8": 60, "9": 70, "10": 80 }
+  },
   "spawn": {
     "intervalSec": 300,
     "maxAttempts": 50,
+    "nightlyMoveShare": 0.2,
     "zones": [
       { "zone": 1, "zombies": { "minLevel": 1,  "maxLevel": 7,  "count": 300 }, "nests": { "minLevel": 1, "maxLevel": 1, "count": 0 }, "fields": { "minLevel": 1, "maxLevel": 2, "count": 150 } },
-      { "zone": 2, "zombies": { "minLevel": 6,  "maxLevel": 14, "count": 200 }, "nests": { "minLevel": 1, "maxLevel": 2, "count": 3 }, "fields": { "minLevel": 2, "maxLevel": 3, "count": 100 } },
-      { "zone": 3, "zombies": { "minLevel": 13, "maxLevel": 20, "count": 80 },  "nests": { "minLevel": 3, "maxLevel": 5, "count": 3 }, "fields": { "minLevel": 3, "maxLevel": 4, "count": 40 } }
+      { "zone": 2, "zombies": { "minLevel": 6,  "maxLevel": 18, "count": 200 }, "nests": { "minLevel": 1, "maxLevel": 3, "count": 3 }, "fields": { "minLevel": 2, "maxLevel": 3, "count": 100 } },
+      { "zone": 3, "zombies": { "minLevel": 13, "maxLevel": 50, "count": 160 }, "nests": { "minLevel": 3, "maxLevel": 10, "count": 8 }, "fields": { "minLevel": 3, "maxLevel": 10, "count": 60 } }
     ]
   },
   "relocation": { "minHqByZone": { "1": 1, "2": 8, "3": 14 } },
@@ -117,14 +128,13 @@
     "hospitalOrder": [ "INFANTRY", "VEHICLE", "SHOOTER" ]
   },
   "scouting": { "foodCost": 500, "secPerTile": 10 },
-  "protection": { "newbieHours": 72, "newbieEndsAtHq": 6, "recoveryLosses": 3, "recoveryWindowHours": 12, "recoveryShieldHours": 4, "inactivityDays": 7 },
-  "catchup": {
-    "activeDays": 7,
-    "levelsBelowMedian": 3,
-    "bonuses": { "BUILD_SPEED": 0.5, "RESEARCH_SPEED": 0.5, "PROD_FOOD": 0.25, "PROD_WOOD": 0.25, "PROD_STEEL": 0.25 }
+  "protection": {
+    "newbieHours": 168, "newbieEndsAtHq": 10, "recoveryLosses": 3, "recoveryWindowHours": 12, "recoveryShieldHours": 4,
+    "inactivityDays": 7, "offlineShieldDays": 60, "deleteAfterDays": 120,
+    "levelGap": { "openFromHq": 15, "maxAbove": 5 }
   },
   "alliance": {
-    "maxMembers": 30,
+    "baseMembers": 5,
     "foundMinHq": 4,
     "joinMinHq": 1,
     "nameMinLength": 3,
@@ -143,17 +153,14 @@
   "items": {
     "speedups": { "SPEED_1M": 60, "SPEED_5M": 300, "SPEED_15M": 900, "SPEED_60M": 3600, "SPEED_3H": 10800, "SPEED_8H": 28800 },
     "chests": {
-      "RES_FOOD_S":  { "resource": "FOOD",  "amount": 1000 },
-      "RES_FOOD_M":  { "resource": "FOOD",  "amount": 10000 },
-      "RES_FOOD_L":  { "resource": "FOOD",  "amount": 50000 },
-      "RES_WOOD_S":  { "resource": "WOOD",  "amount": 1000 },
-      "RES_WOOD_M":  { "resource": "WOOD",  "amount": 10000 },
-      "RES_WOOD_L":  { "resource": "WOOD",  "amount": 50000 },
-      "RES_STEEL_S": { "resource": "STEEL", "amount": 500 },
-      "RES_STEEL_M": { "resource": "STEEL", "amount": 5000 },
-      "RES_STEEL_L": { "resource": "STEEL", "amount": 25000 }
+      "RES_FOOD_10": { "resource": "FOOD", "amount": 10 }, "RES_FOOD_100": { "resource": "FOOD", "amount": 100 }, "RES_FOOD_1K": { "resource": "FOOD", "amount": 1000 },
+      "RES_FOOD_10K": { "resource": "FOOD", "amount": 10000 }, "RES_FOOD_100K": { "resource": "FOOD", "amount": 100000 }, "RES_FOOD_1M": { "resource": "FOOD", "amount": 1000000 },
+      "RES_WOOD_10": { "resource": "WOOD", "amount": 10 }, "RES_WOOD_100": { "resource": "WOOD", "amount": 100 }, "RES_WOOD_1K": { "resource": "WOOD", "amount": 1000 },
+      "RES_WOOD_10K": { "resource": "WOOD", "amount": 10000 }, "RES_WOOD_100K": { "resource": "WOOD", "amount": 100000 }, "RES_WOOD_1M": { "resource": "WOOD", "amount": 1000000 },
+      "RES_STEEL_10": { "resource": "STEEL", "amount": 10 }, "RES_STEEL_100": { "resource": "STEEL", "amount": 100 }, "RES_STEEL_1K": { "resource": "STEEL", "amount": 1000 },
+      "RES_STEEL_10K": { "resource": "STEEL", "amount": 10000 }, "RES_STEEL_100K": { "resource": "STEEL", "amount": 100000 }, "RES_STEEL_1M": { "resource": "STEEL", "amount": 1000000 }
     },
-    "shields": { "SHIELD_8H": 8, "SHIELD_24H": 24 },
+    "shields": { "SHIELD_1H": 1, "SHIELD_8H": 8, "SHIELD_24H": 24, "SHIELD_3D": 72, "SHIELD_7D": 168 },
     "heroBooks": { "HERO_XP_S": 500, "HERO_XP_L": 2000 }
   },
   "daily": {
@@ -165,32 +172,89 @@
       "COMRADE":     { "target": 5,     "rewards": [ { "item": "HERO_XP_S" } ] },
       "BONUS":       { "target": 4,     "rewards": [ { "item": "SPEED_3H" }, { "chest": "STEEL" } ] }
     },
-    "chestSizes": [ { "maxHq": 7, "size": "S" }, { "maxHq": 14, "size": "M" }, { "maxHq": 20, "size": "L" } ]
+    "chestAmounts": [ { "maxHq": 7, "amount": 1000 }, { "maxHq": 14, "amount": 10000 }, { "maxHq": 29, "amount": 50000 }, { "maxHq": 69, "amount": 300000 }, { "maxHq": 100, "amount": 1000000 } ]
   },
   "achievements": [
     { "id": "HQ_2",           "kind": "HQ_LEVEL",        "target": 2,   "rewards": [ { "item": "SPEED_5M", "count": 2 } ] },
     { "id": "FIRST_ZOMBIE",   "kind": "ZOMBIE_WINS",     "target": 1,   "rewards": [ { "item": "HERO_XP_S" } ] },
-    { "id": "FIRST_GATHER",   "kind": "GATHER_HOME",     "target": 1,   "rewards": [ { "chest": "FOOD", "chestSize": "S" } ] },
+    { "id": "FIRST_GATHER",   "kind": "GATHER_HOME",     "target": 1,   "rewards": [ { "chest": "FOOD", "chestAmount": 1000 } ] },
     { "id": "HQ_3",           "kind": "HQ_LEVEL",        "target": 3,   "rewards": [ { "item": "SPEED_15M", "count": 2 } ] },
-    { "id": "FIRST_RESEARCH", "kind": "RESEARCH_DONE",   "target": 1,   "rewards": [ { "chest": "STEEL", "chestSize": "S" } ] },
+    { "id": "FIRST_RESEARCH", "kind": "RESEARCH_DONE",   "target": 1,   "rewards": [ { "chest": "STEEL", "chestAmount": 1000 } ] },
     { "id": "TRAIN_500",      "kind": "UNITS_TRAINED",   "target": 500, "rewards": [ { "item": "SPEED_60M" } ] },
     { "id": "JOIN_ALLIANCE",  "kind": "ALLIANCE_JOINED", "target": 1,   "rewards": [ { "item": "RELOCATE" } ] },
     { "id": "HQ_5",           "kind": "HQ_LEVEL",        "target": 5,   "rewards": [ { "item": "SHIELD_8H" } ] },
     { "id": "ZOMBIE_5",       "kind": "ZOMBIE_LEVEL",    "target": 5,   "rewards": [ { "item": "SPEED_3H" } ] },
-    { "id": "SCOUT_PLAYER",   "kind": "SCOUT_PLAYER",    "target": 1,   "rewards": [ { "chest": "FOOD", "chestSize": "M" } ] },
+    { "id": "SCOUT_PLAYER",   "kind": "SCOUT_PLAYER",    "target": 1,   "rewards": [ { "chest": "FOOD", "chestAmount": 10000 } ] },
     { "id": "RALLY_FIGHT",    "kind": "RALLY_FIGHT",     "target": 1,   "rewards": [ { "item": "SPEED_3H" } ] },
-    { "id": "HQ_10",          "kind": "HQ_LEVEL",        "target": 10,  "rewards": [ { "cosmetic": "SKIN_TIN" }, { "item": "SPEED_8H" } ] },
+    { "id": "HQ_10",          "kind": "HQ_LEVEL",        "target": 10,  "rewards": [ { "cosmetic": "SKIN_TIN" }, { "item": "SPEED_8H" }, { "item": "RELOCATE" } ] },
     { "id": "ZOMBIE_10",      "kind": "ZOMBIE_LEVEL",    "target": 10,  "rewards": [ { "item": "HERO_XP_L" } ] },
     { "id": "DEFENSE_WIN",    "kind": "DEFENSE_WIN",     "target": 1,   "rewards": [ { "cosmetic": "FRAME_BULWARK" } ] },
     { "id": "NEST_3",         "kind": "NEST_LEVEL",      "target": 3,   "rewards": [ { "cosmetic": "FRAME_NEST" } ] },
-    { "id": "HQ_15",          "kind": "HQ_LEVEL",        "target": 15,  "rewards": [ { "cosmetic": "SKIN_FORT" } ] },
+    { "id": "HQ_15",          "kind": "HQ_LEVEL",        "target": 15,  "rewards": [ { "cosmetic": "SKIN_FORT" }, { "item": "SHIELD_7D" }, { "item": "RELOCATE" } ] },
     { "id": "ZOMBIE_15",      "kind": "ZOMBIE_LEVEL",    "target": 15,  "rewards": [ { "item": "SPEED_8H", "count": 2 } ] },
-    { "id": "ZOMBIES_200",    "kind": "ZOMBIE_WINS",     "target": 200, "rewards": [ { "cosmetic": "FRAME_PLAGUE" } ] },
+    { "id": "ZOMBIES_200",    "kind": "ZOMBIE_WINS",     "target": 200, "rewards": [ { "cosmetic": "FRAME_PLAGUE" }, { "item": "SHIELD_7D" } ] },
     { "id": "ZOMBIE_20",      "kind": "ZOMBIE_LEVEL",    "target": 20,  "rewards": [ { "cosmetic": "FRAME_LEGEND" } ] },
-    { "id": "HQ_20",          "kind": "HQ_LEVEL",        "target": 20,  "rewards": [ { "cosmetic": "SKIN_CITADEL" } ] }
+    { "id": "HQ_20",          "kind": "HQ_LEVEL",        "target": 20,  "rewards": [ { "cosmetic": "SKIN_CITADEL" }, { "item": "SHIELD_7D" } ] },
+    { "id": "HQ_30",         "kind": "HQ_LEVEL",        "target": 30, "rewards": [ { "cosmetic": "SKIN_MINE" }, { "item": "SPEED_8H", "count": 2 } ] },
+    { "id": "ZOMBIE_30",     "kind": "ZOMBIE_LEVEL",    "target": 30, "rewards": [ { "cosmetic": "FRAME_SLAYER" } ] },
+    { "id": "HQ_40",         "kind": "HQ_LEVEL",        "target": 40, "rewards": [ { "cosmetic": "FRAME_STEEL" }, { "item": "SPEED_8H", "count": 2 } ] },
+    { "id": "HQ_50",         "kind": "HQ_LEVEL",        "target": 50, "rewards": [ { "cosmetic": "SKIN_EMERALD" }, { "item": "SHIELD_7D" }, { "item": "SPEED_8H", "count": 3 } ] },
+    { "id": "HQ_60",         "kind": "HQ_LEVEL",        "target": 60, "rewards": [ { "cosmetic": "FRAME_EMBER" }, { "item": "SPEED_8H", "count": 3 } ] },
+    { "id": "ZOMBIE_40",     "kind": "ZOMBIE_LEVEL",    "target": 40, "rewards": [ { "cosmetic": "FRAME_WARLORD" } ] },
+    { "id": "HQ_70",         "kind": "HQ_LEVEL",        "target": 70, "rewards": [ { "cosmetic": "SKIN_FROST" }, { "item": "SPEED_8H", "count": 4 } ] },
+    { "id": "HQ_80",         "kind": "HQ_LEVEL",        "target": 80, "rewards": [ { "cosmetic": "FRAME_STORM" }, { "item": "SPEED_8H", "count": 4 } ] },
+    { "id": "HQ_90",         "kind": "HQ_LEVEL",        "target": 90, "rewards": [ { "cosmetic": "SKIN_OBSIDIAN" }, { "item": "SPEED_8H", "count": 5 } ] },
+    { "id": "ZOMBIE_50",     "kind": "ZOMBIE_LEVEL",    "target": 50, "rewards": [ { "cosmetic": "FRAME_DOOM" } ] },
+    { "id": "HQ_100",        "kind": "HQ_LEVEL",        "target": 100, "rewards": [ { "cosmetic": "SKIN_CROWN" }, { "item": "SHIELD_7D" }, { "item": "SPEED_8H", "count": 10 } ] },
+    { "id": "OUTPOST",       "kind": "OUTPOST_TAKEN",   "target": 1,   "rewards": [ { "item": "RELOCATE" } ] }
   ],
   "cosmetics": { "defaultSkin": "SKIN_DEFAULT", "defaultFrame": "FRAME_DEFAULT" },
   "chat": { "maxLength": 300, "minIntervalMs": 2000, "historyDays": 30, "pageSize": 50 },
   "reports": { "retentionDays": 30, "pageSize": 50 },
-  "rankings": { "topN": 100, "powerPerBuildingLevel": 50, "powerPerResearchLevel": 100, "powerPerHeroLevel": 200 }
+  "rankings": { "topN": 100, "powerPerBuildingLevel": 50, "powerPerResearchLevel": 100, "powerPerHeroLevel": 200 },
+  "yearStart": [ { "item": "SHIELD_7D", "count": 2 } ],
+  "allianceTech": {
+    "donationsPerDay": 10,
+    "categories": {
+      "MEMBERS":    { "maxLevel": 5, "donationsPerLevel": [40, 70, 110, 150, 190], "cost": [2000, 2000, 0],    "costGrowth": 1.5, "membersPerLevel": 1 },
+      "GATHER":     { "maxLevel": 5, "donationsPerLevel": [40, 70, 110, 150, 190], "cost": [3000, 0, 0],       "costGrowth": 1.5, "bonusPerLevel": { "GATHER_SPEED": 0.03 } },
+      "PRODUCTION": { "maxLevel": 5, "donationsPerLevel": [40, 70, 110, 150, 190], "cost": [0, 3000, 0],       "costGrowth": 1.5, "bonusPerLevel": { "PROD_FOOD": 0.02, "PROD_WOOD": 0.02, "PROD_STEEL": 0.02 } },
+      "ATTACK":     { "maxLevel": 5, "donationsPerLevel": [40, 70, 110, 150, 190], "cost": [1500, 0, 1500],    "costGrowth": 1.5, "bonusPerLevel": { "INFANTRY_ATK": 0.01, "VEHICLE_ATK": 0.01, "SHOOTER_ATK": 0.01 } },
+      "DEFENSE":    { "maxLevel": 5, "donationsPerLevel": [40, 70, 110, 150, 190], "cost": [0, 1500, 1500],    "costGrowth": 1.5, "bonusPerLevel": { "INFANTRY_DEF": 0.01, "VEHICLE_DEF": 0.01, "SHOOTER_DEF": 0.01 } }
+    }
+  },
+  "badges": { "perHelp": 1, "perRally": 10, "perReinforcement": 10, "perDonation": 2, "combatPerDay": 50 },
+  "shop": [
+    { "item": "SHIELD_24H", "price": 300, "weeklyLimit": 1 },
+    { "item": "SHIELD_3D",  "price": 800, "weeklyLimit": 1 },
+    { "item": "RELOCATE",   "price": 200, "weeklyLimit": 1 },
+    { "item": "SPEED_60M",  "price": 30 },
+    { "item": "SPEED_3H",   "price": 80 },
+    { "item": "HERO_XP_S",  "price": 40 },
+    { "item": "HERO_XP_L",  "price": 140 },
+    { "item": "RES_FOOD_10K", "price": 25 }, { "item": "RES_WOOD_10K", "price": 25 }, { "item": "RES_STEEL_10K", "price": 25 },
+    { "item": "RES_FOOD_100K", "price": 150 }, { "item": "RES_WOOD_100K", "price": 150 }, { "item": "RES_STEEL_100K", "price": 150 },
+    { "item": "RES_FOOD_1M", "price": 1000 }, { "item": "RES_WOOD_1M", "price": 1000 }, { "item": "RES_STEEL_1M", "price": 1000 }
+  ],
+  "outposts": {
+    "maxPerAlliance": 3, "maxGarrison": 5, "maxThreat": 15, "retakeHours": 24,
+    "battleStartHour": 18, "battleHours": 3,
+    "hordeDay": 7, "hordeHour": 12,
+    "levels": {
+      "1": { "radius": 9,  "gatherBonus": 0.10, "defenseBonus": 0.15, "threat": 1 },
+      "2": { "radius": 8,  "gatherBonus": 0.15, "defenseBonus": 0.15, "threat": 3 },
+      "3": { "radius": 10, "gatherBonus": 0.20, "defenseBonus": 0.15, "threat": 5 }
+    },
+    "sites": [
+      { "id": 1, "name": "Großfarm",          "x": 20, "y": 20, "level": 1, "bonus": { "PROD_FOOD": 0.05 } },
+      { "id": 2, "name": "Holzhafen",         "x": 80, "y": 20, "level": 1, "bonus": { "PROD_WOOD": 0.05 } },
+      { "id": 3, "name": "Stahlhütte",        "x": 80, "y": 80, "level": 1, "bonus": { "PROD_STEEL": 0.05 } },
+      { "id": 4, "name": "Feldlazarett",      "x": 20, "y": 80, "level": 1, "bonus": { "HEAL_SPEED": 0.10 } },
+      { "id": 5, "name": "Bauhof",            "x": 50, "y": 26, "level": 2, "bonus": { "BUILD_SPEED": 0.05 } },
+      { "id": 6, "name": "Universität",       "x": 74, "y": 50, "level": 2, "bonus": { "RESEARCH_SPEED": 0.05 } },
+      { "id": 7, "name": "Kaserne",           "x": 50, "y": 74, "level": 2, "bonus": { "TRAIN_SPEED": 0.10 } },
+      { "id": 8, "name": "Flugplatz",         "x": 26, "y": 50, "level": 2, "bonus": { "MARCH_SPEED": 0.10 } },
+      { "id": 9, "name": "Regierungsviertel", "x": 50, "y": 50, "level": 3, "bonus": { "PROD_FOOD": 0.05, "PROD_WOOD": 0.05, "PROD_STEEL": 0.05 } }
+    ]
+  }
 }

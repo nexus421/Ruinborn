@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.shared.rules
 
 import bayern.kickner.ruinborn.shared.balance.Balance
+import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.Tech
@@ -37,7 +38,7 @@ class Bonuses private constructor(private val values: Map<BonusKind, Double>) {
             val m = mutableMapOf<BonusKind, Double>()
             levels.forEach { (tech, level) ->
                 if (level <= 0) return@forEach
-                balance.research.techs[tech]?.forEach { (k, perLevel) -> m[k] = (m[k] ?: 0.0) + perLevel * level }
+                balance.research.techs[tech]?.forEach { (k, perLevel) -> m[k] = (m[k] ?: 0.0) + perLevel * bonusLevels(level, balance.research.lateFrom, balance.late.bonusShare) }
             }
             return of(m)
         }
@@ -45,10 +46,17 @@ class Bonuses private constructor(private val values: Map<BonusKind, Double>) {
         /** Bonus of a hero at its level. */
         fun hero(balance: Balance, hero: HeroId, level: Int): Bonuses {
             val per = balance.heroes.heroes[hero]?.bonusPerLevel ?: return NONE
-            return of(per.mapValues { it.value * level })
+            return of(per.mapValues { it.value * bonusLevels(level, balance.heroes.lateFrom, balance.late.bonusShare) })
         }
 
-        /** Catch-up bonus, if active. */
-        fun catchup(balance: Balance, active: Boolean): Bonuses = if (active) of(balance.catchup.bonuses) else NONE
+        /** Bonuses of an alliance from its progress levels (E-39), the same for every member. */
+        fun alliance(balance: Balance, levels: Map<AllianceTech, Int>): Bonuses {
+            val m = mutableMapOf<BonusKind, Double>()
+            levels.forEach { (tech, level) ->
+                if (level <= 0) return@forEach
+                balance.allianceTech.categories[tech]?.bonusPerLevel?.forEach { (k, perLevel) -> m[k] = (m[k] ?: 0.0) + perLevel * level }
+            }
+            return of(m)
+        }
     }
 }

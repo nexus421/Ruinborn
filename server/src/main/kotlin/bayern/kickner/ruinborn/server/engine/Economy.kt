@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.server.engine
 
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.shared.model.AchievementKind
+import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.HeroId
@@ -24,12 +25,14 @@ data class Economy(
     val protectedAmount: Long,
 )
 
-/** Economy bonuses: research and catch-up bonus (heroes only affect their own march). */
-fun Ctx.economyBonuses(research: Map<Tech, Int>, catchupActive: Boolean): Bonuses =
-    Bonuses.research(balance, research) + Bonuses.catchup(balance, catchupActive)
+/** Economy bonuses: research and alliance (heroes only affect their own march). */
+fun Ctx.economyBonuses(research: Map<Tech, Int>, alliance: Bonuses = Bonuses.NONE): Bonuses =
+    Bonuses.research(balance, research) + alliance
 
-fun Ctx.economy(buildings: Map<Plot, BuildingRow>, research: Map<Tech, Int>, catchupActive: Boolean): Economy {
-    val bon = economyBonuses(research, catchupActive)
+fun Ctx.economy(
+    buildings: Map<Plot, BuildingRow>, research: Map<Tech, Int>, alliance: Bonuses = Bonuses.NONE,
+): Economy {
+    val bon = economyBonuses(research, alliance)
     val perHour = Resource.entries.associateWith { 0L }.toMutableMap()
     buildings.values.forEach { b ->
         val res = rules.producedResource(b.type) ?: return@forEach
@@ -41,17 +44,13 @@ fun Ctx.economy(buildings: Map<Plot, BuildingRow>, research: Map<Tech, Int>, cat
     return Economy(bon, perHour, rates, cap, rules.protectedAmount(cap))
 }
 
-fun Ctx.economyOf(pid: Long): Economy {
-    val p = player(pid)
-    return economy(buildings(pid), researchLevels(pid), p.catchupUntil > now)
-}
+fun Ctx.economyOf(pid: Long): Economy = economy(buildings(pid), researchLevels(pid), allianceBonuses(pid))
 
 /**
  * Settles a player up to [now] (concept section 13, "player-owned timers"):
  * 1. all timers with end ≤ now in ascending order of end, ties by ID.
  * 2. for each timer materialize resources up to its end, apply the effect, delete the timer, check achievements.
  * 3. finally materialize resources up to now.
- * The end of the catch-up bonus is also a breakpoint so production is exact.
  */
 fun Ctx.settle(pid: Long) {
     if (settled.add(pid).not()) return
@@ -59,22 +58,17 @@ fun Ctx.settle(pid: Long) {
     var stock = p.stock
     var b = buildings(pid)
     var r = researchLevels(pid)
+    val alliance = allianceBonuses(pid)
 
     fun advance(to: Long) {
         if (to <= stock.at) return
-        val e = economy(b, r, p.catchupUntil > stock.at)
+        val e = economy(b, r, alliance)
         stock = stock.materialize(to, e.rates, e.capacity)
-    }
-
-    /** Materializes up to [to]. If the catch-up bonus ends in between, its end is a breakpoint. */
-    fun advanceSplit(to: Long) {
-        if (p.catchupUntil in (stock.at + 1)..to) advance(p.catchupUntil)
-        advance(to)
     }
 
     val due = timers(pid).filter { it.endsAt <= now }
     due.forEach { t ->
-        advanceSplit(t.endsAt)
+        advance(t.endsAt)
         // Store the amounts so follow-up effects (e.g. rewards) build on the correct state.
         saveStock(pid, stock)
         applyTimer(pid, t)
@@ -82,7 +76,7 @@ fun Ctx.settle(pid: Long) {
         b = buildings(pid)
         r = researchLevels(pid)
     }
-    advanceSplit(now)
+    advance(now)
     saveStock(pid, stock)
 }
 
@@ -90,6 +84,7 @@ fun Ctx.settle(pid: Long) {
 private fun Ctx.applyTimer(pid: Long, t: TimerRow) {
     val pl = t.payload
     deleteTimer(t.id)
+    endHelpRequest(t)
     when (t.kind) {
         TimerKind.BUILD -> {
             setBuilding(pid, pl.plot!!, pl.type!!, pl.level!!)

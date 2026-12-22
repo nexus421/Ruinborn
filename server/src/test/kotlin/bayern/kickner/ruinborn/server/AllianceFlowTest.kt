@@ -142,6 +142,7 @@ class AllianceFlowTest {
         assertEquals(5, w.state(a).timers.single().helpMax)
         assertEquals(1, w.state(b).openAllianceHelps)
         assertEquals(1, w.exec { helpAll(b) })
+        assertEquals(1L, w.state(b).badges, "Ehrenabzeichen je Hilfe (E-40)")
         val after = w.state(a).timers.single()
         assertEquals(t.endsAt - 60_000, after.endsAt)
         assertEquals(1, after.helpCount)
@@ -197,14 +198,63 @@ class AllianceFlowTest {
         assertNull(w.exec { ok(mapObjectAt(nx, ny)) }, "Nest besiegt")
         listOf(a, b, c).forEach { p ->
             assertTrue(w.state(p).achievements.single { it.id == AchievementId.RALLY_FIGHT }.completed)
-            assertEquals(1, w.state(p).items.first { it.item == ItemId.SPEED_60M }.count)
+            assertTrue(w.state(p).items.first { it.item == ItemId.SPEED_1M }.count >= 5)
+            assertEquals(10L, w.state(p).badges, "Ehrenabzeichen je Sammelangriff (E-40)")
         }
+        assertEquals(0L, w.state(d).badges)
         // Gift also for Dora, who did not take part
         val gift = w.exec { ok(giftList(d)) }.single()
         val before = w.amount(d, Resource.FOOD)
         w.exec { claimGift(d, gift.id) }
         assertEquals(before + 5_000, w.amount(d, Resource.FOOD))
         assertEquals(1, w.state(d).items.single { it.item == ItemId.SPEED_15M }.count)
+    }
+
+    /** E-47: the strongest gets a full share, everyone else in proportion to the combat power sent. */
+    @Test
+    fun nestPotIsSharedByCombatPower() {
+        val (a, b) = nestLoot(infantry(5, 1_500), infantry(5, 500))
+        assertTrue(a.food in 19_990L..20_000L, "ein voller Anteil: ${a.food}")
+        assertTrue(a.steel in 7_990L..8_000L)
+        assertTrue(b.food in 6_650L..6_670L, "ein Drittel der Kraft, ein Drittel Anteil: ${b.food}")
+    }
+
+    /** Token helpers must not multiply the leader's loot. */
+    @Test
+    fun singleSoldierHelperBringsTheLeaderNothing() {
+        val (a, b) = nestLoot(infantry(5, 1_500), infantry(1, 1))
+        assertTrue(a.food in 19_980L..20_000L, "Beute des Anführers: ${a.food}")
+        assertTrue(b.food < 100)
+        // Also not if the leader is the weaker one: a third player with one soldier must not change anything.
+        val withToken = rules().nestPot(1, listOf(500, 1_500, 1))
+        assertTrue(withToken.food - rules().nestPot(1, listOf(500, 1_500)).food < 20)
+    }
+
+    private fun rules() = w.app.game.rules
+
+    private fun infantry(tier: Int, n: Int) = listOf(TroopCount(UnitType.INFANTRY, tier, n))
+
+    /** Two players beat a level 1 nest. Result: content of the chests per player. */
+    private fun nestLoot(leader: List<TroopCount>, helper: List<TroopCount>): Pair<Cost, Cost> {
+        val a = player("anna", 10)
+        val b = player("bert", 10)
+        val aid = alliance(a)
+        w.exec { joinAlliance(b, aid) }
+        listOf(a, b).forEach { p -> w.run { changeTroops(p, UnitType.INFANTRY, 5, 1_500, 0) } }
+        val (nx, ny) = w.placeObject(a, MapObjectKind.NEST, 1, dx = 3)
+        val ab = w.state(a).base
+        moveBase(b, ab.x, ab.y + if (ab.y < 50) 2 else -2)
+        val food0 = w.amount(a, Resource.FOOD)
+        val rallyId = w.exec { createRally(a, RallyRequest(nx, ny, 5, HeroId.RHEA, leader)) }
+        w.exec { joinRally(b, rallyId, RallyJoinRequest(HeroId.RHEA, helper)) }
+        w.advance(5 * 60_000)
+        w.advance(90_000)
+        assertNull(w.exec { ok(mapObjectAt(nx, ny)) }, "Nest besiegt")
+        fun chests(p: Long, r: Resource) = w.state(p).items.filter { it.item.isChest }.map { w.balance.items.chests.getValue(it.item) to it.count }
+            .filter { it.first.resource == r }.sumOf { it.first.amount * it.second }
+        assertTrue(w.amount(a, Resource.FOOD) - food0 < 1_000, "keine direkten Rohstoffe")
+        fun loot(p: Long) = Cost(chests(p, Resource.FOOD), chests(p, Resource.WOOD), chests(p, Resource.STEEL))
+        return loot(a) to loot(b)
     }
 
     @Test

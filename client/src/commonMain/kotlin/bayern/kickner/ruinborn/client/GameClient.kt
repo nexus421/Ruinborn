@@ -79,6 +79,18 @@ class GameClient(
 
     fun hasStoredSession(): Boolean = tokens.load() != null
 
+    /**
+     * Points the client at another server (login screen, E-29). Only valid while logged out. The token and
+     * everything cached from the previous server are dropped, so nothing of it reaches the new one.
+     */
+    fun useServer(url: String) {
+        if (api.baseUrl == url) return
+        api.baseUrl = url
+        api.token = null
+        balanceEtag = null
+        store.update { GameState() }
+    }
+
     fun resumeSession() {
         api.token = tokens.load() ?: return
         start()
@@ -86,8 +98,8 @@ class GameClient(
 
     suspend fun login(name: String, password: String): ApiResult<Unit> = authenticate { api.login(LoginRequest(name, password)) }
 
-    suspend fun register(name: String, password: String, invite: String): ApiResult<Unit> =
-        authenticate { api.register(RegisterRequest(name, password, invite)) }
+    suspend fun register(name: String, password: String, invite: String, rulesAccepted: Boolean): ApiResult<Unit> =
+        authenticate { api.register(RegisterRequest(name, password, invite, rulesAccepted)) }
 
     private suspend fun authenticate(call: suspend () -> ApiResult<bayern.kickner.ruinborn.shared.dto.TokenResponse>): ApiResult<Unit> =
         when (val r = call()) {

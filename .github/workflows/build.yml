@@ -14,3 +14,5 @@ jobs:
           java-version: 25
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew build --no-daemon
+      # The install script and its test harness (shellcheck is preinstalled on ubuntu-latest).
+      - run: shellcheck deploy/install.sh deploy/test/run.sh deploy/test/scenarios.sh deploy/test/systemctl

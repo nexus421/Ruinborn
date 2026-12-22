@@ -11,7 +11,7 @@ Ruinborn (Arbeitstitel) ist ein Aufbau- und Strategiespiel für Android nach dem
 1. KISS: Jede Mechanik lässt sich in einem Satz erklären. Jede Zahl steht in der Balance-Datei `balance.json`.
 2. Der Server ist die einzige Wahrheit. Der Client zeigt an und sendet Befehle.
 3. Kämpfe sind deterministisch. Zufall gibt es nur beim Erscheinen von Kartenobjekten und bei Item-Drops.
-4. Gelegenheitsspieler werden nicht bestraft: zwei kostenlose Bauwarteschlangen, Schutz vor Dauerangriffen, Aufholbonus für Nachzügler.
+4. Gelegenheitsspieler werden nicht bestraft: zwei kostenlose Bauwarteschlangen, Schutz vor Dauerangriffen. Eine Aufholhilfe gibt es nicht: Wer Zeit investiert, darf stärker sein.
 5. Alle Zahlen in diesem Dokument sind Startwerte. Die Feinjustierung erfolgt per Simulation (Abschnitt 17) nur in `balance.json`, ohne Codeänderung.
 
 **Fairness-Charta (verbindlich)**
@@ -20,7 +20,7 @@ Ruinborn (Arbeitstitel) ist ein Aufbau- und Strategiespiel für Android nach dem
 - Es gibt keine Premium-Währung, kein VIP-System, keine Lootboxen und kein Gacha.
 - Niemals kaufbar: Warteschlangen, Beschleuniger, Ressourcen, Helden, Heldenerfahrung, Schilde, Umzüge, Truppen.
 - Kaufbar wäre, falls das Spiel je öffentlich wird, ausschließlich Kosmetik ohne Spielwerte. In v1 gibt es keine Bezahlfunktion, Kosmetik wird über Erfolge freigeschaltet.
-- Admins können keine Items oder Ressourcen verteilen. Einzige Ausnahme ist der Entwicklungsmodus `devMode`, der auf dem Produktivserver aus ist.
+- Admins können einzelnen Spielern keine Items, Ressourcen oder Schilde geben. Einzige Ausnahmen: ein Geschenk an alle Spieler gleichzeitig (`/gift`, Abschnitt 11) und der Entwicklungsmodus `devMode`, der auf dem Produktivserver aus ist.
 
 **Umfang v1**
 
@@ -28,15 +28,15 @@ Ruinborn (Arbeitstitel) ist ein Aufbau- und Strategiespiel für Android nach dem
 | --- | --- |
 | Basis | 13 Gebäudetypen, 10 feste Plätze plus 10 Ressourcenplätze, 2 Bauwarteschlangen |
 | Wirtschaft | Nahrung, Holz, Stahl; Lagerhaus mit Plünderschutz |
-| Forschung | 15 Technologien mit je 10 Stufen |
-| Militär | 3 Truppentypen mit je 5 Stufen, Lazarett, 5 Helden |
-| Weltkarte | 100 × 100 Felder, 3 Zonen, Zombies, Zombie-Nester, Ressourcenfelder |
+| Forschung | 15 Technologien mit je 50 Stufen |
+| Militär | 3 Truppentypen mit je 8 Stufen, Lazarett, 5 Helden |
+| Weltkarte | 100 × 100 Felder, 3 Zonen, Zombies, Zombie-Nester, Ressourcenfelder, 9 Außenposten |
 | PvP | Angriff, Aufklärung, Plündern, Schilde |
-| Allianzen | Ränge, Hilfe, Verstärkung, Sammelangriffe, Allianzchat, Allianzgeschenke |
+| Allianzen | Ränge, Hilfe, Verstärkung, Sammelangriffe, Gebiete, Allianzchat, Allianzgeschenke |
 | Motivation | Tagesaufgaben, Erfolge als Tutorial, Ranglisten, Kosmetik |
 | Betrieb | Einladungscode, Admin-Befehle, tägliche Backups, Update-Hinweis in der App |
 
-**Bewusst nicht in v1:** Minispiele, Events und Saisons, Hauptstadt- und Territorialkämpfe, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch, Ausdauer- oder Energiesystem, Aufwertung von Truppen auf höhere Stufen.
+**Bewusst nicht in v1:** Minispiele, Events und Saisons, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch, Ausdauer- oder Energiesystem, Aufwertung von Truppen auf höhere Stufen.
 
 ## 2. Setting, Spielschleife und Grundregeln
 
@@ -59,7 +59,7 @@ Zwanzig Jahre nach dem Ausbruch einer Seuche sind die Städte Ruinen voller Zomb
 | Truppen | 200 Infanterie T1 |
 | Helden | Rhea, Stufe 1 |
 | Items | 5 × Beschleuniger 5 min |
-| Schutz | Neulingsschutz 72 h (Regeln in Abschnitt 8) |
+| Schutz | Neulingsschutz 7 Tage (Regeln in Abschnitt 8) |
 | Position | zufälliges freies Feld in Zone 1, euklidischer Abstand zur nächsten Basis mindestens 3 Felder; gibt es kein solches Feld mehr, genügt ein beliebiges freies Feld in Zone 1 |
 
 **Globale Rechenregeln**
@@ -94,7 +94,7 @@ Es gibt genau drei Ressourcen: Nahrung (N), Holz (H) und Stahl (S), alle ab Spie
 
 **Produktion und Lager**
 
-- Farm, Sägewerk und Stahlwerk produzieren kontinuierlich pro Stunde. Boni: Forschung (Abschnitt 4) und Aufholbonus (Abschnitt 8).
+- Farm, Sägewerk und Stahlwerk produzieren kontinuierlich pro Stunde. Boni: Forschung (Abschnitt 4) und Allianz-Fortschritt (Abschnitt 9).
 - Das Lagerhaus bestimmt die Kapazität K je Ressource. Die Produktion einer Ressource stoppt, sobald ihr Bestand K erreicht.
 - Beute, Belohnungen und Ressourcenkisten dürfen K überschreiten.
 - 25 % von K sind je Ressource vor Plünderung geschützt.
@@ -116,7 +116,22 @@ Vor jeder Änderung von Bestand, Rate oder Kapazität wird materialisiert: B₀ 
 
 **Gebäude**
 
-Für alle Gebäude gilt: Kostenwachstum 1,40, Zeitwachstum 1,30, Maximalstufe 20. Kein Gebäude außer dem HQ darf eine höhere Stufe als das HQ haben. HQ-Stufe L erfordert Mauer mindestens L−1.
+Für alle Gebäude gilt: Kostenwachstum 1,40, Zeitwachstum 1,30 bis Stufe 20, danach die späten Kurven, Maximalstufe 100. Kein Gebäude außer dem HQ darf eine höhere Stufe als das HQ haben. HQ-Stufe L erfordert Mauer mindestens L−1 und jedes andere feste, beim aktuellen HQ freigeschaltete Gebäude mindestens L−5. Ressourcengebäude zählen dafür nicht. Der Client nennt das fehlende Gebäude und die nötige Stufe.
+
+**Späte Kurven**
+
+Exponentielles Wachstum würde irgendwann alles stilllegen. Ab einer Startstufe F wächst deshalb jeder Wert linear weiter: X(L) = X(F) × (1 + p × (L − F)). F ist 20 bei Gebäuden, 10 bei Forschung und 30 bei Helden.
+
+| Wert | p je Stufe |
+| --- | --- |
+| Kosten von Gebäuden und Forschung, Lagerkapazität | 2,0 |
+| Bau- und Forschungsdauer | 0,5 |
+| Produktion, Lazarettplatz, nötige Heldenerfahrung | 0,16 |
+
+- Prozentboni (Forschung, Helden, Mauer) zählen für jede Stufe über F nur noch zu einem Fünftel. Ackerbau 50 gibt also +90 %, Mauer 100 gibt +72 %.
+- Marschgröße, Auftragsgröße, Allianzhilfen und Verstärkungsplätze wachsen ohnehin linear und bleiben unverändert.
+- Der Preis jeder nächsten Stufe passt immer in ein Lagerhaus der aktuellen Stufe, auch ohne Boni.
+- Ziel: Ein normaler Spieler (4 Logins am Tag) erreicht HQ 50 nach knapp 2 und HQ 100 nach rund 5 Jahren. Begrenzt wird er durch Rohstoffe, also durch Sammeln, Jagen und Plündern, nicht durch Wartezeit. Der HQ-Ausbau dauert mit Bautechnik 10 bei Stufe 50 rund 2,5 Tage und bei Stufe 100 rund 6,5 Tage.
 
 | Gebäude | Platz | Freischaltung | Basiskosten N / H / S | Basisdauer | Effekt bei Stufe L |
 | --- | --- | --- | --- | --- | --- |
@@ -134,9 +149,9 @@ Für alle Gebäude gilt: Kostenwachstum 1,40, Zeitwachstum 1,30, Maximalstufe 20
 | Sammelpunkt | SAMMELPUNKT | Start | 200 / 250 / 100 | 60 s | Marschgröße 500 + 400 × (L−1) Einheiten |
 | Allianzzentrum | ALLIANZ | HQ 4 | 300 / 300 / 150 | 60 s | bis 5 + ⌊L/2⌋ Allianzhilfen je Timer; Verstärkungsplatz 2.000 + 1.000 × (L−1) |
 
-Ausbildungsgebäude schalten Truppenstufen frei: T1 ab Stufe 1, T2 ab 5, T3 ab 9, T4 ab 13, T5 ab 17. Ohne Allianzzentrum sind 3 Hilfen je Timer möglich und es kann keine Verstärkung empfangen werden.
+Ausbildungsgebäude schalten Truppenstufen frei: T1 ab Stufe 1, T2 ab 5, T3 ab 9, T4 ab 13, T5 ab 17, T6 ab 35, T7 ab 60, T8 ab 90. Ohne Allianzzentrum sind 3 Hilfen je Timer möglich und es kann keine Verstärkung empfangen werden.
 
-Zur Einordnung: HQ 10 kostet 10.330 N, 10.330 H und 5.165 S bei 21 min 13 s Bauzeit. HQ 20 kostet 298.815 N, 298.815 H und 149.407 S bei 4 h 52 min 24 s. Eine Farm auf Stufe 20 liefert 6.938 Nahrung pro Stunde, ein Lagerhaus auf Stufe 20 fasst rund 977.000 je Ressource.
+Zur Einordnung: HQ 10 kostet 10.330 N, 10.330 H und 5.165 S bei 21 min 13 s Bauzeit. HQ 20 kostet 298.815 N, 298.815 H und 149.407 S bei 4 h 52 min 24 s. Eine Farm auf Stufe 20 liefert 6.938 Nahrung pro Stunde, ein Lagerhaus auf Stufe 20 fasst rund 977.000 je Ressource. HQ 100 kostet rund 48,1 Millionen N, 48,1 Millionen H und 24,1 Millionen S.
 
 **Warteschlangen und Timer**
 
@@ -154,11 +169,11 @@ Zur Einordnung: HQ 10 kostet 10.330 N, 10.330 H und 5.165 S bei 21 min 13 s Bauz
 
 ## 4. Forschung
 
-Es gibt 15 Technologien mit je 10 Stufen, erforscht in einer einzigen Warteschlange. Es gibt keinen Technologiebaum: Die einzige Voraussetzung ist die Labor-Stufe.
+Es gibt 15 Technologien mit je 50 Stufen, erforscht in einer einzigen Warteschlange. Es gibt keinen Technologiebaum: Die einzige Voraussetzung ist die Labor-Stufe.
 
-- Kosten für Stufe n: 1.000 N, 1.000 H und 500 S, jeweils × 1,6^(n−1).
-- Dauer für Stufe n: 300 s × 1,4^(n−1).
-- Voraussetzung für Stufe n: Forschungslabor mindestens 2n−1. Stufe 10 braucht also Labor 19.
+- Kosten für Stufe n: 1.000 N, 1.000 H und 500 S, jeweils × 1,6^(n−1) bis Stufe 10, danach die späten Kurven (Abschnitt 3).
+- Dauer für Stufe n: 300 s × 1,4^(n−1) bis Stufe 10, danach die späten Kurven.
+- Voraussetzung für Stufe n: Forschungslabor mindestens 2n−1. Stufe 10 braucht also Labor 19, Stufe 50 Labor 99.
 - Beispiel Stufe 10: 68.719 N, 68.719 H, 34.359 S bei 1 h 43 min 19 s.
 
 | Nr. | Technologie | Effekt je Stufe | Effekt bei Stufe 10 |
@@ -179,11 +194,13 @@ Es gibt 15 Technologien mit je 10 Stufen, erforscht in einer einzigen Warteschla
 | 14 | Marschordnung | +3 % Marschgröße | +30 % |
 | 15 | Zombiekunde | +3 % Angriff aller Einheiten gegen Zombies und Nester | +30 % |
 
+Über Stufe 10 bringt jede weitere Stufe ein Fünftel des Effekts je Stufe.
+
 Forschungseffekte gelten für alle eigenen Einheiten, auch in Märschen, als Verstärkung und in Sammelangriffen.
 
 ## 5. Militär: Truppen, Lazarett und Helden
 
-Es gibt drei Truppentypen in einem Konter-Dreieck, jeweils in fünf Stufen T1 bis T5. Wer seinen Gegentyp trifft, macht 25 % mehr Schaden.
+Es gibt drei Truppentypen in einem Konter-Dreieck, jeweils in acht Stufen T1 bis T8. Wer seinen Gegentyp trifft, macht 25 % mehr Schaden.
 
 **Konter:** Infanterie schlägt Schützen, Schützen schlagen Fahrzeuge, Fahrzeuge schlagen Infanterie. Zombies und Nester haben keinen Typ, gegen sie gibt es keinen Konterbonus.
 
@@ -204,6 +221,9 @@ Es gibt drei Truppentypen in einem Konter-Dreieck, jeweils in fünf Stufen T1 bi
 | T3 | × 2,56 | × 1,69 | × 1,96 | 9 |
 | T4 | × 4,096 | × 2,197 | × 2,744 | 13 |
 | T5 | × 6,5536 | × 2,8561 | × 3,8416 | 17 |
+| T6 | × 10,486 | × 3,713 | × 5,378 | 35 |
+| T7 | × 16,777 | × 4,827 | × 7,530 | 60 |
+| T8 | × 26,844 | × 6,275 | × 10,541 | 90 |
 
 Höhere Stufen kosten pro Kampfkraft gleich viel Ressourcen. Ihr Vorteil: weniger Ausbildungszeit, weniger Lazarettplatz und weniger Marschplatz pro Kampfkraft sowie höhere Verteidigung.
 
@@ -233,7 +253,7 @@ Helden führen Märsche. Jeder Marsch außer der Aufklärung braucht genau einen
 | Brock | HQ 10 | +1 % Angriff und Verteidigung der Fahrzeuge |
 | Nova | HQ 14 | +1 % Angriff und Verteidigung der Schützen |
 
-- Heldenstufe 1 bis 30. Erfahrung für den Aufstieg von Stufe L auf L+1: 100 × 1,25^(L−1). Überschüssige Erfahrung wird übertragen.
+- Heldenstufe 1 bis 100. Erfahrung für den Aufstieg von Stufe L auf L+1: 100 × 1,25^(L−1) bis Stufe 30, danach die späten Kurven (Abschnitt 3). Über Stufe 30 bringt jede Stufe ein Fünftel des Bonus. Überschüssige Erfahrung wird übertragen.
 - Erfahrung gibt es aus Zombiekämpfen (Abschnitt 6), aus PvP-Kämpfen (2 × Summe über getötete gegnerische Einheiten × deren Stufe) und aus Heldenhandbüchern.
 - Erfahrung erhalten nur die Helden der siegreichen Seite, auch der Verteidigungsheld. In Sammelangriffen erhält jeder beteiligte Held die volle Erfahrung.
 - Der Heldenbonus gilt nur für die Einheiten seines Marsches.
@@ -246,7 +266,7 @@ Helden führen Märsche. Jeder Marsch außer der Aufklärung braucht genau einen
 - Truppen haben keinen Unterhalt und keine Obergrenze. Begrenzt sind nur Auftragsgröße, Marschgröße und Lazarettplatz.
 - Der Erfolgszähler für ausgebildete Einheiten zählt bei Fertigstellung, der Zähler der Tagesaufgabe „Drill“ beim Auftragsstart.
 - Jeder Held der siegreichen Seite erhält die volle Erfahrung des Kampfes.
-- Auf Heldenstufe 30 gibt es keine Erfahrung mehr. Heldenhandbücher lassen sich dann nicht benutzen (Fehler `VALIDATION`).
+- Auf Heldenstufe 100 gibt es keine Erfahrung mehr. Heldenhandbücher lassen sich dann nicht benutzen (Fehler `VALIDATION`).
 - Ein Held in einem Marsch, auch in einem wartenden, gilt nicht als zu Hause.
 
 ## 6. Weltkarte
@@ -264,42 +284,77 @@ Die Welt ist ein Raster aus 100 × 100 Feldern mit drei Zonen um das Zentrum. Je
 
 | Objekt | Zone 1 | Zone 2 | Zone 3 |
 | --- | --- | --- | --- |
-| Zombiegruppe (Stufe, Zielanzahl) | 1–7, 300 | 6–14, 200 | 13–20, 80 |
-| Zombie-Nest (Stufe, Zielanzahl) | keine | 1–2, 3 | 3–5, 3 |
-| Ressourcenfeld (Stufe, Zielanzahl) | 1–2, 150 | 2–3, 100 | 3–4, 40 |
+| Zombiegruppe (Stufe, Zielanzahl) | 1–7, 300 | 6–18, 200 | 13–50, 160 |
+| Zombie-Nest (Stufe, Zielanzahl) | keine | 1–3, 3 | 3–10, 8 |
+| Ressourcenfeld (Stufe, Zielanzahl) | 1–2, 150 | 2–3, 100 | 3–10, 60 |
+| Außenposten (Stufe, fest) | 1, 4 Stück | 2, 4 Stück | 3, 1 Stück |
 | Spielerbasis | Neuspawn nur hier | per Umzug ab HQ 8 | per Umzug ab HQ 14 |
 
-- Die Stufe eines neuen Objekts wird gleichverteilt aus dem Bereich seiner Zone gezogen. Der Typ eines Ressourcenfelds (Nahrung, Holz, Stahl) ebenfalls.
-- Spawn-Job alle 5 Minuten Echtzeit: Je Zone und Objektart wird bis zur Zielanzahl aufgefüllt, auf zufälligen freien Feldern der Zone. Nach 50 erfolglosen Versuchen wird das Objekt übersprungen.
+- Ein neues Objekt bekommt die Stufe, die in seiner Zone gerade am seltensten ist (bei Gleichstand Zufall). So bleiben immer auch schwache Zombies für Neue übrig. Der Typ eines Ressourcenfelds (Nahrung, Holz, Stahl) wird gleichverteilt gezogen.
+- Spawn-Job alle 5 Minuten Echtzeit: Je Zone und Objektart wird bis zur Zielanzahl aufgefüllt, auf zufälligen freien Feldern der Zone. Nach 50 erfolglosen Versuchen wird das Objekt übersprungen. Fehlt eine Stufe, wird sie auch in einer vollen Zone nachgeliefert.
+- Beim Tagesreset ziehen 20 % der Zombies, Nester und Felder an eine andere freie Stelle ihrer Zone (`spawn.nightlyMoveShare`). Ziele laufender Märsche und besammelte Felder bleiben stehen. Ohne diese Wanderung stünde nach etwa zwei Monaten alles außer Reichweite, wenn nur wenige Spieler auf dem Server sind.
 - Objekte verschwinden nur, wenn sie besiegt oder leer gesammelt sind. Ein Kampf, den der Angreifer verliert, lässt Zombies und Nester vollständig geheilt zurück.
 - Ein Spieler darf Zombiegruppen bis zur Stufe (höchste eigene besiegte Stufe + 1) angreifen. Zu Beginn ist das Stufe 1.
 
-**Zombiegruppe Stufe Z** (1 bis 20)
+**Zombiegruppe Stufe Z** (1 bis 50)
 
 - Anzahl Zombies: ⌊60 × 1,25^(Z−1)⌋.
 - Werte je Zombie: Angriff 9 × 1,12^(Z−1), Verteidigung 8 × 1,12^(Z−1), LP 90 × 1,12^(Z−1).
-- Belohnung bei Sieg, sofort gutgeschrieben und nicht durch Traglast begrenzt: je 400 × 1,30^(Z−1) Nahrung und Holz, Stahl 40 % davon, Heldenerfahrung 50 × 1,25^(Z−1).
-- Drop-Chance 25 % auf einen Beschleuniger: 5 min (Z 1–5), 15 min (Z 6–10), 60 min (Z 11–15), 3 h (Z 16–20).
+- Ab Stufe 20 wachsen die Werte linear je Stufe: Anzahl und Werte je Zombie um 17 %, Belohnung um 60 %, Erfahrung um 16 % des Werts von Stufe 20.
+- Belohnung bei Sieg: Vorratskisten (Abschnitt 10) im Wert von je 400 × 1,30^(Z−1) Nahrung und Holz, Stahl 40 % davon, auf 10 abgerundet, dazu Heldenerfahrung 50 × 1,25^(Z−1). Direkt gutgeschriebene Rohstoffe gibt es nicht. Die Traglast begrenzt die Kisten nicht.
+- Glücksfund: Mit 5 % Chance ist der Wert der Kisten fünfmal so hoch. Der Bericht nennt ihn.
+- Beschleuniger je Sieg: 1 min (50 %), 5 min (10 %), 60 min (0,5 %), jeder einzeln gewürfelt und unabhängig von der Stufe. Beschleuniger sollen das Warten nie ersetzen.
 - Beispiel: Stufe 1 hat 60 Zombies, Stufe 20 hat 4.163 Zombies mit je Angriff 77, Verteidigung 69 und LP 775.
 
-**Zombie-Nest Stufe N** (1 bis 5)
+**Zombie-Nest Stufe N** (1 bis 10)
 
 - Nur per Sammelangriff einer Allianz angreifbar (Abschnitt 9).
 - Anzahl Zombies: 3.000 × 2^(N−1). Werte je Zombie: Angriff 20 × 1,4^(N−1), Verteidigung 18 × 1,4^(N−1), LP 200 × 1,4^(N−1).
-- Belohnung je Teilnehmer: je 20.000 × 2^(N−1) Nahrung und Holz, 8.000 × 2^(N−1) Stahl, N Beschleuniger à 60 min, Heldenerfahrung 1.000 × 2^(N−1).
+- Ab Stufe 5 wachsen die Werte linear je Stufe: Anzahl und Werte je Zombie um 60 %, Belohnung um 100 %, Erfahrung um 60 % des Werts von Stufe 5.
+- Beute: ein gemeinsamer Topf aus Vorratskisten. Ein voller Anteil ist je 20.000 × 2^(N−1) Nahrung und Holz und 8.000 × 2^(N−1) Stahl wert. Ihn bekommt, wer die meiste Kampfkraft geschickt hat, alle anderen im Verhältnis dazu. Zusammen gibt es höchstens 3 volle Anteile, darüber wird gekürzt. Ein Helfer mit einem Soldaten bekommt also fast nichts und bringt dem Anführer auch nichts.
+- Jeder Teilnehmer erhält zusätzlich 5 × N Beschleuniger à 1 min, mit 50 % Chance einen à 5 min, mit 1 % einen à 60 min und Heldenerfahrung 1.000 × 2^(N−1).
 - Zusätzlich erhält jedes Mitglied der siegreichen Allianz ein Allianzgeschenk (Abschnitt 9).
 
-**Ressourcenfeld Stufe F** (1 bis 4)
+**Ressourcenfeld Stufe F** (1 bis 10)
 
 - Vorrat: 30.000 × 2^(F−1) bei Nahrung und Holz, die Hälfte bei Stahl.
-- Sammelrate pro Marsch: 4.000 + 1.000 × (F−1) pro Stunde bei Nahrung und Holz, die Hälfte bei Stahl. Die Rate hängt nicht von der Truppenzahl ab.
+- Sammelrate pro Marsch: 4.000 + 1.000 × (F−1) pro Stunde bei Nahrung und Holz, die Hälfte bei Stahl. Ab Stufe 4 wächst die Rate je Stufe um 200 % der Rate von Stufe 4. Die Rate hängt nicht von der Truppenzahl ab.
+- Größere Felder brauchen bessere Maschinen: Für ein Feld ab Stufe 5 muss das eigene höchste Produktionsgebäude derselben Ressource (Farm, Sägewerk, Stahlwerk) eine Mindeststufe haben: 30 für Stufe 5, dann je Feldstufe 10 mehr bis 80 für Stufe 10. Geprüft beim Start und bei der Ankunft; fehlt die Stufe bei der Ankunft, kehrt der Marsch um.
 - Ein Feld wird immer nur von einem Marsch gleichzeitig besammelt.
+
+**Außenposten und Gebiete**
+
+Neun feste Außenposten geben einer Allianz ein eigenes Gebiet. Regeln zum Einnehmen und Halten stehen in Abschnitt 9.
+
+| Nr. | Name | Ort | Stufe | Bonus für alle Mitglieder |
+| --- | --- | --- | --- | --- |
+| 1 | Großfarm | (20, 20) | 1 | +5 % Nahrungsproduktion |
+| 2 | Holzhafen | (80, 20) | 1 | +5 % Holzproduktion |
+| 3 | Stahlhütte | (80, 80) | 1 | +5 % Stahlproduktion |
+| 4 | Feldlazarett | (20, 80) | 1 | +10 % Heiltempo |
+| 5 | Bauhof | (50, 26) | 2 | +5 % Bautempo |
+| 6 | Universität | (74, 50) | 2 | +5 % Forschungstempo |
+| 7 | Kaserne | (50, 74) | 2 | +10 % Ausbildungstempo |
+| 8 | Flugplatz | (26, 50) | 2 | +10 % Marschtempo |
+| 9 | Regierungsviertel | (50, 50) | 3 | +5 % Produktion aller Ressourcen |
+
+| Stufe | Gebiet | Sammeltempo im Gebiet | Verteidigung der Besatzung | Grundbedrohung |
+| --- | --- | --- | --- | --- |
+| 1 | 9 Felder rundherum | +10 % | +15 % | 1 |
+| 2 | 8 Felder rundherum | +15 % | +15 % | 3 |
+| 3 | 10 Felder rundherum | +20 % | +15 % | 5 |
+
+- Steht an einem Ort schon etwas, wenn der Außenposten angelegt wird, rückt er auf das nächste freie Feld. Er wandert nachts nicht.
+- Gebiet hat nur, wer den Außenposten hält. Mitglieder der Allianz sammeln auf Feldern darin schneller. Andere können dort weiter sammeln, kämpfen und wohnen bleiben, aber nicht hineinziehen.
+- Zu Beginn, nach einer verlorenen Horde und nach dem Aufgeben halten Zombies den Außenposten. Sie sind so stark wie ein Nest der Bedrohungsstufe.
+- Kein Bonus wirkt auf Angriff oder Verteidigung einzelner Spieler: Gebiete machen reicher und schneller, nicht unbesiegbar.
 
 **Umzug**
 
 - Mit dem Item Umzugsgutschein zieht die Basis sofort auf ein frei gewähltes, leeres Feld.
 - Erlaubte Zonen: Zone 1 immer, Zone 2 ab HQ 8, Zone 3 ab HQ 14.
-- Ein Umzug ist nur möglich, wenn kein eigener Marsch unterwegs ist und kein fremder Marsch auf dem Weg zur Basis ist. Stationierte Verstärkungen kehren dabei zu ihren Besitzern zurück.
+- Ein Umzug ist nur möglich, wenn kein eigener Marsch unterwegs ist und kein fremder Marsch auf dem Weg zur Basis ist. Eine Besatzung in einem Außenposten darf dort bleiben. Stationierte Verstärkungen kehren dabei zu ihren Besitzern zurück.
+- In das Gebiet einer anderen Allianz kann man nicht ziehen.
 
 ## 7. Märsche und Kampfsystem
 
@@ -313,7 +368,8 @@ Jede Aktion auf der Karte ist ein Marsch mit fester Laufzeit. Kämpfe berechnet 
 | Sammeln | freies Ressourcenfeld | 1 Held + Truppen | sammelt bis Traglast voll oder Feld leer, danach Rückweg |
 | Aufklärung | fremde Spielerbasis | kein Held, keine Truppen; kostet 500 Nahrung; Tempo 10 s pro Feld | Bericht, danach Rückweg |
 | Verstärkung | Basis eines Allianzmitglieds | 1 Held + Truppen | bleibt stationiert bis zum Rückruf |
-| Sammelangriff | Zombie-Nest oder fremde Spielerbasis | 1 Held + Truppen je Teilnehmer | siehe Abschnitt 9 |
+| Sammelangriff | Zombie-Nest, Außenposten oder fremde Spielerbasis | 1 Held + Truppen je Teilnehmer | siehe Abschnitt 9 |
+| Besatzung | Außenposten der eigenen Allianz | 1 Held + Truppen | bleibt stationiert bis zum Rückruf, siehe Abschnitt 9 |
 
 - Ein Marsch enthält mindestens 1 und höchstens Marschgröße viele Einheiten. Beim Start werden sie vom Bestand zu Hause abgezogen, der Held ist belegt.
 - Mitglieder der eigenen Allianz können weder angegriffen noch aufgeklärt werden.
@@ -397,33 +453,47 @@ B_R = \min\left(P_R,\ \left\lfloor C \cdot \frac{P_R}{\sum P} \right\rfloor\righ
 
 ## 8. PvP-Regeln und Schutzmechanismen
 
-Jeder darf jeden angreifen, außer Mitglieder der eigenen Allianz und geschützte Basen. Es gibt keine Machtgrenze. Fünf Schutzmechanismen und ein Aufholbonus verhindern, dass Freunde dauerhaft abgefarmt werden.
+Jeder darf jeden angreifen, außer Mitglieder der eigenen Allianz, geschützte Basen und deutlich Schwächere (Angriffsgrenze). Schutzmechanismen und die Angriffsgrenze verhindern, dass Spieler dauerhaft abgefarmt werden.
+
+**Angriffsgrenze**
+
+- Liegt das HQ des Ziels unter 15, darf das HQ des Handelnden höchstens 5 Stufen höher sein. Ab HQ 15 ist eine Basis für alle offen.
+- Gilt für Angriff und Aufklärung einer Basis, den Angriff auf einen Sammelmarsch (gemessen am HQ des Marschbesitzers) und Sammelangriffe: beim Start der Starter, beim Beitritt der Beitretende, beim Losmarschieren der stärkste Teilnehmer. Bei Ankunft wird erneut geprüft; schlägt die Prüfung fehl, kehrt der Marsch um wie bei einem geschützten Ziel. Fehlercode `LEVEL_GAP`.
+- Verstärkungen sind nicht begrenzt (bewusste Entscheidung, E-36).
+- Für Außenposten gilt die Grenze nicht: Wer einen hält, stellt sich allen (E-55).
 
 | Mechanismus | Auslöser | Dauer |
 | --- | --- | --- |
-| Neulingsschutz | Registrierung | 72 h; endet vorzeitig bei HQ 6 oder bei eigener PvP-Aktion |
+| Neulingsschutz | Registrierung | 7 Tage; endet vorzeitig bei HQ 10 oder bei eigener PvP-Aktion |
 | Friedensschild | Spieler benutzt Item | 8 h oder 24 h |
 | Erholungsschild | 3 verlorene Verteidigungen der Basis innerhalb von 12 h | 4 h; danach beginnt die Zählung neu |
-| Inaktivitätsschild | 7 Tage ohne Login, geprüft beim Tagesreset | bis zum nächsten Login |
-| Sperrschild | Admin sperrt oder schützt einen Spieler | Dauer der Sperre bzw. des Befehls `/shield` |
+| Offline-Schild | 7 Tage ohne Login, geprüft beim Tagesreset | bis zum nächsten Login, längstens 60 Tage nach dem letzten Login; auf der Karte mit „Zz“ erkennbar |
+| Sperrschild | Admin sperrt einen Spieler | Dauer der Sperre |
 
 **Wirkung jedes Schutzes**
 
 - Die Basis kann nicht angegriffen, aufgeklärt oder Ziel eines Sammelangriffs werden. Bereits laufende fremde Märsche finden bei Ankunft ein ungültiges Ziel und kehren um.
 - Schilde lassen sich jederzeit aktivieren, auch wenn schon ein Angriff unterwegs ist. Das Schildende ist max(bisheriges Ende, jetzt + Dauer), Schilde addieren sich also nicht.
 - Märsche auf der Karte sind nie geschützt. Das betrifft vor allem Sammelmärsche.
-- Startet ein Spieler selbst einen Angriff, eine Aufklärung oder einen Sammelangriff gegen einen Spieler (Basis oder Sammelmarsch) oder tritt er einem solchen bei, enden sein Friedensschild und sein Neulingsschutz sofort. Aktionen gegen Zombies und Nester sowie Sammeln beenden keinen Schutz.
-
-**Aufholbonus**
-
-- Aktiv ist, wer sich in den letzten 7 Tagen eingeloggt hat. Beim täglichen Reset berechnet der Server den Median der HQ-Stufen aller aktiven Spieler.
-- Wer eine HQ-Stufe ≤ Median − 3 hat, erhält bis zum nächsten Reset +50 % Bautempo, +50 % Forschungstempo und +25 % Produktion.
-- Neue Spieler werden bei der Registrierung sofort mit dem aktuellen Median geprüft.
-- Der Client zeigt einen aktiven Aufholbonus als Symbol in der oberen Leiste.
+- Startet ein Spieler selbst einen Angriff, eine Aufklärung oder einen Sammelangriff gegen einen Spieler (Basis oder Sammelmarsch) oder gegen den Außenposten einer anderen Allianz oder tritt er einem solchen bei, enden sein Friedensschild und sein Neulingsschutz sofort. Aktionen gegen Zombies, Nester und Außenposten der Zombies sowie Sammeln und eine Besatzung beenden keinen Schutz.
 
 ## 9. Allianzen
 
-Eine Allianz hat bis zu 30 Mitglieder und bietet Timer-Hilfe, Verstärkung, Sammelangriffe, einen eigenen Chat und Geschenke. Jeder Spieler ist in höchstens einer Allianz.
+Eine Allianz hat 5 Plätze, durch Allianz-Fortschritt bis zu 10, und bietet Timer-Hilfe, Verstärkung, Sammelangriffe, einen eigenen Chat und Geschenke. Jeder Spieler ist in höchstens einer Allianz.
+
+**Allianz-Fortschritt**
+
+Fünf Kategorien mit je Stufe 0 bis 5 werden durch Spenden der Mitglieder ausgebaut. Jede Kategorie verlangt andere Rohstoffe; eine Spende wird mit der Stufe der Kategorie teurer (Kosten × 1,5 je Stufe). Jedes Mitglied spendet höchstens 10 Mal am Tag, in welche Kategorie es will. Für Stufe 1 bis 5 braucht eine Kategorie 40, 70, 110, 150 und 190 Spenden; mit 5 aktiven Mitgliedern ist alles nach etwa 8 Wochen ausgebaut. Stufen bleiben beim Austritt von Mitgliedern erhalten und sinken nie.
+
+| Kategorie | Wirkung je Stufe | Spende auf Stufe 0 |
+| --- | --- | --- |
+| Mitglieder | +1 Platz (5 bis 10) | 2.000 Nahrung + 2.000 Holz |
+| Sammeln | +3 % Sammeltempo | 3.000 Nahrung |
+| Produktion | +2 % Produktion aller Ressourcen | 3.000 Holz |
+| Angriff | +1 % Angriff aller Truppen | 1.500 Stahl + 1.500 Nahrung |
+| Verteidigung | +1 % Verteidigung aller Truppen | 1.500 Stahl + 1.500 Holz |
+
+Die Boni gelten für alle Mitglieder wie Forschungsboni (addiert). Vor jeder Änderung, die die Produktion eines Spielers betrifft (Stufenaufstieg, Beitritt, Austritt, Auflösung), rechnet der Server die Ressourcen bis jetzt ab.
 
 **Gründung und Mitgliedschaft**
 
@@ -431,7 +501,7 @@ Eine Allianz hat bis zu 30 Mitglieder und bietet Timer-Hilfe, Verstärkung, Samm
 - Kürzel genau 3 Zeichen aus A–Z und 0–9, eindeutig. Beschreibung höchstens 500 Zeichen.
 - Beitrittsmodus „offen“ (sofortiger Beitritt) oder „auf Anfrage“ (Anführer oder Offizier nimmt an oder lehnt ab). Anfragen verfallen nach 7 Tagen.
 - Beitreten ist ab HQ 1 möglich. Nach Austritt oder Rauswurf gilt 12 h Beitrittssperre gegen Allianz-Hopping.
-- Beim Austritt kehren eigene Verstärkungen und fremde Verstärkungen in der eigenen Basis heim. Eigene wartende Sammelangriff-Märsche werden zurückgerufen.
+- Beim Austritt kehren eigene Verstärkungen, eigene Besatzungen und fremde Verstärkungen in der eigenen Basis heim. Eigene wartende Sammelangriff-Märsche werden zurückgerufen.
 
 **Ränge und Rechte**
 
@@ -443,6 +513,8 @@ Eine Allianz hat bis zu 30 Mitglieder und bietet Timer-Hilfe, Verstärkung, Samm
 | Befördern und degradieren | ja | nein | nein |
 | Anführung übergeben | ja | nein | nein |
 | Sammelangriff starten | ja | ja | ja |
+| Außenposten einer anderen Allianz angreifen | ja | ja | nur mitmachen |
+| Außenposten aufgeben, Besatzungen heimschicken | ja | ja | nein |
 | Allianz auflösen | nur als letztes Mitglied | nein | nein |
 
 - Der Anführer kann erst austreten, wenn er die Anführung übergeben hat. Als letztes Mitglied löst sein Austritt die Allianz auf.
@@ -464,22 +536,38 @@ Eine Allianz hat bis zu 30 Mitglieder und bietet Timer-Hilfe, Verstärkung, Samm
 
 **Sammelangriff**
 
-1. Ein Mitglied (Starter) wählt ein Ziel (Zombie-Nest oder fremde Spielerbasis ohne Schild), eine Wartezeit von 5, 10 oder 30 min (geteilt durch g) und seinen Marsch. Dieser wartet sofort in seiner Basis.
+1. Ein Mitglied (Starter) wählt ein Ziel (Zombie-Nest, Außenposten oder fremde Spielerbasis ohne Schild), eine Wartezeit von 5, 10 oder 30 min (geteilt durch g) und seinen Marsch. Dieser wartet sofort in seiner Basis.
 2. Bis zu 4 weitere Mitglieder treten mit je einem Marsch bei. Der Marsch läuft zur Basis des Starters und muss vor Ablauf der Wartezeit ankommen, sonst lehnt der Server den Beitritt ab.
 3. Wartende Märsche verteidigen die Basis des Starters nicht und können nicht angegriffen werden.
 4. Nach Ablauf starten alle wartenden Märsche gemeinsam. Die Laufzeit richtet sich nach der langsamsten Einheit aller Märsche.
 5. Im Kampf bilden alle Stapel aller Teilnehmer eine Seite. Jeder Stapel nutzt Forschung und Helden seines eigenen Besitzers.
-6. Danach läuft jeder Marsch vom Ziel direkt zur eigenen Basis.
+6. Danach läuft jeder Marsch vom Ziel direkt zur eigenen Basis. Nach einem Sieg an einem Außenposten bleiben die Märsche dort als Besatzung.
 
 - Ein angegriffener Spieler sieht den Sammelangriff ab seiner Erstellung, mit Startzeitpunkt und Starter.
 - Hat das Ziel bei Ankunft einen Schild, kehren alle um. Der Starter kann vor dem Start abbrechen, dann kehren alle heim.
 - Beute gegen eine Basis wird nach dem Anteil der Traglast jedes Teilnehmers an der Gesamttraglast verteilt, abgerundet.
-- Nest-Belohnungen erhält jeder Teilnehmer vollständig (Abschnitt 6).
+- Die Beute eines Nests ist ein gemeinsamer Topf und wird nach geschickter Kampfkraft geteilt (Abschnitt 6).
 - Ein Spieler kann an mehreren Sammelangriffen gleichzeitig teilnehmen, solange er freie Helden hat.
+
+**Gebiet: Außenposten einnehmen und halten** (Orte und Boni in Abschnitt 6)
+
+- Einnehmen geht nur per Sammelangriff. Eine Allianz hält höchstens 3 Außenposten; laufende Angriffe auf weitere zählen mit.
+- **Zombies** darf jedes Mitglied zu jeder Zeit angreifen. Beute, Heldenerfahrung und Geschenke gibt es dafür nicht, die Belohnung ist das Gebiet.
+- **Eine andere Allianz** darf man nur in der Kampfzeit angreifen, täglich 18:00 bis 21:00 Uhr (Zeitzone des Servers). Den Angriff starten Anführer oder Offiziere, mitmachen dürfen alle. Entscheidend ist der Start: Beitritt und Ankunft dürfen später sein. Je Außenposten und Kampfzeit hat jede Allianz einen Angriff; ein abgebrochener zählt nicht.
+- Alle Mitglieder der haltenden Allianz sehen den Angriff ab seiner Erstellung.
+- Bei einem Sieg kehrt die alte Besatzung heim, und die Märsche der Sieger bleiben als neue Besatzung. Die Bedrohung ändert sich dadurch nicht.
+- Hält bei der Ankunft inzwischen eine andere Allianz den Außenposten, wird gegen sie gekämpft. Alle kehren um, wenn er inzwischen der eigenen Allianz gehört, wenn statt der Allianz jetzt Zombies dort sind oder umgekehrt, wenn die Höchstzahl erreicht ist oder wenn es die angreifende Allianz nicht mehr gibt.
+- **Besatzung:** höchstens 5 Märsche je Außenposten, einer je Spieler; Märsche einer früheren Halterin, die noch unterwegs sind, zählen nicht. Sie verteidigt gemeinsam mit eigener Forschung, eigenen Helden und +15 % Verteidigung. Wie viele Märsche und Einheiten dort stehen, sehen alle; wem sie gehören, nur die eigene Allianz. Ein unbesetzter Außenposten fällt kampflos.
+- Kämpfe um Außenposten bringen den Siegern Heldenerfahrung wie andere Kämpfe gegen Spieler, aber keine Beute. Verwundete kommen ins eigene Lazarett.
+- **Horde:** Jeden Sonntag um 12:00 Uhr greifen Zombies jeden gehaltenen Außenposten an, so stark wie ein Nest der Bedrohungsstufe. Wehrt die Besatzung sie ab, teilt sie sich die Beute eines solchen Nests, alle Mitglieder erhalten das passende Allianzgeschenk, und die Bedrohung steigt um 1 (höchstens 15). Sonst holen sich die Zombies den Außenposten, und die Bedrohung fällt auf den Grundwert. Haben Zombies einen Außenposten eine volle Woche gehalten, fällt seine Bedrohung sonntags ebenfalls auf den Grundwert.
+- **Aufgeben:** Anführer und Offiziere können einen Außenposten jederzeit den Zombies überlassen. Die Besatzung kehrt heim, die Bedrohung bleibt.
+- Wer einen Außenposten an die Zombies verliert oder aufgibt, kann ihn 24 h lang nicht angreifen, auch wenn ihn in der Zwischenzeit eine andere Allianz erobert hat.
+- Löst sich die Allianz auf, fallen ihre Außenposten an die Zombies.
+- Über Eroberung, Verlust, Aufgabe und jede Horde bekommen alle Mitglieder eine Nachricht.
 
 **Allianzgeschenke**
 
-- Besiegt ein Sammelangriff ein Nest der Stufe N, erhält jedes Mitglied der Allianz ein Geschenk, auch wer nicht beteiligt war: je 5.000 × N Nahrung und Holz sowie 1 Beschleuniger 15 min.
+- Besiegt ein Sammelangriff ein Nest der Stufe N oder wehrt eine Besatzung eine Horde der Stufe N ab, erhält jedes Mitglied der Allianz ein Geschenk, auch wer nicht beteiligt war: je 5.000 × N Nahrung und Holz sowie 1 Beschleuniger 15 min.
 - Geschenke werden im Allianzmenü abgeholt und verfallen nach 7 Tagen. Wer die Allianz verlässt, verliert offene Geschenke.
 
 ## 10. Items, Tagesaufgaben, Erfolge und Kosmetik
@@ -491,12 +579,12 @@ Alle Items gibt es nur als Spielbelohnung: aus Zombies, Nestern, Allianzgeschenk
 | Item | ID | Wirkung |
 | --- | --- | --- |
 | Beschleuniger 1 min, 5 min, 15 min, 60 min, 3 h, 8 h | `SPEED_1M`, `SPEED_5M`, `SPEED_15M`, `SPEED_60M`, `SPEED_3H`, `SPEED_8H` | verkürzt einen eigenen Bau-, Forschungs-, Ausbildungs- oder Heiltimer um die Dauer geteilt durch g; Überschuss verfällt |
-| Ressourcenkiste Nahrung klein, mittel, groß | `RES_FOOD_S`, `RES_FOOD_M`, `RES_FOOD_L` | 1.000, 10.000 oder 50.000 Nahrung |
-| Ressourcenkiste Holz klein, mittel, groß | `RES_WOOD_S`, `RES_WOOD_M`, `RES_WOOD_L` | 1.000, 10.000 oder 50.000 Holz |
-| Ressourcenkiste Stahl klein, mittel, groß | `RES_STEEL_S`, `RES_STEEL_M`, `RES_STEEL_L` | 500, 5.000 oder 25.000 Stahl |
+| Vorratskiste Nahrung, Holz oder Stahl in 6 Größen | `RES_FOOD_10`, `RES_FOOD_100`, `RES_FOOD_1K`, `RES_FOOD_10K`, `RES_FOOD_100K`, `RES_FOOD_1M`, ebenso `RES_WOOD_…` und `RES_STEEL_…` | 10, 100, 1.000, 10.000, 100.000 oder 1 Million der Ressource |
 | Friedensschild 8 h, 24 h | `SHIELD_8H`, `SHIELD_24H` | Schild nach Abschnitt 8 |
 | Umzugsgutschein | `RELOCATE` | Umzug nach Abschnitt 6 |
 | Heldenhandbuch klein, groß | `HERO_XP_S`, `HERO_XP_L` | 500 oder 2.000 Erfahrung für einen gewählten Helden |
+
+Vorratskisten können nicht geplündert werden, verfallen nie und dürfen das Lager überfüllen. Beute wird immer in möglichst wenige Kisten gepackt. Im Inventar sind sie je Ressource zusammengefasst und lassen sich gemeinsam öffnen.
 
 Beschleuniger, Kisten und Handbücher lassen sich in beliebiger Anzahl auf einmal benutzen. Schild und Umzug werden einzeln benutzt.
 
@@ -504,16 +592,16 @@ Beschleuniger, Kisten und Handbücher lassen sich in beliebiger Anzahl auf einma
 
 - Reset täglich um 04:00 Uhr `Europe/Berlin`. Fortschritt zählt ab dem Reset.
 - Belohnungen werden manuell abgeholt. Nicht abgeholte Belohnungen verfallen beim nächsten Reset.
-- Die Größe der Ressourcenkisten richtet sich nach dem HQ beim Abholen: HQ 1–7 klein, HQ 8–14 mittel, HQ 15–20 groß.
+- Die Vorratskisten richten sich nach dem HQ beim Abholen: 1 × 1.000 bis HQ 7, 1 × 10.000 bis HQ 14, 5 × 10.000 bis HQ 29, 3 × 100.000 bis HQ 69, darüber 1 × 1 Million.
 
 | Aufgabe | Ziel am Tag | Belohnung |
 | --- | --- | --- |
 | Zombiejagd | 5 Zombiegruppen besiegen | 2 × Beschleuniger 15 min |
-| Bauherr | 1 Bau- oder Ausbauauftrag starten | 1 Ressourcenkiste Nahrung |
+| Bauherr | 1 Bau- oder Ausbauauftrag starten | 1 Vorratskiste Nahrung |
 | Drill | 200 Einheiten in Ausbildung geben | 1 × Beschleuniger 60 min |
-| Sammler | 20.000 Ressourcen von Feldern heimbringen | 1 Ressourcenkiste Holz |
+| Sammler | 20.000 Ressourcen von Feldern heimbringen | 1 Vorratskiste Holz |
 | Kamerad | 5 Allianzhilfen leisten | 1 Heldenhandbuch klein |
-| Tagesbonus | 4 der 5 Aufgaben abgeholt | 1 × Beschleuniger 3 h und 1 Ressourcenkiste Stahl |
+| Tagesbonus | 4 der 5 Aufgaben abgeholt | 1 × Beschleuniger 3 h und 1 Vorratskiste Stahl |
 
 **Erfolge**
 
@@ -523,29 +611,47 @@ Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt a
 | --- | --- | --- |
 | 1 | HQ Stufe 2 | 2 × Beschleuniger 5 min |
 | 2 | Eine Zombiegruppe besiegen | Heldenhandbuch klein |
-| 3 | Mit Ladung von einem Ressourcenfeld heimkehren | Ressourcenkiste Nahrung klein |
+| 3 | Mit Ladung von einem Ressourcenfeld heimkehren | Vorratskiste 1.000 Nahrung |
 | 4 | HQ Stufe 3 | 2 × Beschleuniger 15 min |
-| 5 | Eine Forschung abschließen | Ressourcenkiste Stahl klein |
+| 5 | Eine Forschung abschließen | Vorratskiste 1.000 Stahl |
 | 6 | Insgesamt 500 Einheiten ausbilden | Beschleuniger 60 min |
 | 7 | Einer Allianz beitreten oder eine gründen | Umzugsgutschein |
 | 8 | HQ Stufe 5 | Friedensschild 8 h |
 | 9 | Zombiegruppe Stufe 5 besiegen | Beschleuniger 3 h |
-| 10 | Einen Spieler aufklären | Ressourcenkiste Nahrung mittel |
+| 10 | Einen Spieler aufklären | Vorratskiste 10.000 Nahrung |
 | 11 | An einem Sammelangriff bis zum Kampf teilnehmen | Beschleuniger 3 h |
-| 12 | HQ Stufe 10 | Basis-Skin „Wellblech“ und Beschleuniger 8 h |
+| 12 | HQ Stufe 10 | Basis-Skin „Wellblech“, Beschleuniger 8 h und Umzugsgutschein |
 | 13 | Zombiegruppe Stufe 10 besiegen | Heldenhandbuch groß |
 | 14 | Eine Verteidigung der eigenen Basis gewinnen | Profilrahmen „Bollwerk“ |
 | 15 | Ein Zombie-Nest Stufe 3 besiegen | Profilrahmen „Nestjäger“ |
-| 16 | HQ Stufe 15 | Basis-Skin „Festung“ |
+| 16 | HQ Stufe 15 | Basis-Skin „Festung“, Friedensschild 7 Tage und Umzugsgutschein |
 | 17 | Zombiegruppe Stufe 15 besiegen | 2 × Beschleuniger 8 h |
 | 18 | Insgesamt 200 Zombiegruppen besiegen | Profilrahmen „Seuchenbrecher“ |
 | 19 | Zombiegruppe Stufe 20 besiegen | Profilrahmen „Legende“ |
 | 20 | HQ Stufe 20 | Basis-Skin „Zitadelle“ |
+| 21 | HQ Stufe 30 | Basis-Skin „Bergwerk“ und 2 × Beschleuniger 8 h |
+| 22 | Zombiegruppe Stufe 30 besiegen | Profilrahmen „Schlächter“ |
+| 23 | HQ Stufe 40 | Profilrahmen „Stahlkranz“ und 2 × Beschleuniger 8 h |
+| 24 | HQ Stufe 50 | Basis-Skin „Smaragd“, Friedensschild 7 Tage und 3 × Beschleuniger 8 h |
+| 25 | HQ Stufe 60 | Profilrahmen „Glut“ und 3 × Beschleuniger 8 h |
+| 26 | Zombiegruppe Stufe 40 besiegen | Profilrahmen „Seuchenherr“ |
+| 27 | HQ Stufe 70 | Basis-Skin „Frost“ und 4 × Beschleuniger 8 h |
+| 28 | HQ Stufe 80 | Profilrahmen „Sturm“ und 4 × Beschleuniger 8 h |
+| 29 | HQ Stufe 90 | Basis-Skin „Obsidian“ und 5 × Beschleuniger 8 h |
+| 30 | Zombiegruppe Stufe 50 besiegen | Profilrahmen „Endzeit“ |
+| 31 | HQ Stufe 100 | Basis-Skin „Krone“, Friedensschild 7 Tage und 10 × Beschleuniger 8 h |
+| 32 | An der Eroberung eines Außenpostens teilnehmen | Umzugsgutschein |
+
+**Schilde, Ehrenabzeichen und Shop**
+
+- Schild-Items: 1 h, 8 h, 1 Tag, 3 Tage und 7 Tage (`SHIELD_1H`, `SHIELD_8H`, `SHIELD_24H`, `SHIELD_3D`, `SHIELD_7D`). 1 h und 8 h fallen selten bei Zombies (2 % bzw. 0,5 % je Sieg) und Nestern (8 h: 10 %). 7 Tage gibt es für die Erfolge HQ 15, HQ 20, HQ 50, HQ 100 und 200 Zombiegruppen sowie zwei Stück für jedes Konto beim ersten Tagesreset eines Jahres. 1 Tag und 3 Tage gibt es nur im Shop.
+- Ehrenabzeichen verdient man durch Unterstützung der Allianz: +1 je Allianzhilfe, +10 je Teilnahme an einem Sammelangriff mit echtem Kampf, +10 wenn die eigene Verstärkung oder Besatzung bei einer Verteidigung mitkämpft (Kampf-Abzeichen zusammen höchstens 50 pro Tag), +2 je Spende. Sie gehören dem Spieler und bleiben beim Austritt erhalten.
+- Shop (unter „Mehr“): Schild 1 Tag (300) und 3 Tage (800) sowie Umzugsgutschein (200), je höchstens 1 pro Woche (Montag bis Sonntag, Zeitzone des Servers); ohne Limit Beschleuniger 60 min (30), 3 h (80), Heldenhandbuch klein (40) und groß (140) sowie Vorratskisten jeder Ressource zu 10.000 (25), 100.000 (150) und 1 Million (1.000).
 
 **Kosmetik**
 
-- Basis-Skins ändern das Aussehen der eigenen Basis auf der Karte und den Hintergrund der Basisansicht: Standard (`SKIN_DEFAULT`), Wellblech (`SKIN_TIN`), Festung (`SKIN_FORT`), Zitadelle (`SKIN_CITADEL`).
-- Profilrahmen umrahmen das Spielerbild in Chat, Profil und Rangliste: Standard (`FRAME_DEFAULT`), Bollwerk (`FRAME_BULWARK`), Nestjäger (`FRAME_NEST`), Seuchenbrecher (`FRAME_PLAGUE`), Legende (`FRAME_LEGEND`).
+- Basis-Skins ändern das Aussehen der eigenen Basis auf der Karte und den Hintergrund der Basisansicht: Standard (`SKIN_DEFAULT`), Wellblech (`SKIN_TIN`), Festung (`SKIN_FORT`), Zitadelle (`SKIN_CITADEL`), Bergwerk (`SKIN_MINE`), Smaragd (`SKIN_EMERALD`), Frost (`SKIN_FROST`), Obsidian (`SKIN_OBSIDIAN`), Krone (`SKIN_CROWN`).
+- Profilrahmen umrahmen das Spielerbild in Chat, Profil und Rangliste: Standard (`FRAME_DEFAULT`), Bollwerk (`FRAME_BULWARK`), Nestjäger (`FRAME_NEST`), Seuchenbrecher (`FRAME_PLAGUE`), Legende (`FRAME_LEGEND`), Stahlkranz (`FRAME_STEEL`), Glut (`FRAME_EMBER`), Sturm (`FRAME_STORM`), Schlächter (`FRAME_SLAYER`), Seuchenherr (`FRAME_WARLORD`), Endzeit (`FRAME_DOOM`).
 - Kosmetik hat keine Spielwerte und ist im Profil jederzeit wechselbar.
 
 ## 11. Chat, Berichte, Ranglisten und Moderation
@@ -577,6 +683,10 @@ Ranglisten zeigen die Top 100 und die eigene Position. Der Server berechnet sie 
 
 **Moderation**
 
+- Serverregeln: Jeder Server hat Regeln (Datei `rulesPath`, sonst ein eingebauter deutscher Standardtext). Bei der Registrierung muss man sie bestätigen, in der App sind sie unter „Mehr“ lesbar.
+- `/gift <item-id> <anzahl> [text]` gibt allen Konten gleichzeitig dieselben Items (1 bis 100) mit einem Bericht, steht im Audit-Log und braucht kein `devMode`.
+- Konten ohne Login seit 120 Tagen werden beim täglichen Aufräumen gelöscht, außer Admins. Bei gesperrten Konten zählen die 120 Tage ab Ende einer befristeten Sperre bzw. ab Beginn einer Dauersperre. Der Name wird danach frei.
+
 - Rollen: `PLAYER` und `ADMIN`. Admins werden in der Serverkonfiguration per Benutzername festgelegt.
 - Admin-Befehle werden im Chat eingegeben, beginnen mit `/` und werden nicht als Nachricht gesendet. Das Ergebnis erscheint als Systemmeldung nur für den Admin.
 - Dauern im Format `30m`, `12h`, `7d` oder `perm`.
@@ -591,7 +701,6 @@ Ranglisten zeigen die Top 100 und die eigene Position. Der Server berechnet sie 
 | `/del <nachricht-id>` | löscht eine Chatnachricht (alternativ per langem Drücken) |
 | `/rename <alt> <neu>` | benennt einen Spieler um |
 | `/password <name> <neues-passwort>` | setzt ein neues Passwort, z. B. wenn ein Spieler seins vergessen hat; alle Sitzungen des Spielers enden; das Audit-Log speichert das Passwort nicht |
-| `/shield <name> <dauer>` | gibt einer Basis einen Schild, zum Schutz vor Schikane |
 | `/announce <text>` | Systemdurchsage an alle als Bericht und Chat-Banner |
 | `/reports` | listet offene Chat-Meldungen; `/resolve <id>` markiert eine als erledigt |
 
@@ -603,17 +712,18 @@ Der Client ist eine LibGDX-App im Hochformat mit drei Screens und scene2d-Dialog
 
 **Rahmendaten**
 
-- Paket `bayern.kickner.ruinborn`, minSdk 26 (Android 8.0), compileSdk und targetSdk so, wie gdx-liftoff 1.14.2.2 sie erzeugt, danach festgepinnt; einzige Berechtigung android.permission.INTERNET.
+- Paket `bayern.kickner.ruinborn`, minSdk 26 (Android 8.0), compileSdk 37 (verlangt OkHttp), targetSdk 36; einzige Berechtigung android.permission.INTERNET. Mit targetSdk 37 sperrt Android 17 Server im eigenen Netz, bis der Spieler eine Berechtigung erteilt.
+- Öffnet sich die Bildschirmtastatur, rücken Dialoge und das Anmeldeformular über sie, damit Eingabefeld und Knopf sichtbar bleiben.
 - Hochformat, virtuelle Auflösung 720 × 1280 mit `ExtendViewport`.
 - Desktop-Start (LWJGL3) mit Fenster 540 × 960 zum Testen unter Linux.
-- Die Server-URL kommt beim Build aus `gradle.properties` (`ruinborn.serverUrl`).
+- Die Server-Adresse gibt der Spieler bei der Anmeldung ein (`https://…`; `http://` nur für `localhost`, `127.0.0.1` und `10.0.2.2` zum Testen). Die App merkt sich die zuletzt genutzte Adresse. Der Sitzungstoken gehört zu genau diesem Server: Wechselt der Spieler den Server, wird der Token vor der ersten Anfrage verworfen. So funktioniert eine App mit jedem Server.
 - Alle Texte stehen deutsch in `assets/i18n/strings.properties` und werden über `I18NBundle` geladen.
 
 **Screens und Dialoge**
 
 | Screen | Inhalt |
 | --- | --- |
-| LoginScreen | Anmelden oder Registrieren (Benutzername, Passwort, bei Registrierung Einladungscode); Versionsprüfung beim Start |
+| LoginScreen | Server-Adresse, Anmelden oder Registrieren (Benutzername, Passwort, bei Registrierung Einladungscode); Versionsprüfung, sobald eine Server-Adresse bekannt ist |
 | BaseScreen | Basisansicht mit 20 Bauplätzen |
 | MapScreen | Weltkarte |
 
@@ -621,7 +731,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 **Layout**
 
-- Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen, Spielermacht, Schutzstatus, Aufholbonus-Symbol.
+- Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen, Spielermacht, Schutzstatus.
 - Darunter: „Nächstes Ziel“ und das rote Banner für eingehende Angriffe.
 - Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (Inventar, Aufgaben, Ranglisten, Profil, Einstellungen).
 - Linke Timer-Leiste: alle laufenden Timer und Märsche mit Countdown. Tippen öffnet Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf.
@@ -638,9 +748,9 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 - Ein Feld ist 64 × 64 px. `OrthographicCamera` mit Zoom 0,5 bis 2,0; Wischen verschiebt, zwei Finger zoomen (`GestureDetector`).
 - Gezeichnet werden nur sichtbare Felder plus 1 Feld Rand. Jede Zone hat eine eigene Bodentönung.
-- Farben für Basen und Märsche: eigene grün, Allianz blau, fremd rot. Zombies, Nester und Felder erscheinen als Symbol mit Stufenzahl.
+- Farben für Basen und Märsche: eigene grün, Allianz blau, fremd rot. Gehaltene Gebiete färben den Boden blau (eigene Allianz) oder rot (andere), der Rand ist kräftiger. Außenposten zeigen ein Gebäude passend zum Bonus mit Kürzel und Namen, bei Zombies mit der Bedrohungsstufe. Zombies, Nester und Felder erscheinen als Symbol mit Stufenzahl.
 - Märsche sind eine Linie von Start zu Ziel mit Symbol. Die Position wird linear aus Start- und Ankunftszeit berechnet.
-- Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Aufklären, Verstärken, Sammelangriff starten, Hierher umziehen. Ein Knopf zentriert die eigene Basis.
+- Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Aufklären, Verstärken, Sammelangriff starten, Besatzung schicken, Außenposten aufgeben, Hierher umziehen. Bei Außenposten nennt es Halter, Bonus, Besatzung, Kampfzeit und nächste Horde. Der Reiter „Gebiet“ im Allianzmenü listet alle Außenposten, Tippen springt auf die Karte. Ein Knopf zentriert die eigene Basis.
 
 **Marsch-Dialog:** Auswahl eines freien Helden, ein Schieberegler je Typ und Stufe, Knopf „Maximum“ (füllt mit höchster Stufe zuerst), Anzeige von Einheiten und Marschgröße, Kampfkraft, Traglast und Laufzeit.
 
@@ -690,7 +800,8 @@ Ein Gradle-Projekt mit sechs Modulen, komplett in Kotlin. Der Server verarbeitet
 - Ein privates GitHub-Repository `ruinborn` enthält alle sechs Module. Im Wurzelverzeichnis liegt eine `CLAUDE.md` mit den Konventionen dieses Abschnitts.
 - Pakete: `bayern.kickner.ruinborn.shared` (DTOs, Regeln, Formeln, Kampf), `bayern.kickner.ruinborn.server` mit den Unterpaketen `api`, `engine`, `db`, `jobs`, `admin`, `sim`, `bayern.kickner.ruinborn.client` mit `screen`, `ui`, `net`, `state`, `render` sowie `bayern.kickner.ruinborn.tools`.
 - Code-Stil wie im Referenzprojekt DemoAiProject: `runCatching` statt `try/catch`, `.not()` statt `!`, sealed Klassen gegen ungültige Zustände. Im Server sind erwartbare Fehler `ResultOf2`-Werte aus KotNexLib, keine Exceptions.
-- Die App-Version steht einmal in `gradle.properties` (`ruinborn.versionCode`). Android übernimmt sie als `versionCode`, ein Gradle-Task erzeugt daraus `BuildInfo.kt` im `core`-Modul für den Header `X-Client-Version`.
+- Die App-Version steht einmal in `gradle.properties` (`ruinborn.versionName`). Daraus berechnet der Build den `versionCode` (MAJOR × 10000 + MINOR × 100 + PATCH). Android übernimmt ihn als `versionCode`, Gradle-Tasks erzeugen daraus `BuildInfo.kt` im `core`-Modul für den Header `X-Client-Version` und `ServerBuildInfo.kt` im Server.
+- Die Desktop-App wird je Betriebssystem mit eingebautem Java als `.deb`/`.tar.gz`, `.msi` und `.dmg` paketiert (Compose-Multiplatform-Gradle-Plugin, das intern `jpackage` und `jlink` nutzt).
 - Zufall (Spawns, Drops) kommt aus einem injizierbaren `Random`, Zeit aus der injizierbaren `Clock`. Tests setzen beide fest.
 - Datenbankverbindungen: Exposed öffnet je Transaktion eine eigene Verbindung (`Database.connect(getNewConnection = { … })`), die Pragmas setzt dieses Lambda. `journal_mode=WAL` setzt der Server einmal beim Start.
 - Die Schreib-Datenbank nutzt nur die Engine. Die Lese-Datenbank (`SQLiteConfig.setReadOnly(true)`) nutzen die HTTP-Handler auf `Dispatchers.IO`.
@@ -750,9 +861,10 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
 | `GATHER_END` | Sammelende | Feldvorrat reduzieren, Rückweg starten |
 | `RALLY_LAUNCH` | Ende der Wartezeit | gemeinsamen Marsch starten |
 | `SPAWN` | alle 5 min | Kartenobjekte auffüllen |
-| `DAILY_RESET` | täglich 04:00 | Tagesaufgaben, Aufholbonus, Inaktivitätsschilde, Anführerwechsel |
+| `DAILY_RESET` | täglich 04:00 | Tagesaufgaben, Offline-Schilde, Anführerwechsel, ein Fünftel der Kartenobjekte zieht um |
+| `HORDE` | sonntags 12:00 | Horden gegen die Außenposten (Abschnitt 9). Nach einem Ausfall einmal, nicht mehrfach |
 | `BACKUP` | täglich 03:30 | Datenbanksicherung (Abschnitt 16) |
-| `CLEANUP` | täglich 03:45 | löscht Berichte und Chat älter als 30 Tage, abgelaufene Sitzungen, Anfragen und Geschenke, Request-IDs älter als 24 h |
+| `CLEANUP` | täglich 03:45 | löscht Berichte und Chat älter als 30 Tage, abgelaufene Sitzungen, Anfragen und Geschenke, Request-IDs und beendete Sammelangriffe älter als 24 h |
 
 - Wiederkehrende Ereignisse planen sich bei der Verarbeitung selbst neu.
 - Beim Start lädt der Server alle Ereignisse und holt überfällige sofort in Reihenfolge nach. Ein Absturz verliert deshalb nichts.
@@ -777,9 +889,9 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
 }
 ```
 
-Oberste Schlüssel der vollständigen Datei, jeweils mit allen Werten des genannten Abschnitts: `start` (2), `buildings` und `resourcePlots` (3), `research` (4), `units`, `tiers`, `hospital` und `heroes` (5), `map`, `zombies`, `nests`, `fields`, `spawn` und `relocation` (6), `marches`, `combat` und `scouting` (7), `protection` und `catchup` (8), `alliance`, `rally` und `gifts` (9), `items`, `daily`, `achievements` und `cosmetics` (10), `chat` und `rankings` (11). Jeder Schlüssel entspricht genau einer Datenklasse in `shared`.
+Oberste Schlüssel der vollständigen Datei, jeweils mit allen Werten des genannten Abschnitts: `start` (2), `buildings`, `resourcePlots`, `hqMaxGap` und `late` (3), `research` (4), `units`, `tiers`, `hospital` und `heroes` (5), `map`, `zombies`, `nests`, `fields`, `spawn` und `relocation` (6), `marches`, `combat` und `scouting` (7), `protection` (8), `alliance`, `rally` und `gifts` (9), `items`, `daily`, `achievements` und `cosmetics` (10), `chat` und `rankings` (11). Jeder Schlüssel entspricht genau einer Datenklasse in `shared`.
 
-Die Standarddatei liegt in `server/src/main/resources/balance.json`. Fehlt die Datei unter `balancePath`, schreibt der Server beim ersten Start die Standarddatei dorthin.
+Die Standardwerte stecken im Programm (`shared/balance/balance.json`). Die Datei unter `balancePath` enthält nur, was der Betreiber davon abweichend haben will, z. B. `{ "hqMaxGap": 8 }`. Beim Start legt der Server diese Werte über den Standard (JSON Merge Patch, RFC 7386): Objekte werden zusammengeführt, Listen und Einzelwerte ersetzt, `null` entfernt einen Eintrag. So kommen neue und verbesserte Standardwerte mit jedem Update an, und eigene Werte bleiben. Unbekannte Schlüssel sind ein Fehler, damit ein Tippfehler auffällt. Fehlt die Datei, legt der Server sie leer an (`{}`). Daneben schreibt er bei jedem Start `balance.default.json` mit allen Standardwerten zum Nachschlagen.
 
 **Sicherheit**
 
@@ -795,7 +907,7 @@ Die Standarddatei liegt in `server/src/main/resources/balance.json`. Fehlt die D
 
 ## 14. Datenmodell
 
-Die Datenbank ist eine einzelne SQLite-Datei mit 29 Tabellen. Verschachtelte Werte wie Truppenlisten liegen als JSON im Format der DTOs aus `shared`.
+Die Datenbank ist eine einzelne SQLite-Datei mit 33 Tabellen. Verschachtelte Werte wie Truppenlisten liegen als JSON im Format der DTOs aus `shared`.
 
 **Konventionen**
 
@@ -812,10 +924,10 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 29 Tabellen. Verschachtelte Wer
 | Tabelle | Spalten | Zweck |
 | --- | --- | --- |
 | `schema_version` | version | Migrationsstand |
-| `server_meta` | key (PK), value | Weltstart, aktueller HQ-Median u. Ä. |
+| `server_meta` | key (PK), value | Weltstart u. Ä. |
 | `account` | id, username (unique, nocase), pw\_hash (Format v1$salt$hash), role, created\_at, last\_login\_at, banned\_until, ban\_reason, muted\_until | Konten |
 | `session` | token\_hash (PK), account\_id, created\_at, expires\_at | Sitzungen |
-| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, catchup\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until | Spielstand je Spieler |
+| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until | Spielstand je Spieler |
 | `building` | player\_id, plot, type, level; PK (player\_id, plot) | Gebäude |
 | `timer` | id, player\_id, kind (BUILD, RESEARCH, TRAIN, HEAL), target, payload, cost, started\_at, ends\_at, total\_ms, help\_max, help\_count | laufende Aufträge |
 | `timer_help` | timer\_id, helper\_id; PK beide | geleistete Hilfen |
@@ -823,12 +935,16 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 29 Tabellen. Verschachtelte Wer
 | `troop` | player\_id, type, tier, home, wounded; PK (player\_id, type, tier) | Truppen zu Hause und verwundet |
 | `hero` | player\_id, hero, level, xp, march\_id; PK (player\_id, hero) | Helden |
 | `item` | player\_id, item, count; PK (player\_id, item) | Inventar |
-| `map_object` | id, kind (BASE, ZOMBIE, NEST, FIELD), x, y, zone, level, res\_type, amount, player\_id, occupied\_by; unique (x, y) | alle Objekte auf der Karte |
+| `map_object` | id, kind (BASE, ZOMBIE, NEST, FIELD, OUTPOST), x, y, zone, level, res\_type, amount, player\_id, occupied\_by; unique (x, y) | alle Objekte auf der Karte |
 | `march` | id, player\_id, kind, hero, troops, from\_x, from\_y, to\_x, to\_y, target\_id, state, depart\_at, arrive\_at, gather\_start, gather\_rate, cargo, rally\_id, host\_id | Märsche; from/to beschreiben immer den aktuellen Abschnitt |
-| `rally` | id, alliance\_id, leader\_id, target\_id, launch\_at, state | Sammelangriffe |
+| `rally` | id, alliance\_id, leader\_id, target\_id, launch\_at, state, versus\_alliance | Sammelangriffe; `versus_alliance`: Außenposten einer anderen Allianz |
 | `alliance` | id, name (unique, nocase), tag (unique), leader\_id, join\_mode, description, created\_at | Allianzen |
 | `alliance_member` | player\_id (PK), alliance\_id, rank, joined\_at | Mitgliedschaften |
 | `alliance_request` | alliance\_id, player\_id, created\_at; PK beide | Beitrittsanfragen |
+| `alliance_tech` | alliance\_id, category, level, progress; PK (alliance\_id, category) | Allianz-Fortschritt |
+| `outpost` | site (PK), object\_id, alliance\_id, held\_since, hordes | Außenposten; ohne `alliance_id` halten ihn Zombies |
+| `outpost_lock` | site, alliance\_id, until; PK (site, alliance\_id) | Sperre nach dem Verlust an Zombies |
+| `shop_purchase` | player\_id, item, week, count; PK (player\_id, item, week) | Wochenlimits im Shop |
 | `alliance_gift` | id, player\_id, level, created\_at, expires\_at, claimed | Allianzgeschenke |
 | `chat_message` | id, channel, sender\_id, text, created\_at, deleted | Chat |
 | `chat_report` | id, message\_id, reporter\_id, created\_at, resolved | Meldungen |
@@ -847,7 +963,7 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 29 Tabellen. Verschachtelte Wer
 
 - Die Position einer Basis steht nur in `map_object` (`kind = BASE`, `player_id`).
 - `account.role`: `PLAYER`, `ADMIN`. `alliance_member.rank`: `LEADER`, `OFFICER`, `MEMBER`. `alliance.join_mode`: `OPEN`, `REQUEST`.
-- `timer.kind`: `BUILD`, `RESEARCH`, `TRAIN`, `HEAL`. `march.kind`: `ATTACK`, `GATHER`, `SCOUT`, `REINFORCE`, `RALLY`.
+- `timer.kind`: `BUILD`, `RESEARCH`, `TRAIN`, `HEAL`. `march.kind`: `ATTACK`, `GATHER`, `SCOUT`, `REINFORCE`, `RALLY`, `GARRISON`.
 - `march.state`: `OUTBOUND`, `GATHERING`, `STATIONED`, `WAITING`, `RETURNING`, entsprechend UNTERWEGS, SAMMELT, STATIONIERT, WARTET, RÜCKWEG.
 - `rally.state`: `WAITING`, `MARCHING`, `DONE`, `CANCELLED`. `report.kind`: `BATTLE`, `SCOUT`, `GATHER`, `SYSTEM`. `map_object.res_type`: `FOOD`, `WOOD`, `STEEL`.
 - `chat_message.channel`: `world` oder `alliance:<id>`. Der API-Pfad `alliance` meint immer die eigene Allianz.
@@ -891,10 +1007,14 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `POST /api/timers/{id}/cancel` | abbrechen, 50 % Erstattung |
 | `POST /api/timers/{id}/help` | Allianzhilfe anfordern |
 | `POST /api/items/use` | `{item, count, heroId?, x?, y?}` |
+| `POST /api/items/open-chests` | `{resource}`, öffnet alle Vorratskisten dieser Ressource |
 | `GET /api/map` | alle Kartenobjekte und sichtbaren Märsche |
 | `POST /api/marches` | `{kind, heroId?, troops, x, y}` |
 | `POST /api/marches/{id}/recall` | Rückruf |
 | `POST /api/marches/{id}/send-home` | Gastgeber schickt Verstärkung heim |
+| `GET /api/outposts` | alle Außenposten, Kampfzeit und nächste Horde |
+| `POST /api/outposts/{site}/give-up` | Außenposten aufgeben |
+| `POST /api/outposts/garrison/{marchId}/send-home` | Besatzung heimschicken |
 | `POST /api/rallies` | `{x, y, waitMinutes, heroId, troops}` |
 | `POST /api/rallies/{id}/join` | `{heroId, troops}` |
 | `POST /api/rallies/{id}/cancel` | nur Starter |
@@ -946,7 +1066,7 @@ Jede WebSocket-Nachricht ist ein JSON-Objekt mit `type` und den Feldern der Tabe
 
 **Wichtigste DTOs** (in `shared`, alle `@Serializable`, neue Felder immer mit Standardwert)
 
-- `PlayerState`: serverTime, resources (je Ressource Bestand, Kapazität, geschützte Menge, Rate pro Stunde), buildings (plot, type, level), timers (id, kind, target, startedAt, endsAt, helpRequested, helpCount, helpMax), research (tech, level), troops (type, tier, home, wounded), heroes (hero, level, xp, marchId), items (item, count), marches, base (x, y), protectionUntil, shieldUntil, catchupUntil, alliance (id, name, tag, rank oder null), daily (task, progress, target, claimed), achievements (id, completed, claimed), cosmetics (unlocked, skin, frame), maxZombieLevel, unreadReports, power.
+- `PlayerState`: serverTime, resources (je Ressource Bestand, Kapazität, geschützte Menge, Rate pro Stunde), buildings (plot, type, level), timers (id, kind, target, startedAt, endsAt, helpRequested, helpCount, helpMax), research (tech, level), troops (type, tier, home, wounded), heroes (hero, level, xp, marchId), items (item, count), marches, base (x, y), protectionUntil, shieldUntil, alliance (id, name, tag, rank oder null), daily (task, progress, target, claimed), achievements (id, completed, claimed), cosmetics (unlocked, skin, frame), maxZombieLevel, unreadReports, power.
 - `MapSnapshot`: width, height, objects, marches. Ein `MapObjectDto` hat id, kind, x, y, level, resType, amount, playerId, playerName, allianceTag, skin, shielded, occupiedByMarchId.
 - `MarchDto`: id, playerId, kind, state, fromX, fromY, toX, toY, departAt, arriveAt, troopCount, heroId. Bei fremden Märschen fehlt heroId, und troopCount ist nur die Gesamtzahl.
 - `ReportDto`: id, kind, createdAt, read, payload. Die Payload ist eine sealed Klasse: `BattleReport`, `ScoutReport`, `GatherReport` oder `SystemReport` mit den Inhalten aus Abschnitt 7 und 11.
@@ -968,12 +1088,12 @@ Jede WebSocket-Nachricht ist ein JSON-Objekt mit `type` und den Feldern der Tabe
 **Versionierung**
 
 - Der Client sendet seinen `versionCode`. Liegt er unter `minClientVersion`, antwortet der Server mit 426 und der Client zeigt den Update-Dialog.
-- Liegt er unter `latestClientVersion`, zeigt der Client nach dem Login einen Hinweis mit Download-Link.
+- Liegt er unter `latestClientVersion`, zeigt der Client nach dem Login einen Hinweis mit Download-Link (Android: APK vom Server, Desktop: Release-Seite). Ohne Eintrag in `config.json` ist `latestClientVersion` der `versionCode` des laufenden Servers.
 - `minClientVersion` wird nur angehoben, wenn sich DTOs inkompatibel ändern. Neue Felder in DTOs sind immer optional mit Standardwert, der Client ignoriert unbekannte Felder.
 
 ## 16. Betrieb
 
-Der Server läuft als Fat-JAR mit systemd in einem eigenen Incus-Container (Debian 13) hinter dem zentralen Caddy, ohne Docker. Die App wird als APK direkt vom Spielserver verteilt.
+Der Server läuft als Fat-JAR mit systemd auf einem Debian-13-Rechner hinter einem Reverse Proxy, ohne Docker. Ob das ein LXC-Container oder ein VPS ist, spielt keine Rolle. Ein Installationsskript richtet ihn mit einem Befehl ein und aktualisiert ihn beim erneuten Aufruf. Alle Programme kommen fertig aus dem GitHub-Release.
 
 **Build unter Linux**
 
@@ -983,52 +1103,61 @@ Der Server läuft als Fat-JAR mit systemd in einem eigenen Incus-Container (Debi
 ./gradlew :server:run --args="--config dev/config.json"  # Server lokal starten
 ./gradlew :server:buildFatJar                          # ergibt server/build/libs/ruinborn-server.jar
 ./gradlew :android:assembleRelease                     # ergibt android/build/outputs/apk/release/android-release.apk
+./gradlew :lwjgl3:packageDistributionForCurrentOS      # Desktop-Paket mit eingebautem Java für das laufende Betriebssystem
 ./gradlew :tools:packTextures                          # Texturatlas neu erzeugen
 ```
 
 `buildFatJar` kommt vom Ktor-Gradle-Plugin, der Dateiname wird dort mit `ktor { fatJar { archiveFileName.set("ruinborn-server.jar") } }` festgelegt.
 
+**Version**
+
+Die Version steht einmal in `gradle.properties` (`ruinborn.versionName`, Format `MAJOR.MINOR.PATCH`, MINOR und PATCH höchstens 99). Der `versionCode` wird daraus berechnet: MAJOR × 10000 + MINOR × 100 + PATCH, also 1.0.0 → 10000. Android, Desktop-Client und Server nutzen denselben Wert.
+
+**Release**
+
+Ein auf GitHub veröffentlichtes Release mit dem Tag `v` + `ruinborn.versionName` startet den Workflow `.github/workflows/release.yml`. Er baut und testet alles und hängt diese Dateien an, jeweils mit einer `.sha256`-Datei:
+
+| Datei | Inhalt |
+| --- | --- |
+| `ruinborn-server.jar` | Server |
+| `ruinborn.apk` | signierte Android-App |
+| `ruinborn-linux.deb`, `ruinborn-linux.tar.gz` | Desktop-App Linux mit eingebautem Java |
+| `ruinborn-windows.msi` | Desktop-App Windows mit eingebautem Java |
+| `ruinborn-macos.dmg` | Desktop-App macOS (Apple Silicon) mit eingebautem Java |
+| `install.sh` | Installationsskript |
+
+Die Dateinamen enthalten keine Version, deshalb zeigt `https://github.com/nexus421/Ruinborn/releases/latest/download/<datei>` immer auf das neueste Release. Die Desktop-Apps werden je Betriebssystem auf einem eigenen GitHub-Runner gebaut. Sie sind nicht kostenpflichtig signiert: Windows zeigt beim ersten Start eine SmartScreen-Warnung, macOS meldet die App als beschädigt, bis man einmal `xattr -dr com.apple.quarantine /Applications/Ruinborn.app` ausführt.
+
 **App-Signierung (einmalig)**
 
 ```bash
-keytool -genkeypair -v -keystore ~/.android/ruinborn.jks -alias ruinborn -keyalg RSA -keysize 4096 -validity 10000
+keytool -genkeypair -v -keystore ruinborn.jks -alias ruinborn -keyalg RSA -keysize 4096 -validity 10000
 ```
 
-In `~/.gradle/gradle.properties` stehen `ruinborn.storeFile`, `ruinborn.storePassword`, `ruinborn.keyAlias`, `ruinborn.keyPassword` und `ruinborn.serverUrl`. Der Keystore muss gesichert werden: Ohne ihn lassen sich installierte Apps nicht mehr aktualisieren.
+Der Keystore (Base64) und seine Passwörter liegen als GitHub-Secrets `RUINBORN_KEYSTORE_BASE64`, `RUINBORN_STORE_PASSWORD`, `RUINBORN_KEY_ALIAS` und `RUINBORN_KEY_PASSWORD`. Fehlt eines, bricht der Release ab, statt eine unsignierte App zu veröffentlichen. Der Keystore muss zusätzlich sicher aufbewahrt werden: Ohne ihn lassen sich installierte Apps nicht mehr aktualisieren.
 
-**Einrichtung (einmalig)**
+**Einrichtung**
 
-Auf dem Incus-Host:
+Voraussetzung ist ein Debian-13-Rechner mit systemd und einem installierten Java ab Version 25 (empfohlen: das neueste Amazon Corretto LTS). Das Skript installiert kein Java und legt keine Container an. Als root:
 
 ```bash
-incus launch images:debian/13 ruinborn -c limits.memory=1GiB
-incus config device add ruinborn web proxy listen=tcp:0.0.0.0:8080 connect=tcp:127.0.0.1:8080
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh
+bash install.sh
 ```
 
-Im Container:
+Beim ersten Aufruf fragt das Skript nach der öffentlichen Adresse (`https://…`), dem Admin-Benutzernamen, der IP des Reverse Proxys (Standard `127.0.0.1`) und dem Port (Standard `8080`). Für Aufrufe ohne Rückfragen gibt es `--public-url`, `--admin`, `--proxy`, `--port` und `--version vX.Y.Z`. Dann legt es den Benutzer `ruinborn` und die Verzeichnisse an, lädt JAR und APK aus dem Release, prüft beide gegen ihre Prüfsumme, schreibt `config.json` mit einem zufälligen Einladungscode, richtet den systemd-Dienst ein, startet ihn und prüft `/api/health`. Am Ende zeigt es das Ziel für den Reverse Proxy, den Einladungscode und den Link zur App.
 
-```bash
-apt install -y wget gpg
-wget -O - https://apt.corretto.aws/corretto.key | gpg --dearmor -o /usr/share/keyrings/corretto-keyring.gpg
-echo "deb [signed-by=/usr/share/keyrings/corretto-keyring.gpg] https://apt.corretto.aws stable main" > /etc/apt/sources.list.d/corretto.list
-apt update && apt install -y java-25-amazon-corretto-jdk
-useradd --system --home /var/lib/ruinborn --shell /usr/sbin/nologin ruinborn
-mkdir -p /opt/ruinborn /etc/ruinborn /var/lib/ruinborn/backups /var/lib/ruinborn/apk
-chown -R ruinborn:ruinborn /var/lib/ruinborn
-```
-
-Port 8080 des Hosts wird in der Firewall des Anbieters nur für die IP des Caddy-Proxys freigegeben.
-
-| Pfad im Container | Inhalt |
+| Pfad | Inhalt |
 | --- | --- |
 | `/opt/ruinborn/ruinborn-server.jar` | Programm |
-| `/etc/ruinborn/config.json` | Konfiguration |
-| `/etc/ruinborn/balance.json` | Balance-Werte |
+| `/opt/ruinborn/VERSION` | installierte Version |
+| `/etc/ruinborn/config.json` | Konfiguration (0640, root:ruinborn) |
 | `/var/lib/ruinborn/ruinborn.db` | Datenbank |
-| `/var/lib/ruinborn/backups/` | tägliche Sicherungen |
+| `/var/lib/ruinborn/balance.json` | Balance-Werte, beim ersten Start vom Server geschrieben |
+| `/var/lib/ruinborn/backups/` | tägliche Sicherungen und Sicherungen vor Updates |
 | `/var/lib/ruinborn/apk/ruinborn.apk` | aktuelle App |
 
-**systemd-Unit** `/etc/systemd/system/ruinborn.service`
+**systemd-Unit** (schreibt das Skript mit dem Pfad, den `command -v java` liefert, meist `/usr/bin/java` über die Alternativen; ein späterer Wechsel auf das nächste Java-LTS bricht die Unit so nicht)
 
 ```ini
 [Unit]
@@ -1038,78 +1167,85 @@ Wants=network-online.target
 
 [Service]
 User=ruinborn
-ExecStart=/usr/bin/java -Xmx512m -jar /opt/ruinborn/ruinborn-server.jar --config /etc/ruinborn/config.json
+WorkingDirectory=/var/lib/ruinborn
+ExecStart=/usr/bin/java --enable-native-access=ALL-UNNAMED -Xmx512m -XX:+ExitOnOutOfMemoryError -jar /opt/ruinborn/ruinborn-server.jar --config /etc/ruinborn/config.json
 Restart=on-failure
 RestartSec=5
+RestartPreventExitStatus=78
+UMask=0077
+LimitCORE=0
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/ruinborn
 
 [Install]
 WantedBy=multi-user.target
 ```
 
-Aktivieren mit `systemctl daemon-reload && systemctl enable --now ruinborn`, Logs mit `journalctl -u ruinborn -f`.
+Exit-Code 78 bedeutet eine fehlerhafte Konfiguration oder `balance.json`; ein Neustart hilft dann nicht. Die Unit gehört dem Skript und wird bei jedem Lauf neu geschrieben. Eigene Anpassungen (z. B. Sandbox-Optionen in unprivilegierten LXC-Containern) gehören in einen Drop-in (`systemctl edit ruinborn`), den das Skript nie anfasst.
 
-**Caddy** (auf dem Ingress-Server)
+**Reverse Proxy**
+
+Der Proxy (Caddy, Zoraxy, Kovexy oder ein anderer) leitet die öffentliche Adresse mit WebSockets an `http://<rechner>:<port>` weiter und hängt die IP des Besuchers an `X-Forwarded-For` an. Der Server beantwortet nur Anfragen von der in `proxy` eingetragenen Adresse und liest die Besucher-IP aus dem letzten Eintrag von `X-Forwarded-For`. Ist `proxy` eine Loopback-Adresse, lauscht der Server nur auf `127.0.0.1`. Sonst lauscht er auf allen Adressen, lässt aber nur den Proxy herein; von Loopback beantwortet er dann nur `/api/health`. Eine Weiterleitung, die die echte Absenderadresse versteckt (Incus-Proxy-Device ohne `nat=true`, `ssh -L`), lässt jede Verbindung wie Loopback aussehen und darf nicht vor dem Server stehen.
+
+Caddy-Beispiel:
 
 ```
 ruinborn.deine-domain.de {
     encode gzip
-    reverse_proxy <host-ip>:8080
+    reverse_proxy <rechner>:8080
 }
 ```
 
-`reverse_proxy` leitet WebSockets automatisch weiter. `encode gzip` komprimiert vor allem den Kartenabruf (rund 150 KB JSON).
+`encode gzip` komprimiert vor allem den Kartenabruf (rund 150 KB JSON).
 
-**config.json**
+**config.json** (vom Skript erzeugt)
 
 ```json
 {
   "bindHost": "127.0.0.1",
   "port": 8080,
   "publicUrl": "https://ruinborn.deine-domain.de",
+  "proxy": "127.0.0.1",
   "dbPath": "/var/lib/ruinborn/ruinborn.db",
-  "balancePath": "/etc/ruinborn/balance.json",
+  "balancePath": "/var/lib/ruinborn/balance.json",
   "backupDir": "/var/lib/ruinborn/backups",
   "backupKeep": 14,
   "apkPath": "/var/lib/ruinborn/apk/ruinborn.apk",
-  "inviteCode": "langer-zufaelliger-code",
+  "inviteCode": "zufällige 32 Hex-Zeichen",
   "admins": ["deinBenutzername"],
   "maxPlayers": 50,
   "gameSpeed": 1.0,
   "timezone": "Europe/Berlin",
   "dailyResetTime": "04:00",
   "minClientVersion": 1,
-  "latestClientVersion": 1,
   "logLevel": "INFO",
   "devMode": false
 }
 ```
 
-`apkUrl` in `/api/version` ist `publicUrl` + `/download/ruinborn.apk`.
-
-**Beim Deployment einzusetzen**
-
-- `ruinborn.deine-domain.de`: deine Domain, gleich in Caddy, `publicUrl` und `ruinborn.serverUrl`.
-- `<host-ip>`: IP des Incus-Hosts, wie Caddy ihn erreicht.
-- `inviteCode`: zufälliger Code, z. B. aus `openssl rand -hex 16`.
-- `admins`: dein Benutzername, mit dem du dich danach normal registrierst.
+`apkUrl` in `/api/version` ist `publicUrl` + `/download/ruinborn.apk`. `latestClientVersion` fehlt absichtlich: Ohne den Schlüssel gilt der `versionCode` des laufenden Servers, weil Server und Apps immer gemeinsam veröffentlicht werden. `minClientVersion` wird nur für erzwungene Updates angehoben.
 
 **Lokale Entwicklung**
 
-- `dev/config.json` liegt im Repository. Sie entspricht der Produktivkonfiguration mit diesen Abweichungen: `bindHost` `0.0.0.0`, `publicUrl` `http://localhost:8080`, Pfade unter `dev/data/`, `balancePath` `dev/balance.json`, `inviteCode` `dev`, `admins` `["admin"]`, `gameSpeed` 20, `logLevel` `DEBUG`, `devMode` true.
-- Der Desktop-Client nutzt `http://localhost:8080`, der Android-Emulator `http://10.0.2.2:8080`. Überschreiben geht per Gradle-Property, z. B. `./gradlew :android:installDebug -Pruinborn.serverUrl=http://10.0.2.2:8080`.
+- `dev/config.json` liegt im Repository. Sie entspricht der Produktivkonfiguration mit diesen Abweichungen: `bindHost` `0.0.0.0`, `proxy` `null` (direkter Zugriff, z. B. vom Emulator oder Handy im LAN), `publicUrl` `http://localhost:8080`, Pfade unter `dev/data/`, `balancePath` `dev/balance.json`, `inviteCode` `dev`, `admins` `["admin"]`, `gameSpeed` 20, `logLevel` `DEBUG`, `devMode` true.
+- In Entwicklungs-Builds ist das Server-Feld der Anmeldung mit `ruinborn.serverUrl` (Desktop, `http://localhost:8080`) bzw. `ruinborn.androidServerUrl` (Emulator, `http://10.0.2.2:8080`) vorausgefüllt. Release-Builds lassen es leer.
 - Nur der Debug-Build erlaubt unverschlüsseltes HTTP über `android/src/debug/AndroidManifest.xml` mit `android:usesCleartextTraffic="true"`. Release-Builds sprechen ausschließlich HTTPS.
 
 **Backups**
 
 - Der Server sichert sich täglich um 03:30 selbst mit `VACUUM INTO '/var/lib/ruinborn/backups/ruinborn-JJJJ-MM-TT.db'`. Das ist im laufenden Betrieb konsistent. Die 14 neuesten Sicherungen bleiben erhalten.
+- Vor jedem Update kopiert das Skript die Datenbank bei gestopptem Dienst nach `backups/before-update-<alte Version>.db`; die drei neuesten bleiben erhalten.
 - Zusätzlich sichert der Hoster den Server bzw. Incus den Container per Snapshot.
 - Wiederherstellen: `systemctl stop ruinborn`, die Sicherung nach `ruinborn.db` kopieren, `ruinborn.db-wal` und `ruinborn.db-shm` löschen, `systemctl start ruinborn`. Überfällige Ereignisse holt der Server beim Start nach.
 
 **Updates**
 
-- Server: neue JAR nach `/opt/ruinborn/` kopieren und `systemctl restart ruinborn`. Migrationen laufen automatisch. Die Pause dauert Sekunden, Timer laufen weiter, weil alles zeitbasiert berechnet wird.
-- App: `versionCode` erhöhen, Release-APK bauen, nach `/var/lib/ruinborn/apk/ruinborn.apk` kopieren, `latestClientVersion` (bei inkompatiblen Änderungen auch `minClientVersion`) anpassen, Server neu starten. Freunde erlauben einmalig die Installation aus unbekannten Quellen und installieren über den Link in der App.
-- Neue Welt: bei gestopptem Dienst `java -jar ruinborn-server.jar --config /etc/ruinborn/config.json --new-world`. Der Befehl legt erst eine Sicherung an, verlangt die Eingabe `NEUE WELT`, löscht alle Spielstände und behält die Konten. Beim nächsten Login erhält jeder Spieler den Startzustand aus Abschnitt 2.
+- Server und App: `install.sh` neu herunterladen und erneut aufrufen. Das Skript lädt und prüft das neueste Release, während der Dienst noch läuft, stoppt ihn dann, sichert die Datenbank, tauscht JAR und APK aus, startet und prüft `/api/health`. Schlägt das fehl, spielt es die alte JAR und die gesicherte Datenbank zurück, weil Migrationen nur vorwärts laufen. Konfiguration und Datenbank fasst ein erfolgreiches Update nicht an. Dieselbe Version erneut aufzurufen prüft nur den Dienst. Eine ältere Version lehnt das Skript ab; ein Downgrade geht nur über eine Sicherung von Hand.
+- Spieler: Android zeigt nach einem Update einen Hinweis mit Link auf `/download/ruinborn.apk`, die Desktop-Apps einen Hinweis mit Link auf die Release-Seite. Freunde erlauben einmalig die Installation aus unbekannten Quellen.
+- Neue Welt: bei gestopptem Dienst `sudo -u ruinborn java --enable-native-access=ALL-UNNAMED -jar /opt/ruinborn/ruinborn-server.jar --config /etc/ruinborn/config.json --new-world`. Der Befehl legt erst eine Sicherung an, verlangt die Eingabe `NEUE WELT`, löscht alle Spielstände und behält die Konten. Beim nächsten Login erhält jeder Spieler den Startzustand aus Abschnitt 2.
 - Monitoring: `GET /api/health` lässt sich in jedes Uptime-Monitoring einhängen.
 
 ## 17. Tests und Balancing-Simulation
@@ -1133,9 +1269,10 @@ GitHub Actions führt bei jedem Push `./gradlew build` auf `ubuntu-latest` mit A
 
 - `./gradlew :server:runSim` startet die echte Engine mit steuerbarer Uhr und simuliert 60 Tage.
 - Drei Spielertypen: Gelegenheit (2 Logins pro Tag), Normal (4) und Aktiv (8).
-- Bei jedem Login: Belohnungen abholen, Bauwarteschlangen füllen (erst HQ-Voraussetzungen, dann Produktion, dann Militär), Forschung und Ausbildung starten, die höchsten erlaubten Zombies angreifen, freie Märsche sammeln lassen.
+- Bei jedem Login: Belohnungen abholen, Bauwarteschlangen füllen (erst HQ-Voraussetzungen, dann Produktion, dann Militär), Forschung und Ausbildung starten, die höchsten erlaubten Zombies angreifen, freie Märsche sammeln lassen. Ein Login dauert 10 Minuten: Kurze Bauten werden währenddessen fertig oder beschleunigt, danach wird die Warteschlange neu gefüllt.
 - Ausgabe: `sim-result.csv` mit Tag, Spielertyp, HQ-Stufe, Macht und Ressourcenbeständen.
-- Zielwerte für den Normal-Spieler: HQ 10 nach 7 bis 10 Tagen, HQ 15 nach 21 bis 28 Tagen, HQ 20 nach 45 bis 60 Tagen. Der Gelegenheitsspieler darf höchstens 30 % langsamer sein.
+- Zielwerte für den Normal-Spieler: HQ 10 nach 7 bis 11 Tagen, HQ 15 nach 14 bis 21 Tagen, HQ 20 nach 25 bis 36 Tagen. Der Gelegenheitsspieler darf bis HQ 20 höchstens 50 % langsamer sein.
+- Das Tempo bis HQ 100 (rund 5 Jahre) schätzt `python3 tools/balance/longrun.py` in Sekunden. Alle Spielwerte kommen aus `balance.json`. Die echte Engine ist bis HQ 26 langsamer als dieses Modell (Normal-Spieler rund 20 %), die Schätzung ist also eher die Untergrenze.
 - Bei Abweichungen werden nur Werte in `balance.json` geändert und die Simulation erneut ausgeführt, bis alle Zielwerte passen.
 
 `runSim` ist ein Gradle-Task vom Typ `JavaExec` im `server`-Modul mit der Hauptklasse `bayern.kickner.ruinborn.server.sim.SimMainKt`. Er nutzt eine temporäre Datenbank und die `balance.json` aus `dev/`.
@@ -1166,7 +1303,7 @@ v1.0 entsteht in sieben Meilensteinen. Jeder endet mit einem spielbaren, geteste
 | --- | --- | --- |
 | M0 Grundgerüst | Projekt per gdx-liftoff (Kotlin, Android, LWJGL3, KTX), Module `shared`, `server`, `tools` ergänzt, `libs.versions.toml`, GitHub Actions, Laden und Prüfen von Konfiguration und `balance.json`, Migrationen, `/api/health`, `/api/version` | `./gradlew build` grün; Server startet mit leerer Datenbank; Desktop-Client zeigt den LoginScreen |
 | M1 Konto und Basis | Registrierung, Login, Sitzungen, Engine mit `settle`, Ressourcen, alle Gebäude und Bauplätze, 2 Bauwarteschlangen, Abbrechen, Beschleuniger, BaseScreen mit Platzhaltergrafik, obere Leiste, Timer-Leiste | Bei `gameSpeed` 20 ist HQ 1 bis 5 spielbar; ein Serverneustart verliert nichts; Formeltests grün |
-| M2 Militär und Fortschritt | Ausbildung, Lazarett, Heilen, Forschung, Helden, Items, Inventar, Tagesaufgaben, Erfolge, Aufholbonus | Alle zugehörigen Dialoge bedienbar; Tagesreset mit steuerbarer Uhr getestet |
+| M2 Militär und Fortschritt | Ausbildung, Lazarett, Heilen, Forschung, Helden, Items, Inventar, Tagesaufgaben, Erfolge | Alle zugehörigen Dialoge bedienbar; Tagesreset mit steuerbarer Uhr getestet |
 | M3 Karte und PvE | Kartenerzeugung, Spawn, MapScreen, Märsche, Kampf, Zombies, Sammeln, Berichte, Umzug, WebSocket-Ereignisse | Zombies Stufe 1 bis 5 besiegbar; Sammeln mit Heimkehr; Rechenbeispiel aus Abschnitt 7 als Test grün |
 | M4 PvP und Allianzen | Angriffe auf Basen und Sammelmärsche, Beute, Aufklärung, alle Schutzmechanismen, Allianzen mit Rängen, Hilfe, Verstärkung, Welt- und Allianzchat | Zwei Testkonten greifen sich gegenseitig an; alle Schildregeln durch Servertests abgedeckt |
 | M5 Sammelangriffe und Abschluss | Sammelangriffe, Nester, Allianzgeschenke, Ranglisten, Kosmetik, Admin-Befehle, Audit-Log, Backups, APK-Verteilung, Update-Hinweis, Deployment | Nest Stufe 1 mit 3 Konten besiegt; Sicherung und Wiederherstellung einmal durchgespielt; Server läuft im Incus-Container hinter Caddy |
@@ -1228,12 +1365,12 @@ Jede Frage, die beim Konzept offen war, ist hier entschieden und begründet.
 ## 20. Änderungen bei der Umsetzung (30.09.2026)
 
 Die Umsetzung folgt diesem Konzept. Wo sie bewusst abweicht oder eine offene Frage entscheiden musste, ist das hier
-festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern E-01 bis E-28).
+festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern E-01 bis E-53).
 
 | Abschnitt | Änderung |
 | --- | --- |
 | 12, 13 | Kotlin-Multiplatform-Projekt: `shared` und neues Modul `client` (HTTP, WebSocket, Zustand) liegen in `commonMain`, vorerst nur mit JVM-Ziel; das Modul `android` ist wie in Abschnitt 13 vorhanden (E-01, E-02). |
-| 12, 13 | Android: compileSdk und targetSdk 37 statt der gdx-liftoff-Werte, weil OkHttp 5.5 aus Ktor 3.6 compileSdk ≥ 37 verlangt; kein Shrinking; `:android` wird nur mit vorhandenem Android SDK eingebunden; Zurück-Taste schließt Dialoge bzw. führt von der Karte zur Basis (E-25 bis E-27). |
+| 12, 13 | Android: compileSdk 37 statt des gdx-liftoff-Werts, weil OkHttp 5.5 aus Ktor 3.6 das verlangt; targetSdk 36, damit Server im Heimnetz unter Android 17 erreichbar bleiben (E-54); kein Shrinking; `:android` wird nur mit vorhandenem Android SDK eingebunden; Zurück-Taste schließt Dialoge bzw. führt von der Karte zur Basis (E-25 bis E-27). |
 | 12 | Grafik: isometrische Assets (Rauten 128 × 64) statt flacher SVG-Platzhalter; Basis und Karte werden isometrisch gezeichnet, `base_layout.json` enthält Kacheln; fehlende Sprites mit dem Python-Generator unter `tools/sprites/` ergänzt, `svg2png.sh` entfällt; Kartenzoom 0,5–3,0 (E-05). |
 | 12 | Nachrichten werden per Tippen (statt langem Drücken) gemeldet bzw. gelöscht; Desktop-Startoptionen für Profile, automatischen Login und Bildschirmfotos. |
 | 13 | Versionen: Gradle 9.8.0, Klogger 0.2.0, KotNexLib 4.4.1, Exposed 1.5.0, KTX 1.14.2-rc2 (neue Gruppe `io.github.quillraven.libktx`) (E-04). Logging in `commonMain` über eine kleine Fassade, verbunden mit Klogger (E-03). |
@@ -1245,3 +1382,59 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern E-01 bis E-28
 | 13, 15 | Registrierung eigenes Rate-Limit 10/min je IP (E-15); `X-Forwarded-For` zählt nur von Proxys im eigenen Netz (E-28); `X-Request-Id` und `X-Client-Version` optional (E-16); Kartenmärsche in öffentlicher Sicht (E-12); `passwordIterations` konfigurierbar (E-13); `PlayerState` enthält zusätzlich `incoming`, `limits`, `gameSpeed` u. a. |
 | 16 | systemd startet Java mit `--enable-native-access=ALL-UNNAMED`; `--new-world` beendet auch alle Sitzungen (E-19). |
 | 17 | Simulation vorhanden; mit den Startwerten erreicht der Normal-Spieler HQ 10/15/20 an Tag 9/17/30. Das Feintuning erfolgt in M6 mit Beta-Daten (E-20). |
+
+**Änderungen vom 21.12.2026: Release und Installation** (E-29 bis E-35)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 12 | Die Server-Adresse gibt der Spieler bei der Anmeldung ein; der Sitzungstoken gehört zu genau einem Server und wird beim Serverwechsel verworfen. Eine App funktioniert damit mit jedem Server (E-29). |
+| 13, 15, 16 | Neuer Schlüssel `proxy` (Standard `127.0.0.1`): Der Server antwortet nur dem Proxy, liest die Besucher-IP aus dem letzten Eintrag von `X-Forwarded-For` und beantwortet von Loopback bei entferntem Proxy nur `/api/health`. Ersetzt die Regel „Proxys im eigenen Netz“ aus E-28 (E-30). |
+| 13, 15 | `versionCode` wird aus `ruinborn.versionName` berechnet; `latestClientVersion` ist optional und entspricht ohne Eintrag dem `versionCode` des Servers (E-31). |
+| 13, 16 | Ein GitHub-Release baut und hängt Server-JAR, signierte APK, Desktop-Apps für Linux, Windows und macOS mit eingebautem Java und das Installationsskript an. Keine kostenpflichtige Signatur, macOS nur Apple Silicon (E-32). |
+| 16 | Einrichtung und Update über `install.sh` auf Debian 13 (LXC oder VPS); Java ab 25 muss vorhanden sein; kein Container wird angelegt; fehlgeschlagene Updates spielen JAR und Datenbank zurück; kein Downgrade (E-33). |
+| 16 | `balance.json` liegt unter `/var/lib/ruinborn`, weil `/etc` für den abgesicherten Dienst schreibgeschützt ist (E-34). |
+| 16 | Fehlerhafte Konfiguration oder `balance.json` beenden den Server mit Exit-Code 78; systemd startet dann nicht endlos neu (E-35). |
+
+**Änderungen vom 21.12.2026: Fairness-Paket** (E-36 bis E-44)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 8 | Angriffsgrenze: unter HQ 15 höchstens 5 Stufen Abstand für Angriff, Aufklärung, Angriffe auf Sammelmärsche und Sammelangriffe (stärkster Teilnehmer), erneut geprüft bei Ankunft. Verstärkungen sind nicht begrenzt (E-36). |
+| 8, 11 | Offline-Schild nach 7 Tagen ohne Login statt Inaktivitätsschild ohne Ende; er fällt 60 Tage nach dem letzten Login. Konten ohne Login seit 120 Tagen werden gelöscht, außer Admins; bei Sperren zählt das Ende der Sperre bzw. der Beginn einer Dauersperre (E-37). |
+| 10 | Schilde 1 h, 8 h, 1 Tag, 3 Tage, 7 Tage; seltene Drops, Erfolge, zwei 7-Tage-Schilde zum Jahresanfang, 1 und 3 Tage nur im Shop (E-38). |
+| 9 | Allianz-Fortschritt in fünf Kategorien durch Spenden; 5 bis 10 Plätze (E-39). |
+| 10 | Ehrenabzeichen und Shop mit Wochenlimit für Schilde (E-40). |
+| 1, 8, 11 | `/gift` an alle Spieler; `/shield` entfällt, Admins geben Einzelnen nichts mehr (E-41). |
+| 2, 8, 9 | Neulingsschutz 7 Tage oder bis HQ 10, Allianzen starten mit 5 Plätzen (E-42). |
+| 11, 12, 15, 16 | Serverregeln: Datei `rulesPath`, Bestätigung bei der Registrierung, lesbar in der App (E-43). |
+| 14 | Neue Spalten und Tabellen direkt in `V001__init.sql`, keine Migration vor Version 1.0; Datenbanken aus Vorabversionen sind nicht kompatibel (E-44). |
+| 5, 8, 10 | Nach der Abschlussprüfung: Jeder Befehl zählt als Aktivität, eine eigene PvP-Aktion beendet auch den Offline-Schild (E-11, E-17); `/unban` startet die 120 Tage neu (E-37); Abzeichen aus Sammelangriffen nur nach echtem Kampf, Kampf-Abzeichen höchstens 50 pro Tag (E-40). |
+
+**Änderungen vom 22.12.2026: Langes Spiel** (E-45 bis E-53)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 3, 4, 5 | Gebäude bis Stufe 100, Forschung bis 50, Helden bis 100. Ab der alten Maximalstufe wachsen Kosten, Dauer und Ertrag linear, Prozentboni nur noch zu einem Fünftel (E-45). |
+| 3 | HQ-Ausbau verlangt alle festen Gebäude höchstens 5 Stufen darunter (E-46). |
+| 6, 9, 10 | Zombies und Nester geben Vorratskisten statt direkter Rohstoffe, Glücksfund, gemeinsamer Nest-Topf: voller Anteil für die größte Kampfkraft, alle anderen im Verhältnis dazu, zusammen höchstens 3 Anteile (E-47). |
+| 6 | Monster geben fast nur kleine Beschleuniger (E-48). |
+| 6 | Felder bis Stufe 10, ab Stufe 5 nur mit eigener Produktion derselben Ressource (E-49). |
+| 6 | Zombies bis Stufe 50, Nester bis 10; der Spawn füllt die seltenste Stufe auf, nachts wandert ein Fünftel der Kartenobjekte (E-50). |
+| 5, 10 | Truppen T6 bis T8, Meilensteine alle 10 HQ-Stufen mit neuen Skins und Rahmen (E-51). |
+| 2, 8 | Aufholbonus ersatzlos entfernt (E-52, ändert E-42). |
+| 17 | Die Simulation hält alle Gebäude auf Stand; das Langzeitmodell `tools/balance/longrun.py` schätzt das Tempo bis HQ 100. Neue Zielwerte für HQ 10, 15 und 20, Gelegenheitsspieler höchstens 50 % langsamer statt 30 % (E-53). |
+
+**Änderungen vom 22.12.2026: Allianz-Gebiete** (E-55 bis E-58)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 1, 6, 9 | Neun feste Außenposten mit Gebiet und Bonus für die ganze Allianz, höchstens 3 je Allianz (E-55). |
+| 8, 9 | Kampfzeit täglich 18 bis 21 Uhr, ein Angriff je Allianz, Außenposten und Abend, gestartet von Anführer oder Offizieren (E-56). |
+| 7, 9 | Neue Marschart Besatzung, wöchentliche Horde mit steigender Bedrohung (E-57). |
+| 10 | Umzugsgutscheine auch für HQ 10, HQ 15 und die erste Eroberung sowie im Shop (E-58). |
+
+**Änderungen vom 22.12.2026: Balance-Datei** (E-59)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 13 | `balance.json` auf dem Server enthält nur noch die eigenen Änderungen des Betreibers, der Rest kommt aus dem Programm (E-59, ändert E-06). |

@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.server
 
 import bayern.kickner.klogger.KLogger
+import bayern.kickner.ruinborn.server.api.ProxyGuard
 import bayern.kickner.ruinborn.server.api.RateLimiter
 import bayern.kickner.ruinborn.server.api.WsHub
 import bayern.kickner.ruinborn.server.api.apiRoutes
@@ -26,6 +27,7 @@ import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
+import io.ktor.server.request.path
 import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.websocket.WebSockets
@@ -35,6 +37,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import java.security.MessageDigest
 import kotlin.random.Random
@@ -66,6 +69,9 @@ class App(
     val registerLimiter = RateLimiter(10, 60_000, clock::now)
 
     val balanceJson: String = BalanceCodec.encode(balance)
+
+    /** Server rules shown at registration and in the app (E-43). */
+    val rulesText: String = ServerRules.load(config.rulesPath)
     val balanceEtag: String = "\"" + MessageDigest.getInstance("SHA-256").digest(balanceJson.toByteArray()).joinToString("") { "%02x".format(it) }.take(32) + "\""
 
     fun start() {
@@ -92,10 +98,13 @@ class App(
             exception<BadRequestException> { call, _ -> call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.") }
             exception<SerializationException> { call, _ -> call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.") }
             exception<Throwable> { call, e ->
+                // A stopping server cancels the open connections. Nobody is left to answer, and it is not an error.
+                call.ensureActive()
                 KLogger.error("Http") { "Unerwarteter Fehler: ${e.stackTraceToString()}" }
                 call.respondError(HttpStatusCode.InternalServerError, ErrorCode.INTERNAL, "Interner Fehler.")
             }
         }
+        install(ProxyGuardPlugin(this@App))
         install(ServerTimeAndVersionPlugin(this@App))
         apiRoutes(this@App)
     }
@@ -105,12 +114,21 @@ suspend fun io.ktor.server.application.ApplicationCall.respondError(status: Http
     respondText(ApiJson.encodeToString(ErrorDto.serializer(), ErrorDto(code, message)), ContentType.Application.Json, status)
 }
 
+/** Answers 403 to everyone but the reverse proxy (E-30). Installed before all other handling. */
+private fun ProxyGuardPlugin(app: App) = createApplicationPlugin("ProxyGuard") {
+    onCall { call ->
+        if (ProxyGuard.allowed(call.request.local.remoteAddress, call.request.path(), app.config.proxy).not()) {
+            call.respondError(HttpStatusCode.Forbidden, ErrorCode.FORBIDDEN, "Zugriff nur über den Proxy.")
+        }
+    }
+}
+
 /** Every response carries `X-Server-Time`. Outdated clients receive 426 (concept section 15, versioning). */
 private fun ServerTimeAndVersionPlugin(app: App) = createApplicationPlugin("ServerTimeAndVersion") {
     onCall { call ->
         call.response.header(Headers.SERVER_TIME, app.clock.now().toString())
         val path = call.request.local.uri
-        val exempt = path.startsWith("/api/health") || path.startsWith("/api/version") || path.startsWith("/download")
+        val exempt = path.startsWith("/api/health") || path.startsWith("/api/version") || path.startsWith("/api/rules") || path.startsWith("/download")
         val version = call.request.headers[Headers.CLIENT_VERSION]?.toIntOrNull()
         if (exempt.not() && version != null && version < app.config.minClientVersion) {
             call.respondError(HttpStatusCode.UpgradeRequired, ErrorCode.CLIENT_OUTDATED, "Bitte aktualisiere die App.")

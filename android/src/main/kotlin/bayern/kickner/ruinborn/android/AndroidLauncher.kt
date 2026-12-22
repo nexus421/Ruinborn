@@ -18,6 +18,6 @@ class AndroidLauncher : AndroidApplication() {
             useCompass = false
             useGyroscope = false
         }
-        initialize(RuinbornGame({ OkHttp.create() }, LaunchOptions(serverUrl = BuildConfig.SERVER_URL)), config)
+        initialize(RuinbornGame({ OkHttp.create() }, LaunchOptions(serverUrl = BuildConfig.SERVER_URL.ifBlank { null })), config)
     }
 }

@@ -1,0 +1,97 @@
+package bayern.kickner.ruinborn.server.engine
+
+import bayern.kickner.ruinborn.server.db.AccountT
+import bayern.kickner.ruinborn.server.db.AllianceT
+import bayern.kickner.ruinborn.server.db.AuditLogT
+import bayern.kickner.ruinborn.server.db.MapObjectT
+import bayern.kickner.ruinborn.server.db.MarchT
+import bayern.kickner.ruinborn.server.db.RallyT
+import bayern.kickner.ruinborn.server.db.SessionT
+import bayern.kickner.ruinborn.shared.model.AllianceRank
+import bayern.kickner.ruinborn.shared.model.MarchState
+import bayern.kickner.ruinborn.shared.model.RallyState
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.insert
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
+
+/*
+ * Account deletion after long inactivity (concept section 11, E-37). Dead bases must not stay on the map forever.
+ */
+
+/**
+ * Start of the inactivity period that leads to deletion: the last login, but for a temporary ban its end, for a
+ * permanent ban its start. A banned player cannot log in, so the ban must not count as inactivity.
+ */
+fun Ctx.deletionReference(pid: Long): Long {
+    val p = playerOrNull(pid) ?: return now
+    val acc = accountById(pid) ?: return p.lastActiveAt
+    return when {
+        acc.bannedUntil >= PERMANENT_UNTIL -> maxOf(p.lastActiveAt, acc.bannedAt)
+        acc.bannedUntil > 0 -> maxOf(p.lastActiveAt, acc.bannedUntil)
+        else -> p.lastActiveAt
+    }
+}
+
+/** Deletes every account whose inactivity period is over. Admins from `config.json` are never deleted. */
+fun Ctx.deleteInactiveAccounts() {
+    val limit = now - rules.daysMs(balance.protection.deleteAfterDays)
+    allPlayerIds()
+        .filter { pid -> config.isAdmin(accountName(pid)).not() && deletionReference(pid) < limit }
+        .forEach { deleteAccount(it, "inaktiv") }
+}
+
+/**
+ * Deletes an account with everything that belongs to it. Before the rows go (cascades), the alliance gets a new
+ * leader or is dissolved, rallies led by the player are cancelled, other players' marches hosted by or travelling
+ * with the player return home, own marches and their events disappear and fields are freed.
+ */
+fun Ctx.deleteAccount(pid: Long, reason: String) {
+    val name = accountName(pid)
+    val lastActive = playerOrNull(pid)?.lastActiveAt ?: 0L
+    settle(pid)
+    membership(pid)?.let { m ->
+        val others = allianceMembers(m.allianceId).filter { it.playerId != pid }
+        if (m.rank == AllianceRank.LEADER && others.isNotEmpty()) {
+            val best = (others.filter { it.rank == AllianceRank.OFFICER }.ifEmpty { others })
+                .maxBy { playerOrNull(it.playerId)?.lastActiveAt ?: 0L }
+            setRank(best.playerId, AllianceRank.LEADER)
+            AllianceT.update({ AllianceT.id eq m.allianceId }) { it[leaderId] = best.playerId }
+        }
+        leaveEffects(pid, m.allianceId)
+        if (others.isEmpty()) deleteAlliance(m.allianceId)
+    }
+    // Rallies the player leads that are already on the way: the other participants turn back.
+    RallyT.selectAll().where { RallyT.leaderId eq pid }.forEach { r ->
+        val rallyId = r[RallyT.id]
+        rallyMarches(rallyId).filter { it.playerId != pid && it.state != MarchState.RETURNING }.forEach { mr ->
+            val (x, y) = mr.positionAt(now)
+            startReturn(mr.id, x, y, if (mr.state == MarchState.OUTBOUND) now - mr.departAt else null)
+        }
+        RallyT.update({ RallyT.id eq rallyId }) { it[state] = RallyState.CANCELLED }
+    }
+    // Other players' marches stationed at or heading for this base as host go home.
+    allMarches().filter { it.hostId == pid && it.playerId != pid && it.state != MarchState.RETURNING }.forEach { mr ->
+        val (x, y) = mr.positionAt(now)
+        startReturn(mr.id, x, y, if (mr.state == MarchState.OUTBOUND) now - mr.departAt else null)
+    }
+    marchesOf(pid).forEach { mr ->
+        MapObjectT.selectAll().where { MapObjectT.occupiedBy eq mr.id }.forEach { changedObjects += it[MapObjectT.id] }
+        MapObjectT.update({ MapObjectT.occupiedBy eq mr.id }) { it[occupiedBy] = null }
+        cancelMarchEvents(mr.id)
+        MarchT.deleteWhere { MarchT.id eq mr.id }
+        removedMarches += mr.id
+    }
+    EventType.entries.forEach { type -> cancelEvents(type) { it.playerId == pid } }
+    baseOf(pid)?.let { removedObjects += it.id }
+    AuditLogT.insert {
+        it[adminId] = null
+        it[action] = "delete"
+        it[target] = name
+        it[details] = "$reason, letzte Aktivität ${formatTime(lastActive)}"
+        it[createdAt] = now
+    }
+    SessionT.deleteWhere { SessionT.accountId eq pid }
+    AccountT.deleteWhere { AccountT.id eq pid }
+}

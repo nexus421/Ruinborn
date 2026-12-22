@@ -8,12 +8,19 @@ object Logging {
     @Volatile
     private var configured = false
 
+    /** Exposed formats every SQL statement while debug is on, even if nobody sees the output. */
+    @Volatile
+    var debugEnabled = true
+        private set
+
     fun setup(level: String) {
         if (configured) return
         configured = true
+        val min = runCatching { KLogger.Level.valueOf(level.uppercase()) }.getOrDefault(KLogger.Level.INFO)
+        debugEnabled = min <= KLogger.Level.DEBUG
         KLogger.configure {
             logToConsole()
-            minLevel = runCatching { KLogger.Level.valueOf(level.uppercase()) }.getOrDefault(KLogger.Level.INFO)
+            minLevel = min
         }
         Log.sink = { l, tag, msg ->
             when (l) {

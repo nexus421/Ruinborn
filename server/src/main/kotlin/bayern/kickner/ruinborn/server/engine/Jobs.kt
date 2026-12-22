@@ -6,6 +6,7 @@ import bayern.kickner.ruinborn.server.db.ChatMessageT
 import bayern.kickner.ruinborn.server.db.DailyProgressT
 import bayern.kickner.ruinborn.server.db.DefenseLossT
 import bayern.kickner.ruinborn.server.db.MapObjectT
+import bayern.kickner.ruinborn.server.db.MarchT
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.db.ProcessedRequestT
 import bayern.kickner.ruinborn.server.db.RallyT
@@ -44,6 +45,7 @@ fun Ctx.handleEvent(e: ScheduledEvent) {
         EventType.DAILY_RESET -> onDailyReset()
         EventType.BACKUP -> game.backupTrigger(now)
         EventType.CLEANUP -> onCleanup()
+        EventType.HORDE -> onHorde()
     }
     if (e.type.recurring) scheduleNextRecurring(e.type, e.dueAt)
 }
@@ -57,41 +59,57 @@ private fun Ctx.localTimeOf(type: EventType): LocalTime = when (type) {
 
 /** First scheduling of a recurring event. The spawn runs immediately so the map is populated. */
 fun Ctx.scheduleFirstRecurring(type: EventType) {
-    val due = if (type == EventType.SPAWN) now else GameTime.nextOccurrence(now, config.zone, localTimeOf(type))
+    val due = when (type) {
+        EventType.SPAWN -> now
+        EventType.HORDE -> nextHorde()
+        else -> GameTime.nextOccurrence(now, config.zone, localTimeOf(type))
+    }
     schedule(type, due)
 }
 
 /**
  * Recurring events reschedule themselves. Spawn every 5 min real time (after downtime not once for every
- * missed round). Daily jobs at the next local time after the due time.
+ * missed round), the weekly horde likewise. Daily jobs at the next local time after the due time.
  */
 fun Ctx.scheduleNextRecurring(type: EventType, dueAt: Long) {
-    val next = if (type == EventType.SPAWN) maxOf(dueAt + balance.spawn.intervalSec * 1000, game.clock.now())
-    else GameTime.nextOccurrence(dueAt, config.zone, localTimeOf(type))
+    val next = when (type) {
+        EventType.SPAWN -> maxOf(dueAt + balance.spawn.intervalSec * 1000, game.clock.now())
+        EventType.HORDE -> nextHorde(maxOf(dueAt, game.clock.now()))
+        else -> GameTime.nextOccurrence(dueAt, config.zone, localTimeOf(type))
+    }
     schedule(type, next)
 }
 
 // ---------------------------------------------------------------- Spawn
 
-/** Fills each zone and object type up to the target count. Skips after [maxAttempts] failed attempts. */
+/**
+ * Fills each zone and object type up to the target count. New objects get the level that is rarest in the zone, so weak
+ * zombies never die out for newcomers (E-50). Skips after `maxAttempts` failed attempts.
+ */
 fun Ctx.onSpawn() {
-    val occupied = MapObjectT.selectAll().map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
-    val counts = MapObjectT.selectAll().groupBy { it[MapObjectT.kind] to it[MapObjectT.zone] }.mapValues { it.value.size }
-    val zoneTiles = (1..3).associateWith { z ->
-        buildList { for (x in 0 until balance.map.width) for (y in 0 until balance.map.height) if (rules.zoneOf(x, y) == z) add(x to y) }
-    }
+    placeOutposts()
+    val objects = MapObjectT.selectAll().toList()
+    val occupied = objects.map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
+    val levels = objects.groupBy({ it[MapObjectT.kind] to it[MapObjectT.zone] }, { it[MapObjectT.level] })
+    val zoneTiles = zoneTiles()
     balance.spawn.zones.forEach { zs ->
         val tiles = zoneTiles.getValue(zs.zone)
         fun fill(kind: MapObjectKind, range: SpawnRange) {
-            val need = range.count - (counts[kind to zs.zone] ?: 0)
-            repeat(need.coerceAtLeast(0)) {
+            if (range.count == 0) return
+            val present = levels[kind to zs.zone].orEmpty()
+            val perLevel = (range.minLevel..range.maxLevel).associateWith { l -> present.count { it == l } }.toMutableMap()
+            // Every level gets its fair share even in a zone that is full, e.g. after an admin lowered the count.
+            val fairShare = range.count / perLevel.size
+            val need = maxOf(range.count - present.size, perLevel.values.sumOf { (fairShare - it).coerceAtLeast(0) })
+            repeat(need) {
                 var placed = false
                 var attempts = 0
                 while (placed.not() && attempts < balance.spawn.maxAttempts) {
                     attempts++
                     val (x, y) = tiles[random.nextInt(tiles.size)]
                     if ((x to y) in occupied) continue
-                    val level = range.minLevel + random.nextInt(range.maxLevel - range.minLevel + 1)
+                    val rarest = perLevel.values.min()
+                    val level = perLevel.filterValues { it == rarest }.keys.random(random)
                     val res = if (kind == MapObjectKind.FIELD) Resource.entries[random.nextInt(Resource.entries.size)] else null
                     val id = MapObjectT.insert {
                         it[MapObjectT.kind] = kind
@@ -104,6 +122,7 @@ fun Ctx.onSpawn() {
                         it[playerId] = null
                         it[occupiedBy] = null
                     }[MapObjectT.id]
+                    perLevel[level] = rarest + 1
                     occupied += x to y
                     changedObjects += id
                     placed = true
@@ -116,29 +135,47 @@ fun Ctx.onSpawn() {
     }
 }
 
-// ---------------------------------------------------------------- Daily reset
-
-/** Median HQ level of all active players (login within the last 7 days), rounded down for an even count. */
-fun Ctx.computeHqMedian(): Int? {
-    val limit = now - rules.daysMs(balance.catchup.activeDays)
-    val active = PlayerT.selectAll().filter { it[PlayerT.lastActiveAt] >= limit }.map { hqOf(it[PlayerT.id]) }.sorted()
-    if (active.isEmpty()) return null
-    return if (active.size % 2 == 1) active[active.size / 2] else (active[active.size / 2 - 1] + active[active.size / 2]) / 2
+private fun Ctx.zoneTiles(): Map<Int, List<Pair<Int, Int>>> = (1..3).associateWith { z ->
+    buildList { for (x in 0 until balance.map.width) for (y in 0 until balance.map.height) if (rules.zoneOf(x, y) == z) add(x to y) }
 }
+
+/**
+ * Part of the map objects moves every night. Whatever is hunted or gathered respawns anywhere in the zone, so without this
+ * everything ends up out of reach of a small group of players after about two months (E-50). Targets of marches stay.
+ */
+private fun Ctx.moveMapObjects() {
+    val targets = MarchT.selectAll().mapNotNull { it[MarchT.targetId] }.toHashSet()
+    RallyT.selectAll().where { RallyT.state inList listOf(RallyState.WAITING, RallyState.MARCHING) }.forEach { targets += it[RallyT.targetId] }
+    val objects = MapObjectT.selectAll().map { it.toMapObject() }
+    val occupied = objects.map { it.x to it.y }.toHashSet()
+    val zoneTiles = zoneTiles()
+    objects.filter { it.kind != MapObjectKind.BASE && it.kind != MapObjectKind.OUTPOST && it.occupiedBy == null && it.id !in targets }
+        .filter { random.nextDouble() < balance.spawn.nightlyMoveShare }.forEach { o ->
+            val tiles = zoneTiles.getValue(o.zone)
+            // Left over from a zone that no longer exists after a change of the balance file.
+            if (tiles.isEmpty()) return@forEach
+            val (nx, ny) = (1..balance.spawn.maxAttempts).firstNotNullOfOrNull { tiles[random.nextInt(tiles.size)].takeIf { it !in occupied } } ?: return@forEach
+            MapObjectT.update({ MapObjectT.id eq o.id }) { it[x] = nx; it[y] = ny }
+            occupied -= o.x to o.y
+            occupied += nx to ny
+            changedObjects += o.id
+        }
+}
+
+// ---------------------------------------------------------------- Daily reset
 
 fun Ctx.onDailyReset() {
     val ids = allPlayerIds()
     ids.forEach { settle(it) }
-    val median = computeHqMedian()
-    ServerMetaT.upsert {
-        it[key] = "hq_median"
-        it[value] = median?.toString() ?: ""
-    }
-    ids.forEach { applyCatchupFor(it, median) }
-    // Inactivity shield after 7 days without login, until the next login.
+    // Offline shield after 7 days without login, until the next login, at most 60 days after it (E-37).
     val inactiveLimit = now - rules.daysMs(balance.protection.inactivityDays)
-    PlayerT.update({ PlayerT.lastActiveAt less inactiveLimit }) { it[shieldUntil] = INACTIVITY_SHIELD_UNTIL }
+    PlayerT.selectAll().where { (PlayerT.lastActiveAt less inactiveLimit) and (PlayerT.offlineUntil eq 0L) }.forEach { row ->
+        val until = row[PlayerT.lastActiveAt] + rules.daysMs(balance.protection.offlineShieldDays)
+        if (until > now) PlayerT.update({ PlayerT.id eq row[PlayerT.id] }) { it[offlineUntil] = until }
+    }
     transferInactiveLeaders()
+    giveYearGift()
+    moveMapObjects()
     ids.forEach { dirty(it) }
     changedObjects += MapObjectT.selectAll().where { MapObjectT.kind eq MapObjectKind.BASE }.map { it[MapObjectT.id] }
 }
@@ -158,7 +195,9 @@ fun Ctx.onCleanup() {
     DefenseLossT.deleteWhere { at less (now - rules.hoursMs(balance.protection.recoveryWindowHours)) }
     val today = dayKey()
     DailyProgressT.deleteWhere { day neq today }
-    RallyT.deleteWhere { state inList listOf(RallyState.DONE, RallyState.CANCELLED) }
+    // Kept for a day: an alliance has one attack per outpost and battle time.
+    RallyT.deleteWhere { (state inList listOf(RallyState.DONE, RallyState.CANCELLED)) and (launchAt less (now - 24 * MS_PER_HOUR)) }
+    deleteInactiveAccounts()
     game.lastChatAt.clear()
 }
 

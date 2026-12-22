@@ -3,9 +3,11 @@ package bayern.kickner.ruinborn.shared.rules
 import bayern.kickner.ruinborn.shared.balance.Balance
 import bayern.kickner.ruinborn.shared.balance.BuildingBalance
 import bayern.kickner.ruinborn.shared.balance.Cost
+import bayern.kickner.ruinborn.shared.balance.OutpostLevel
+import bayern.kickner.ruinborn.shared.balance.OutpostSite
+import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
-import bayern.kickner.ruinborn.shared.model.ChestSize
 import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.Resource
@@ -14,6 +16,7 @@ import bayern.kickner.ruinborn.shared.model.UnitType
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sqrt
 
@@ -25,6 +28,13 @@ fun ceilSafe(x: Double): Long = ceil(x - 1e-9).toLong()
 
 /** X(L) = X₀ · w^(L−1) */
 fun growth(x0: Double, w: Double, level: Int): Double = x0 * w.pow(level - 1)
+
+/** X(L) for long progress (E-45): exponential up to level [from], then linear: X(from) · (1 + [perLevel] · (L − from)). */
+fun lateGrowth(x0: Double, w: Double, level: Int, from: Int, perLevel: Double): Double =
+    growth(x0, w, min(level, from)) * (1.0 + perLevel * max(0, level - from))
+
+/** Levels that count for a percentage bonus: every level above [from] only with [share] (E-45). */
+fun bonusLevels(level: Int, from: Int, share: Double): Double = min(level, from) + share * max(0, level - from)
 
 const val MS_PER_SEC = 1000L
 const val MS_PER_HOUR = 3_600_000L
@@ -46,9 +56,11 @@ data class UnitStats(
 
 data class MonsterStats(val count: Int, val atk: Double, val def: Double, val hp: Double)
 
-data class ZombieReward(val food: Long, val wood: Long, val steel: Long, val heroXp: Long, val drop: ItemId)
+/** [value] is handed out as supply chests ([Rules.packChests]). */
+data class ZombieReward(val value: Cost, val heroXp: Long)
 
-data class NestReward(val food: Long, val wood: Long, val steel: Long, val speedups: Int, val speedupItem: ItemId, val heroXp: Long)
+/** [value] is a full share of the common pot ([Rules.nestPot]), the rest goes to every participant. */
+data class NestReward(val value: Cost, val speedups: Int, val speedupItem: ItemId, val heroXp: Long)
 
 /**
  * All formulas of the concept in one place. Server and client use the same class so displayed
@@ -77,20 +89,20 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
 
     fun buildingCost(type: BuildingType, level: Int): Cost {
         val b = building(type)
-        val f = b.costGrowth.pow(level - 1)
+        val f = lateGrowth(1.0, b.costGrowth, level, b.lateFrom, balance.late.costPerLevel)
         return Cost(floorSafe(b.baseCost[0] * f), floorSafe(b.baseCost[1] * f), floorSafe(b.baseCost[2] * f))
     }
 
     fun buildingTimeMs(type: BuildingType, level: Int, buildSpeedBonus: Double = 0.0): Long {
         val b = building(type)
-        return durationMs(growth(b.baseTimeSec, b.timeGrowth, level), buildSpeedBonus)
+        return durationMs(lateGrowth(b.baseTimeSec, b.timeGrowth, level, b.lateFrom, balance.late.timePerLevel), buildSpeedBonus)
     }
 
     /** Production per hour of a resource building (with production bonus, without gameSpeed). */
     fun productionPerHour(type: BuildingType, level: Int, bonus: Double = 0.0): Long {
         if (level <= 0) return 0
         val b = building(type)
-        return value(growth(b.prodPerHour!!, b.prodGrowth!!, level), bonus)
+        return value(lateGrowth(b.prodPerHour!!, b.prodGrowth!!, level, b.lateFrom, balance.late.yieldPerLevel), bonus)
     }
 
     fun producedResource(type: BuildingType): Resource? = when (type) {
@@ -100,11 +112,13 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         else -> null
     }
 
-    /** Warehouse capacity K per resource. */
+    fun producerOf(resource: Resource): BuildingType = BuildingType.RESOURCE_TYPES.first { producedResource(it) == resource }
+
+    /** Warehouse capacity K per resource. Grows late like the costs so every next level stays affordable. */
     fun storageCapacity(warehouseLevel: Int, storageBonus: Double = 0.0): Long {
         if (warehouseLevel <= 0) return 0
         val b = building(BuildingType.WAREHOUSE)
-        return value(growth(b.capacityBase!!, b.capacityGrowth!!, warehouseLevel), storageBonus)
+        return value(lateGrowth(b.capacityBase!!, b.capacityGrowth!!, warehouseLevel, b.lateFrom, balance.late.costPerLevel), storageBonus)
     }
 
     /** Protected share of K (rounded down). */
@@ -119,7 +133,7 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     fun hospitalCapacity(level: Int, bonus: Double = 0.0): Long {
         if (level <= 0) return 0
         val b = building(BuildingType.HOSPITAL)
-        return value(growth(b.capacityBase!!, b.capacityGrowth!!, level), bonus)
+        return value(lateGrowth(b.capacityBase!!, b.capacityGrowth!!, level, b.lateFrom, balance.late.yieldPerLevel), bonus)
     }
 
     fun marchSize(rallyPointLevel: Int, bonus: Double = 0.0): Long {
@@ -142,8 +156,38 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         return (b.reinforceBase!! + b.reinforcePerLevel!! * (allianceCenterLevel - 1)).toLong()
     }
 
+    /** Attack limit (E-36): `true` if an actor with [actorHq] may not act against a target with [targetHq]. */
+    fun levelGapBlocks(actorHq: Int, targetHq: Int): Boolean {
+        val g = balance.protection.levelGap
+        return targetHq < g.openFromHq && actorHq > targetHq + g.maxAbove
+    }
+
+    /** Resources of one donation into [tech] while the category is at [level] (E-39). */
+    fun donationCost(tech: AllianceTech, level: Int): Cost {
+        val c = balance.allianceTech.categories.getValue(tech)
+        val f = c.costGrowth.pow(level)
+        return Cost(floorSafe(c.cost[0] * f), floorSafe(c.cost[1] * f), floorSafe(c.cost[2] * f))
+    }
+
+    /** Member places of an alliance with MEMBERS progress at [membersLevel]. */
+    fun allianceMemberLimit(membersLevel: Int): Int =
+        balance.alliance.baseMembers + membersLevel * (balance.allianceTech.categories[AllianceTech.MEMBERS]?.membersPerLevel ?: 0)
+
     /** Wall bonus on defense. */
-    fun wallDefenseBonus(wallLevel: Int): Double = building(BuildingType.WALL).defensePerLevel!! * wallLevel
+    fun wallDefenseBonus(wallLevel: Int): Double {
+        val b = building(BuildingType.WALL)
+        return b.defensePerLevel!! * bonusLevels(wallLevel, b.lateFrom, balance.late.bonusShare)
+    }
+
+    /**
+     * First building that keeps the HQ from reaching [level], with the level it needs, or `null` (E-46): the wall at
+     * [level] − 1, every other fixed building unlocked at the current HQ at [level] − hqMaxGap. [levels] holds the
+     * highest level per type.
+     */
+    fun hqBlocker(levels: Map<BuildingType, Int>, level: Int): Pair<BuildingType, Int>? =
+        BuildingType.entries.filter { it != BuildingType.HQ && it.isResource.not() && building(it).unlockHq < level }
+            .map { it to if (it == BuildingType.WALL) level - 1 else level - balance.hqMaxGap }
+            .firstOrNull { (type, need) -> (levels[type] ?: 0) < need }
 
     /** Lab level required by research level n (2n − 1). */
     fun labRequiredFor(researchLevel: Int): Int {
@@ -161,12 +205,14 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
 
     fun researchCost(level: Int): Cost {
         val r = balance.research
-        val f = r.costGrowth.pow(level - 1)
+        val f = lateGrowth(1.0, r.costGrowth, level, r.lateFrom, balance.late.costPerLevel)
         return Cost(floorSafe(r.baseCost[0] * f), floorSafe(r.baseCost[1] * f), floorSafe(r.baseCost[2] * f))
     }
 
     fun researchTimeMs(level: Int, researchSpeedBonus: Double = 0.0): Long =
-        durationMs(growth(balance.research.baseTimeSec, balance.research.timeGrowth, level), researchSpeedBonus)
+        with(balance.research) {
+            durationMs(lateGrowth(baseTimeSec, timeGrowth, level, lateFrom, balance.late.timePerLevel), researchSpeedBonus)
+        }
 
     // ---------------------------------------------------------------- Troops
 
@@ -231,7 +277,9 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     // ---------------------------------------------------------------- Heroes
 
     /** Experience to level up from L to L+1. */
-    fun heroXpForNext(level: Int): Long = floorSafe(growth(balance.heroes.xpBase, balance.heroes.xpGrowth, level))
+    fun heroXpForNext(level: Int): Long = with(balance.heroes) {
+        floorSafe(lateGrowth(xpBase, xpGrowth, level, lateFrom, balance.late.yieldPerLevel))
+    }
 
     /** Applies experience and returns the new level and remaining experience. At max level no more experience is gained. */
     fun applyHeroXp(level: Int, xp: Long, gained: Long): Pair<Int, Long> {
@@ -274,32 +322,73 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     fun marchTimeMs(distance: Double, secPerTile: Double, marchSpeedBonus: Double = 0.0): Long =
         durationMs(distance * secPerTile, marchSpeedBonus)
 
-    fun zombie(level: Int): MonsterStats {
-        val z = balance.zombies
-        val s = z.statGrowth.pow(level - 1)
-        return MonsterStats(floorSafe(growth(z.countBase, z.countGrowth, level)).toInt(), z.atkBase * s, z.defBase * s, z.hpBase * s)
+    fun zombie(level: Int): MonsterStats = with(balance.zombies) {
+        val s = lateGrowth(1.0, statGrowth, level, late.from, late.statPerLevel)
+        MonsterStats(floorSafe(lateGrowth(countBase, countGrowth, level, late.from, late.countPerLevel)).toInt(), atkBase * s, defBase * s, hpBase * s)
     }
 
-    fun zombieReward(level: Int): ZombieReward {
-        val z = balance.zombies
-        val fw = floorSafe(growth(z.rewardBase, z.rewardGrowth, level))
-        val steel = floorSafe(growth(z.rewardBase, z.rewardGrowth, level) * z.steelShare)
-        val drop = z.drops.first { level <= it.maxLevel }.item
-        return ZombieReward(fw, fw, steel, floorSafe(growth(z.xpBase, z.xpGrowth, level)), drop)
+    fun zombieReward(level: Int): ZombieReward = with(balance.zombies) {
+        val reward = lateGrowth(rewardBase, rewardGrowth, level, late.from, late.rewardPerLevel)
+        val fw = floorSafe(reward)
+        ZombieReward(Cost(fw, fw, floorSafe(reward * steelShare)), floorSafe(lateGrowth(xpBase, xpGrowth, level, late.from, late.xpPerLevel)))
     }
 
-    fun nest(level: Int): MonsterStats {
-        val n = balance.nests
-        val s = n.statGrowth.pow(level - 1)
-        return MonsterStats(floorSafe(growth(n.countBase, n.countGrowth, level)).toInt(), n.atkBase * s, n.defBase * s, n.hpBase * s)
+    fun nest(level: Int): MonsterStats = with(balance.nests) {
+        val s = lateGrowth(1.0, statGrowth, level, late.from, late.statPerLevel)
+        MonsterStats(floorSafe(lateGrowth(countBase, countGrowth, level, late.from, late.countPerLevel)).toInt(), atkBase * s, defBase * s, hpBase * s)
     }
 
-    fun nestReward(level: Int): NestReward {
-        val n = balance.nests
-        val fw = floorSafe(growth(n.rewardFoodWoodBase, n.rewardGrowth, level))
-        val st = floorSafe(growth(n.rewardSteelBase, n.rewardGrowth, level))
-        return NestReward(fw, fw, st, n.speedupsPerLevel * level, n.speedupItem, floorSafe(growth(n.xpBase, n.xpGrowth, level)))
+    fun nestReward(level: Int): NestReward = with(balance.nests) {
+        val fw = floorSafe(lateGrowth(rewardFoodWoodBase, rewardGrowth, level, late.from, late.rewardPerLevel))
+        val st = floorSafe(lateGrowth(rewardSteelBase, rewardGrowth, level, late.from, late.rewardPerLevel))
+        NestReward(Cost(fw, fw, st), speedupsPerLevel * level, speedupItem, floorSafe(lateGrowth(xpBase, xpGrowth, level, late.from, late.xpPerLevel)))
     }
+
+    /**
+     * Common loot of a nest (E-47): a full share for the strongest army sent and a part of one for every other army in
+     * proportion to it, at most `potMaxShares` in total. A helper with a single soldier therefore changes nothing for anyone.
+     */
+    fun nestPot(level: Int, powers: List<Long>): Cost {
+        val strongest = powers.maxOrNull()?.takeIf { it > 0 } ?: return nestReward(level).value
+        return nestReward(level).value.scaled(min(powers.sumOf { it.toDouble() / strongest }, balance.nests.potMaxShares.toDouble()))
+    }
+
+    // ---------------------------------------------------------------- Outposts (E-55)
+
+    /** `null` for a site that is no longer in the balance data. */
+    fun outpostSite(id: Int): OutpostSite? = balance.outposts.sites.firstOrNull { it.id == id }
+
+    fun outpostLevel(site: OutpostSite): OutpostLevel = balance.outposts.levels.getValue(site.level)
+
+    /** The outpost whose territory covers the tile. [positions]: real position per site, it may differ from the planned one. */
+    fun outpostSiteAt(x: Int, y: Int, positions: Map<Int, Pair<Int, Int>>): OutpostSite? = balance.outposts.sites.firstOrNull { s ->
+        positions[s.id]?.let { (ox, oy) -> distance(x, y, ox, oy) <= outpostLevel(s).radius } ?: false
+    }
+
+    /** Nest level of the guards and of the next horde after [hordes] hordes beaten off. */
+    fun outpostThreat(site: OutpostSite, hordes: Int): Int = min(outpostLevel(site).threat + hordes, balance.outposts.maxThreat)
+
+    // ---------------------------------------------------------------- Supply chests
+
+    /** Chests of one resource, largest first. */
+    private fun chestsOf(resource: Resource): List<Pair<ItemId, Long>> =
+        balance.items.chests.filterValues { it.resource == resource }.map { it.key to it.value.amount }.sortedByDescending { it.second }
+
+    /** Packs [total] into the fewest chests. What is smaller than the smallest chest is dropped. */
+    fun packChests(total: Cost): Map<ItemId, Int> = buildMap {
+        Resource.entries.forEach { r ->
+            var rest = total[r]
+            chestsOf(r).forEach { (item, amount) ->
+                val n = rest / amount
+                if (n > 0) put(item, n.toInt())
+                rest -= n * amount
+            }
+        }
+    }
+
+    /** What [packChests] really hands out for [total]. */
+    fun chestValue(total: Cost): Cost =
+        packChests(total).entries.fold(Cost.ZERO) { sum, (item, n) -> balance.items.chests.getValue(item).let { sum + Cost.of(it.resource, it.amount * n) } }
 
     /** Supply of a resource field. */
     fun fieldStock(level: Int, resource: Resource): Long {
@@ -311,10 +400,13 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     /** Gathering rate per hour of a march on a field, with gathering speed bonus and gameSpeed. */
     fun gatherRatePerHour(level: Int, resource: Resource, gatherSpeedBonus: Double = 0.0): Double {
         val f = balance.fields
-        val base = f.rateBase + f.ratePerLevel * (level - 1)
+        val base = (f.rateBase + f.ratePerLevel * (min(level, f.lateFrom) - 1)) * (1.0 + f.lateRatePerLevel * max(0, level - f.lateFrom))
         val r = if (resource == Resource.STEEL) base * f.steelShare else base
         return value(r, gatherSpeedBonus) * gameSpeed
     }
+
+    /** Level the best own building of [producerOf] needs to gather on a field of [level], 0 = no requirement (E-49). */
+    fun fieldNeedsProduction(level: Int): Int = balance.fields.minProductionLevel[level] ?: 0
 
     // ---------------------------------------------------------------- Timer helpers
 
@@ -330,8 +422,8 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     /** Waiting time of a rally (divided by g). */
     fun rallyWaitMs(minutes: Int): Long = max(MS_PER_SEC, floorSafe(minutes * 60.0 * MS_PER_SEC / gameSpeed))
 
-    /** Chest size by HQ level when claimed. */
-    fun chestSizeFor(hqLevel: Int): ChestSize = balance.daily.chestSizes.first { hqLevel <= it.maxHq }.size
+    /** Resources in a chest reward without a fixed amount, by HQ level when claimed. */
+    fun dailyChestAmount(hqLevel: Int): Long = balance.daily.chestAmounts.first { hqLevel <= it.maxHq }.amount
 
     /** Hours → ms (protection and shield durations are not divided by gameSpeed). */
     fun hoursMs(hours: Double): Long = floorSafe(hours * MS_PER_HOUR)

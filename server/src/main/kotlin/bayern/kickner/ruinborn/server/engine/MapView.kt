@@ -1,9 +1,11 @@
 package bayern.kickner.ruinborn.server.engine
 
 import bayern.kickner.ruinborn.server.db.AccountT
+import bayern.kickner.ruinborn.server.db.BuildingT
 import bayern.kickner.ruinborn.server.db.AllianceMemberT
 import bayern.kickner.ruinborn.server.db.AllianceT
 import bayern.kickner.ruinborn.server.db.MapObjectT
+import bayern.kickner.ruinborn.server.db.OutpostT
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.db.ReportT
 import bayern.kickner.ruinborn.shared.ApiJson
@@ -14,6 +16,7 @@ import bayern.kickner.ruinborn.shared.dto.ReportPayload
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.Cosmetic
+import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.ReportKind
 import bayern.kickner.ruinborn.shared.dto.BattleReport
@@ -31,21 +34,35 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 
 /** Public player data for map and marches, loaded once per request. */
 class PlayerDirectory(now: Long) {
-    data class Info(val name: String, val allianceId: Long?, val allianceTag: String?, val skin: Cosmetic, val shielded: Boolean)
+    data class Info(
+        val name: String, val allianceId: Long?, val allianceTag: String?, val skin: Cosmetic, val shielded: Boolean,
+        val offline: Boolean = false, val hq: Int = 0,
+    )
 
     private val tags = AllianceT.selectAll().associate { it[AllianceT.id] to it[AllianceT.tag] }
     private val members = AllianceMemberT.selectAll().associate { it[AllianceMemberT.playerId] to it[AllianceMemberT.allianceId] }
     private val names = AccountT.selectAll().associate { it[AccountT.id] to it[AccountT.username] }
+    private val hqs = BuildingT.selectAll().where { BuildingT.plot eq Plot.HQ }.associate { it[BuildingT.playerId] to it[BuildingT.level] }
     private val infos: Map<Long, Info> = PlayerT.selectAll().associate { row ->
         val id = row[PlayerT.id]
         val aid = members[id]
         id to Info(
             names[id] ?: "?", aid, aid?.let { tags[it] }, row[PlayerT.skin],
-            maxOf(row[PlayerT.shieldUntil], row[PlayerT.protectionUntil]) > now,
+            maxOf(row[PlayerT.shieldUntil], row[PlayerT.protectionUntil], row[PlayerT.offlineUntil]) > now,
+            offline = row[PlayerT.offlineUntil] > now, hq = hqs[id] ?: 0,
         )
     }
 
+    private val outposts = OutpostT.selectAll().associateBy { it[OutpostT.objectId] }
+
     operator fun get(pid: Long?): Info? = pid?.let { infos[it] }
+
+    /** Adds owner and state of an outpost to its map object. */
+    fun withOutpost(o: MapObjectDto): MapObjectDto {
+        val row = outposts[o.id] ?: return o
+        val aid = row[OutpostT.allianceId]
+        return o.copy(allianceId = aid, allianceTag = aid?.let { tags[it] }, site = row[OutpostT.site], hordes = row[OutpostT.hordes])
+    }
 }
 
 fun mapObjectDto(o: MapObjectRow, dir: PlayerDirectory): MapObjectDto {
@@ -55,7 +72,8 @@ fun mapObjectDto(o: MapObjectRow, dir: PlayerDirectory): MapObjectDto {
         amount = if (o.kind == bayern.kickner.ruinborn.shared.model.MapObjectKind.FIELD) o.amount else null,
         playerId = o.playerId, playerName = info?.name, allianceId = info?.allianceId, allianceTag = info?.allianceTag,
         skin = info?.skin, shielded = info?.shielded ?: false, occupiedByMarchId = o.occupiedBy,
-    )
+        offline = info?.offline ?: false, hq = info?.hq ?: 0,
+    ).let { if (o.kind == bayern.kickner.ruinborn.shared.model.MapObjectKind.OUTPOST) dir.withOutpost(it) else it }
 }
 
 /** March DTO. For other players' marches hero and troop details are omitted, `troopCount` is the total. */

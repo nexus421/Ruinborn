@@ -19,6 +19,7 @@ import bayern.kickner.ruinborn.shared.dto.TimerDto
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.TimerKind
+import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Button
@@ -36,15 +37,17 @@ fun timerTitle(t: TimerDto): String = when (t.kind) {
 
 fun marchTitle(m: MarchDto): String = when (m.state) {
     MarchState.GATHERING -> tr("march.state.GATHERING")
-    MarchState.STATIONED -> tr("march.state.STATIONED")
+    MarchState.STATIONED -> if (m.kind == MarchKind.GARRISON) withTarget(m) else tr("march.state.STATIONED")
     MarchState.WAITING -> tr("march.state.WAITING")
     MarchState.RETURNING -> tr("march.state.RETURNING")
-    MarchState.OUTBOUND -> m.kind.label() + " → (${m.toX}, ${m.toY})"
+    MarchState.OUTBOUND -> withTarget(m)
 }
 
+private fun withTarget(m: MarchDto) = "${m.kind.label()} (${m.toX}, ${m.toY})"
+
 /**
- * Overlay above base and map (concept section 12): top bar with resources, power, shield and
- * catch-up bonus. Below it "next goal" and banners, the timer bar on the left, navigation at the bottom.
+ * Overlay above base and map (concept section 12): top bar with resources, power and shield.
+ * Below it "next goal" and banners, the timer bar on the left, navigation at the bottom.
  */
 class Hud(private val game: RuinbornGame, private val stage: Stage, private val onMap: Boolean) {
     private val ui = game.ui
@@ -87,25 +90,25 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         val res = Table()
         p.resources.forEach { r ->
             val cell = Table()
-            cell.add(ui.resourceIcon(r.resource, 34f)).size(34f).padRight(6f)
+            cell.add(ui.resourceIcon(r.resource, 28f)).size(28f).padRight(4f)
             val col = Table()
             val full = r.amount >= r.capacity
             col.add(ui.label(Fmt.short(r.amount), if (full) "accent" else "bold")).left().row()
             col.add(ui.label("+" + Fmt.short(r.perHour) + tr("hud.perHour"), "muted")).left()
             cell.add(col)
-            res.add(cell).expandX().left().padRight(10f)
+            res.add(cell).expandX().left().padRight(6f)
         }
         topBar.add(res).growX()
+        // The shield sits below the power: with late-game amounts in the millions one line is too narrow.
         val right = Table()
-        right.add(ui.icon(IconSprite.POWER, 30f)).size(30f).padRight(4f)
-        right.add(ui.label(Fmt.short(p.power), "bold")).padRight(10f)
+        val power = Table()
+        power.add(ui.icon(IconSprite.POWER, 26f)).size(26f).padRight(4f)
+        power.add(ui.label(Fmt.short(p.power), "bold"))
+        right.add(power).right().row()
         val now = game.client.api.serverTime.now()
         val protectedUntil = maxOf(p.protectionUntil, p.shieldUntil)
         if (protectedUntil > now) {
-            right.add(ui.icon(IconSprite.SHIELD, 30f).apply { onClick { ui.toast(stage, tr("hud.protected", Fmt.dateTime(protectedUntil))) } }).size(30f).padRight(6f)
-        }
-        if (p.catchupUntil > now) {
-            right.add(ui.icon(IconSprite.STAR, 30f).apply { onClick { ui.toast(stage, tr("hud.catchup")) } }).size(30f)
+            right.add(ui.icon(IconSprite.SHIELD, 30f).apply { onClick { ui.toast(stage, tr("hud.protected", Fmt.dateTime(protectedUntil))) } }).size(30f).right()
         }
         topBar.add(right).right()
     }
@@ -136,7 +139,10 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         p.incoming.forEach { inc ->
             val row = banner("", ui.theme.bannerRed)
             val l = row.cells.first().actor as Label
-            countdowns += Countdown(l, inc.arriveAt) { left -> tr("hud.incoming", inc.kind.label(), inc.attacker, Fmt.countdown(left)) }
+            countdowns += Countdown(l, inc.arriveAt) { left ->
+                // A waiting rally has not started yet, the countdown runs to its start.
+                tr(if (inc.launchAt != null) "hud.incomingWaiting" else "hud.incoming", inc.target?.let { tr("hud.incomingOutpost", it) } ?: inc.kind.label(), inc.attacker, Fmt.countdown(left))
+            }
             banners.add(row).row()
         }
         s.notices.lastOrNull()?.let { n ->
@@ -145,7 +151,9 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             }).row()
         }
         val latest = s.version?.latestClientVersion ?: 0
-        if (latest > BuildInfo.VERSION_CODE) banners.add(banner(tr("hud.updateAvailable"), ui.theme.bannerBlue)).row()
+        if (latest > BuildInfo.VERSION_CODE) {
+            banners.add(banner(tr("hud.updateAvailable"), ui.theme.bannerBlue) { game.updateUrl?.let { Gdx.net.openURI(it) } }).row()
+        }
     }
 
     private fun buildTimers(p: PlayerState) {
@@ -154,14 +162,14 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         p.timers.sortedBy { it.endsAt }.forEach { t ->
             val row = entry(iconFor(t), timerTitle(t), t.endsAt)
             row.onClick { TimerActionDialog(game, t.id).show(stage) }
-            timersTable.add(row).width(330f).row()
+            timersTable.add(row).width(350f).row()
         }
         p.marches.sortedBy { it.arriveAt }.forEach { m ->
             val end = if (m.state == MarchState.GATHERING) m.gatherEndAt ?: m.arriveAt else m.arriveAt
             val showCountdown = m.state == MarchState.OUTBOUND || m.state == MarchState.RETURNING || m.state == MarchState.GATHERING
             val row = entry(marchIcon(m), marchTitle(m), if (showCountdown) end else null)
             row.onClick { MarchActionDialog(game, m.id).show(stage) }
-            timersTable.add(row).width(330f).row()
+            timersTable.add(row).width(350f).row()
         }
         val freeQueues = p.limits.buildQueues - p.timers.count { it.kind == TimerKind.BUILD }
         if (freeQueues > 0 && onMap.not()) {
@@ -176,7 +184,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         row.touchable = Touchable.enabled
         row.add(ui.icon(icon, 30f)).size(30f).padRight(8f)
         val col = Table()
-        col.add(ui.label(text, "small").apply { setEllipsis(true) }).width(230f).left().row()
+        col.add(ui.label(text, "small").apply { setEllipsis(true) }).minWidth(0f).growX().left().row()
         if (endsAt != null) {
             val cd = ui.label("", "accent")
             countdowns += Countdown(cd, endsAt) { left -> if (left > 0) Fmt.countdown(left) else tr("hud.done") }
@@ -197,7 +205,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         MarchKind.ATTACK -> IconSprite.SWORD
         MarchKind.GATHER -> IconSprite.CRATE
         MarchKind.SCOUT -> IconSprite.SCOUT
-        MarchKind.REINFORCE -> IconSprite.SHIELD
+        MarchKind.REINFORCE, MarchKind.GARRISON -> IconSprite.SHIELD
         MarchKind.RALLY -> IconSprite.ALLIANCE
     }
 

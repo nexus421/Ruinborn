@@ -14,6 +14,8 @@ import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
 import bayern.kickner.ruinborn.shared.dto.ChatPostRequest
 import bayern.kickner.ruinborn.shared.dto.ChatPostResponse
 import bayern.kickner.ruinborn.shared.dto.CosmeticEquipRequest
+import bayern.kickner.ruinborn.shared.dto.DonateRequest
+import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 import bayern.kickner.ruinborn.shared.dto.DemolishRequest
 import bayern.kickner.ruinborn.shared.dto.ErrorDto
 import bayern.kickner.ruinborn.shared.dto.GiftDto
@@ -23,8 +25,10 @@ import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.LoginRequest
 import bayern.kickner.ruinborn.shared.dto.MapSnapshot
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
+import bayern.kickner.ruinborn.shared.dto.OpenChestsRequest
 import bayern.kickner.ruinborn.shared.dto.OkResponse
 import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
+import bayern.kickner.ruinborn.shared.dto.OutpostsDto
 import bayern.kickner.ruinborn.shared.dto.PlayerProfileDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.RallyDto
@@ -32,6 +36,7 @@ import bayern.kickner.ruinborn.shared.dto.RallyJoinRequest
 import bayern.kickner.ruinborn.shared.dto.RallyRequest
 import bayern.kickner.ruinborn.shared.dto.RankingDto
 import bayern.kickner.ruinborn.shared.dto.RegisterRequest
+import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.dto.ResearchRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
@@ -184,6 +189,7 @@ class ApiClient(
 
     // ---------------------------------------------------------------- Without login
     suspend fun version() = get("/api/version", VersionInfo.serializer())
+    suspend fun rules() = get("/api/rules", RulesDto.serializer())
     suspend fun health() = call(HttpMethod.Get, "/api/health", null as KSerializer<String>?)
     suspend fun register(r: RegisterRequest) = call(HttpMethod.Post, "/api/auth/register", TokenResponse.serializer(), r, idempotent = false)
     suspend fun login(r: LoginRequest) = call(HttpMethod.Post, "/api/auth/login", TokenResponse.serializer(), r, idempotent = false)
@@ -228,6 +234,7 @@ class ApiClient(
     suspend fun speedup(timerId: Long, r: SpeedupRequest) = state("/api/timers/$timerId/speedup", r)
     suspend fun cancelTimer(timerId: Long) = state("/api/timers/$timerId/cancel")
     suspend fun requestHelp(timerId: Long) = state("/api/timers/$timerId/help")
+    suspend fun openChests(r: OpenChestsRequest) = state("/api/items/open-chests", r)
     suspend fun useItem(r: ItemUseRequest) = state("/api/items/use", r)
 
     // ---------------------------------------------------------------- Map
@@ -235,6 +242,9 @@ class ApiClient(
     suspend fun march(r: MarchRequest) = state("/api/marches", r)
     suspend fun recall(marchId: Long) = state("/api/marches/$marchId/recall")
     suspend fun sendHome(marchId: Long) = state("/api/marches/$marchId/send-home")
+    suspend fun outposts() = get("/api/outposts", OutpostsDto.serializer())
+    suspend fun giveUpOutpost(site: Int) = state("/api/outposts/$site/give-up")
+    suspend fun sendGarrisonHome(marchId: Long) = state("/api/outposts/garrison/$marchId/send-home")
     suspend fun rally(r: RallyRequest) = state("/api/rallies", r)
     suspend fun joinRally(rallyId: Long, r: RallyJoinRequest) = state("/api/rallies/$rallyId/join", r)
     suspend fun cancelRally(rallyId: Long) = state("/api/rallies/$rallyId/cancel")
@@ -252,6 +262,8 @@ class ApiClient(
     suspend fun disband() = state("/api/alliance/disband")
     suspend fun helpList() = get("/api/alliance/help", ListSerializer(HelpRequestDto.serializer()))
     suspend fun helpAll() = state("/api/alliance/help-all")
+    suspend fun donate(r: DonateRequest) = state("/api/alliance/donate", r)
+    suspend fun buy(r: ShopBuyRequest) = state("/api/shop/buy", r)
     suspend fun rallies() = get("/api/alliance/rallies", ListSerializer(RallyDto.serializer()))
     suspend fun gifts() = get("/api/alliance/gifts", ListSerializer(GiftDto.serializer()))
     suspend fun claimGift(id: Long) = state("/api/alliance/gifts/$id/claim")

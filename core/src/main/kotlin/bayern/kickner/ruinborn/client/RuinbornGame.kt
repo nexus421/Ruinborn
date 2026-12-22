@@ -10,10 +10,13 @@ import bayern.kickner.ruinborn.client.screen.UiScreen
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.Ui
 import bayern.kickner.ruinborn.shared.Log
+import com.badlogic.gdx.Application
 import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.Input
 import com.badlogic.gdx.Preferences
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.PixmapIO
+import com.badlogic.gdx.scenes.scene2d.Stage
 import io.ktor.client.engine.HttpClientEngine
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
@@ -31,7 +34,8 @@ import ktx.async.MainDispatcher
  * start screen/dialog and a screenshot for visual checks.
  */
 data class LaunchOptions(
-    val serverUrl: String = BuildInfo.SERVER_URL,
+    /** Preset of the server field (desktop `--server`, Android dev builds). `null`: last used server. */
+    val serverUrl: String? = null,
     val profile: String = "",
     val autoLogin: Pair<String, String>? = null,
     val autoRegisterInvite: String? = null,
@@ -42,11 +46,11 @@ data class LaunchOptions(
     val exitAfterScreenshot: Boolean = true,
 )
 
-/** Token in the libGDX preferences `ruinborn` (concept section 12). */
-class PrefsTokenStorage(private val prefs: Preferences) : TokenStorage {
-    override fun load(): String? = prefs.getString("token", null)?.takeIf { it.isNotBlank() }
-    override fun save(token: String?) {
-        if (token == null) prefs.remove("token") else prefs.putString("token", token)
+/** Server and token in the libGDX preferences `ruinborn` (concept section 12, E-29). */
+class PrefsStore(private val prefs: Preferences) : KeyValueStore {
+    override fun get(key: String): String? = prefs.getString(key, null)
+    override fun put(key: String, value: String?) {
+        if (value == null) prefs.remove(key) else prefs.putString(key, value)
         prefs.flush()
     }
 }
@@ -63,11 +67,29 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
     lateinit var client: GameClient
         private set
 
+    /** Chosen server and the token bound to it. */
+    lateinit var selection: ServerSelection
+        private set
+
+    /** Prefill of the server field: launch option, else the last used server, else the build default. */
+    val serverPrefill: String get() = options.serverUrl ?: selection.server ?: BuildInfo.SERVER_URL
+
+    /** Where to get a new version: the APK from the server on Android, the release page on desktop. */
+    val updateUrl: String?
+        get() = if (Gdx.app.type == Application.ApplicationType.Android) client.state.version?.apkUrl else BuildInfo.RELEASES_URL
+
     /** Background work. An unexpected error is logged instead of terminating the app (on Android: the process). */
     val io = CoroutineScope(
         SupervisorJob() + Dispatchers.Default + CoroutineExceptionHandler { _, e -> KLogger.error("Client") { "Fehler im Hintergrund: ${e.stackTraceToString()}" } },
     )
     val openDialogs = mutableListOf<GameDialog>()
+
+    /** Height of the on-screen keyboard in pixels, 0 while it is closed. Dialogs stay above it. */
+    var keyboardHeight = 0
+        private set
+
+    /** Upper edge of the on-screen keyboard in units of [stage], 0 while it is closed. */
+    fun keyboardTop(stage: Stage): Float = stage.height * keyboardHeight / Gdx.graphics.height.coerceAtLeast(1)
     private var elapsed = 0f
     private var shotDone = false
 
@@ -89,9 +111,11 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
         assets = Assets()
         ui = Ui(assets)
         val prefs = Gdx.app.getPreferences("ruinborn" + options.profile.let { if (it.isBlank()) "" else "-$it" })
+        selection = ServerSelection(PrefsStore(prefs))
+        val stored = selection.server
         client = GameClient(
-            ApiClient(engine(), options.serverUrl, BuildInfo.VERSION_CODE, clock = System::currentTimeMillis),
-            io, MainDispatcher, PrefsTokenStorage(prefs),
+            ApiClient(engine(), stored ?: serverPrefill, BuildInfo.VERSION_CODE, clock = System::currentTimeMillis),
+            io, MainDispatcher, selection,
         )
         client.onToast = { text -> (shownScreen as? UiScreen)?.toast(text) }
         client.onLoggedOut = { reason ->
@@ -100,12 +124,24 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
             reason?.let { (shownScreen as? UiScreen)?.toast(it, Palette.bad) }
         }
         client.store.listen { s -> openDialogs.toList().forEach { it.onState(s) } }
+        Gdx.input.setKeyboardHeightObserver(object : Input.KeyboardHeightObserver {
+            override fun onKeyboardShow(height: Int) = onKeyboardHeightChanged(height)
+            override fun onKeyboardHide() = onKeyboardHeightChanged(0)
+
+            // Android reports this on its UI thread.
+            override fun onKeyboardHeightChanged(height: Int) = Gdx.app.postRunnable {
+                keyboardHeight = height
+                openDialogs.toList().forEach { it.onKeyboardHeight() }
+            }
+        })
         addScreen(LoginScreen(this))
         addScreen(BaseScreen(this))
         addScreen(MapScreen(this))
         setScreen<LoginScreen>()
-        io.launch { client.checkVersion() }
-        if (options.autoLogin == null && client.hasStoredSession()) {
+        // Without a known server there is nothing to check yet: the login screen asks for it first.
+        if (stored != null) io.launch { client.checkVersion() }
+        val sameServer = options.serverUrl == null || options.serverUrl == stored
+        if (options.autoLogin == null && sameServer && client.hasStoredSession()) {
             client.resumeSession()
             setScreen<BaseScreen>()
         }

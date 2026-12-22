@@ -37,8 +37,8 @@ private class KloggerSlf4jLogger(private val loggerName: String) : AbstractLogge
     override fun getName(): String = loggerName
     override fun isTraceEnabled() = false
     override fun isTraceEnabled(marker: Marker?) = false
-    override fun isDebugEnabled() = true
-    override fun isDebugEnabled(marker: Marker?) = true
+    override fun isDebugEnabled() = Logging.debugEnabled
+    override fun isDebugEnabled(marker: Marker?) = Logging.debugEnabled
     override fun isInfoEnabled() = true
     override fun isInfoEnabled(marker: Marker?) = true
     override fun isWarnEnabled() = true

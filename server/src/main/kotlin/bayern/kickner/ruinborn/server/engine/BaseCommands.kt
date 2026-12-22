@@ -13,6 +13,7 @@ import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.Plot
+import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.Tech
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.normalized
@@ -26,7 +27,7 @@ fun Ctx.resettle(pid: Long) {
     settle(pid)
 }
 
-private fun Ctx.pay(pid: Long, cost: Cost): Res<Unit> {
+internal fun Ctx.pay(pid: Long, cost: Cost): Res<Unit> {
     val stock = player(pid).stock
     ensure(stock.canAfford(cost), ErrorCode.NOT_ENOUGH_RESOURCES) { "Nicht genug Ressourcen." }?.let { return it }
     saveStock(pid, stock - cost)
@@ -41,10 +42,7 @@ fun Ctx.credit(pid: Long, gain: Cost) {
     dirty(pid)
 }
 
-private fun Ctx.speedBonus(pid: Long, kind: BonusKind): Double {
-    val p = player(pid)
-    return economyBonuses(researchLevels(pid), p.catchupUntil > now)[kind]
-}
+private fun Ctx.speedBonus(pid: Long, kind: BonusKind): Double = playerBonuses(pid)[kind]
 
 // ---------------------------------------------------------------- Construction
 
@@ -72,8 +70,8 @@ fun Ctx.build(pid: Long, req: BuildRequest): Res<Unit> {
     }
     ensure(level <= rules.building(type).maxLevel, ErrorCode.MAX_LEVEL) { "Die Maximalstufe ist erreicht." }?.let { return it }
     if (type == BuildingType.HQ) {
-        val wall = b.levelOf(BuildingType.WALL)
-        ensure(wall >= level - 1, ErrorCode.REQUIREMENT_NOT_MET) { "HQ $level erfordert Mauer ${level - 1}." }?.let { return it }
+        val blocker = rules.hqBlocker(BuildingType.entries.associateWith { b.levelOf(it) }, level)
+        ensure(blocker == null, ErrorCode.REQUIREMENT_NOT_MET) { "HQ $level erfordert ${blocker!!.first.germanName} ${blocker.second}." }?.let { return it }
     } else {
         ensure(level <= hq, ErrorCode.REQUIREMENT_NOT_MET) { "Kein Gebäude darf höher als das HQ sein." }?.let { return it }
     }
@@ -180,6 +178,7 @@ fun Ctx.cancelTimer(pid: Long, timerId: Long): Res<Unit> {
     val t = ownTimer(pid, timerId).orReturn { return it }
     val share = balance.timers.cancelRefundShare
     deleteTimer(t.id)
+    endHelpRequest(t)
     credit(pid, Cost(floorSafe(t.cost.food * share), floorSafe(t.cost.wood * share), floorSafe(t.cost.steel * share)))
     dirty(pid)
     return OK
@@ -241,6 +240,17 @@ fun Ctx.useItem(pid: Long, req: ItemUseRequest): Res<Unit> {
     return OK
 }
 
+/** Opens all supply chests of [resource] at once. */
+fun Ctx.openChests(pid: Long, resource: Resource): Res<Unit> {
+    settle(pid)
+    val chests = balance.items.chests.filterValues { it.resource == resource }.mapValues { itemCount(pid, it.key) }.filterValues { it > 0 }
+    ensure(chests.isNotEmpty(), ErrorCode.NOT_ENOUGH_ITEMS) { "Du hast keine Kisten dieser Ressource." }?.let { return it }
+    credit(pid, chests.entries.fold(Cost.ZERO) { sum, (item, n) -> sum + Cost.of(resource, balance.items.chests.getValue(item).amount * n) })
+    chests.forEach { (item, n) -> addItem(pid, item, -n) }
+    dirty(pid)
+    return OK
+}
+
 fun Ctx.giveHeroXp(pid: Long, h: bayern.kickner.ruinborn.shared.model.HeroId, xp: Long) {
     val row = hero(pid, h) ?: return
     val (level, rest) = rules.applyHeroXp(row.level, row.xp, xp)
@@ -251,7 +261,7 @@ fun Ctx.giveHeroXp(pid: Long, h: bayern.kickner.ruinborn.shared.model.HeroId, xp
 /** Shield: end = max(previous end, now + duration). System report at the start, event for the end. */
 fun Ctx.activateShield(pid: Long, durationMs: Long, label: String) {
     val p = player(pid)
-    val until = maxOf(p.shieldUntil.takeIf { it != INACTIVITY_SHIELD_UNTIL } ?: 0L, now + durationMs)
+    val until = maxOf(p.shieldUntil, now + durationMs)
     PlayerT.update({ PlayerT.id eq pid }) { it[shieldUntil] = until }
     addReport(pid, SystemReport("$label aktiv", "Deine Basis ist geschützt bis ${formatTime(until)}."), "$label aktiv")
     cancelEvents(EventType.SHIELD_END) { it.playerId == pid }
@@ -269,3 +279,19 @@ fun Ctx.onShieldEnd(pid: Long) {
 
 fun Ctx.formatTime(ms: Long): String =
     java.time.Instant.ofEpochMilli(ms).atZone(config.zone).format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy HH:mm"))
+
+/** Name of a fixed building in error messages. */
+private val BuildingType.germanName: String
+    get() = when (this) {
+        BuildingType.HQ -> "Hauptquartier"
+        BuildingType.WALL -> "Mauer"
+        BuildingType.WAREHOUSE -> "Lagerhaus"
+        BuildingType.BARRACKS -> "Kaserne"
+        BuildingType.FACTORY -> "Fahrzeugfabrik"
+        BuildingType.RANGE -> "Schießstand"
+        BuildingType.HOSPITAL -> "Lazarett"
+        BuildingType.LAB -> "Forschungslabor"
+        BuildingType.RALLY_POINT -> "Sammelpunkt"
+        BuildingType.ALLIANCE_CENTER -> "Allianzzentrum"
+        BuildingType.FARM, BuildingType.SAWMILL, BuildingType.STEEL_MILL -> "Ressourcengebäude"
+    }

@@ -3,6 +3,8 @@ package bayern.kickner.ruinborn.client.render
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
+import bayern.kickner.ruinborn.shared.balance.OutpostSite
+import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.HeroId
@@ -33,6 +35,19 @@ object SpriteMap {
         Resource.FOOD -> BuildingSprite.FIELD_FOOD
         Resource.WOOD -> BuildingSprite.FIELD_WOOD
         Resource.STEEL -> BuildingSprite.FIELD_STEEL
+    }
+
+    /** Building that shows the bonus of an outpost (E-55). The capital gives several at once. */
+    fun outpost(s: OutpostSite): BuildingSprite = if (s.bonus.size > 1) BuildingSprite.ALLIANCE_CENTER else when (s.bonus.keys.firstOrNull()) {
+        BonusKind.PROD_FOOD -> BuildingSprite.FARM
+        BonusKind.PROD_WOOD -> BuildingSprite.SAWMILL
+        BonusKind.PROD_STEEL -> BuildingSprite.STEEL_MILL
+        BonusKind.HEAL_SPEED -> BuildingSprite.HOSPITAL
+        BonusKind.BUILD_SPEED -> BuildingSprite.WAREHOUSE
+        BonusKind.RESEARCH_SPEED -> BuildingSprite.LAB
+        BonusKind.TRAIN_SPEED -> BuildingSprite.BARRACKS
+        BonusKind.MARCH_SPEED -> BuildingSprite.RALLY_POINT
+        else -> BuildingSprite.WATCHTOWER
     }
 
     fun unit(t: UnitType): UnitSprite = when (t) {
@@ -86,6 +101,11 @@ object SpriteMap {
         Cosmetic.SKIN_TIN -> Color(0.80f, 0.88f, 1.0f, 1f)
         Cosmetic.SKIN_FORT -> Color(0.78f, 0.74f, 0.70f, 1f)
         Cosmetic.SKIN_CITADEL -> Color(1.0f, 0.90f, 0.62f, 1f)
+        Cosmetic.SKIN_MINE -> Color(0.86f, 0.66f, 0.48f, 1f)
+        Cosmetic.SKIN_EMERALD -> Color(0.55f, 0.95f, 0.68f, 1f)
+        Cosmetic.SKIN_FROST -> Color(0.58f, 0.86f, 1.0f, 1f)
+        Cosmetic.SKIN_OBSIDIAN -> Color(0.48f, 0.42f, 0.58f, 1f)
+        Cosmetic.SKIN_CROWN -> Color(1.0f, 0.76f, 0.24f, 1f)
         else -> Color.WHITE
     }
 
@@ -95,6 +115,12 @@ object SpriteMap {
         Cosmetic.FRAME_NEST -> Color(0.40f, 0.78f, 0.36f, 1f)
         Cosmetic.FRAME_PLAGUE -> Color(0.70f, 0.40f, 0.85f, 1f)
         Cosmetic.FRAME_LEGEND -> Color(1.0f, 0.80f, 0.25f, 1f)
+        Cosmetic.FRAME_STEEL -> Color(0.82f, 0.88f, 0.94f, 1f)
+        Cosmetic.FRAME_EMBER -> Color(1.0f, 0.45f, 0.15f, 1f)
+        Cosmetic.FRAME_STORM -> Color(0.25f, 0.55f, 1.0f, 1f)
+        Cosmetic.FRAME_SLAYER -> Color(0.80f, 0.15f, 0.15f, 1f)
+        Cosmetic.FRAME_WARLORD -> Color(0.95f, 0.35f, 0.75f, 1f)
+        Cosmetic.FRAME_DOOM -> Color(0.15f, 0.95f, 0.85f, 1f)
         else -> Color(0.55f, 0.57f, 0.60f, 1f)
     }
 }

@@ -39,14 +39,16 @@ dependencies {
 // Assets live in the root directory (gdx-liftoff convention). Tests load them from the classpath.
 sourceSets.test { resources.srcDir(rootProject.file("assets")) }
 
-// Generates BuildInfo.kt from gradle.properties (versionCode for the X-Client-Version header, server URL).
+// Generates BuildInfo.kt (versionCode for the X-Client-Version header, server field prefill, releases page).
 val generateBuildInfo = tasks.register("generateBuildInfo") {
-    val versionCode = providers.gradleProperty("ruinborn.versionCode")
+    val versionCode = rootProject.extra["ruinbornVersionCode"] as Int
     val versionName = providers.gradleProperty("ruinborn.versionName")
-    val serverUrl = providers.gradleProperty("ruinborn.serverUrl")
+    val serverUrl = providers.gradleProperty("ruinborn.serverUrl").orElse("")
+    val releasesUrl = providers.gradleProperty("ruinborn.releasesUrl")
     inputs.property("versionCode", versionCode)
     inputs.property("versionName", versionName)
     inputs.property("serverUrl", serverUrl)
+    inputs.property("releasesUrl", releasesUrl)
     val output = layout.buildDirectory.dir("generated/buildinfo")
     outputs.dir(output)
     doLast {
@@ -58,9 +60,14 @@ val generateBuildInfo = tasks.register("generateBuildInfo") {
             |package bayern.kickner.ruinborn.client
             |
             |object BuildInfo {
-            |    const val VERSION_CODE: Int = ${versionCode.get().toInt()}
+            |    const val VERSION_CODE: Int = $versionCode
             |    const val VERSION_NAME: String = "${versionName.get()}"
+            |
+            |    /** Prefill of the server field. Empty in release builds. */
             |    const val SERVER_URL: String = "${serverUrl.get()}"
+            |
+            |    /** Release page that desktop clients open for updates. */
+            |    const val RELEASES_URL: String = "${releasesUrl.get()}"
             |}
             |""".trimMargin()
         )

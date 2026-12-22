@@ -51,7 +51,7 @@ fun Ctx.playerState(pid: Long): PlayerState {
     val p = player(pid)
     val b = buildings(pid)
     val research = researchLevels(pid)
-    val econ = economy(b, research, p.catchupUntil > now)
+    val econ = economy(b, research, allianceBonuses(pid))
     val hq = b.hqLevel()
     val heroRows = heroes(pid)
     val marchRows = marchesOf(pid)
@@ -101,7 +101,10 @@ fun Ctx.playerState(pid: Long): PlayerState {
         base = Pos(base?.x ?: 0, base?.y ?: 0),
         protectionUntil = p.protectionUntil,
         shieldUntil = p.shieldUntil,
-        catchupUntil = p.catchupUntil,
+        offlineUntil = p.offlineUntil,
+        donationsLeft = donationsLeft(pid),
+        badges = p.badges,
+        shopBought = shopBought(pid),
         alliance = allianceRef(pid),
         daily = DailyTask.entries.map { t ->
             val row = daily[t]
@@ -134,5 +137,6 @@ fun Ctx.playerState(pid: Long): PlayerState {
         allianceBlockUntil = p.allianceBlockUntil,
         devMode = config.devMode,
         gameSpeed = rules.gameSpeed,
+        allianceBonuses = allianceBonuses(pid).toMap(),
     )
 }

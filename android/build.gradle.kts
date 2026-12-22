@@ -4,14 +4,15 @@ plugins {
     alias(libs.plugins.android.application)
 }
 
-val versionCodeProp = providers.gradleProperty("ruinborn.versionCode").get().toInt()
+val versionCodeProp = rootProject.extra["ruinbornVersionCode"] as Int
 val versionNameProp = providers.gradleProperty("ruinborn.versionName").get()
 // Server URL: dedicated Android property (e.g. http://10.0.2.2:8080 for the emulator), otherwise the shared one.
-val serverUrl = (providers.gradleProperty("ruinborn.androidServerUrl").orNull ?: providers.gradleProperty("ruinborn.serverUrl").get())
+// Only the prefill of the server field. Release builds pass both properties empty.
+val serverUrl = (providers.gradleProperty("ruinborn.androidServerUrl").orNull ?: providers.gradleProperty("ruinborn.serverUrl").orNull ?: "")
 
 android {
     namespace = "bayern.kickner.ruinborn"
-    // 37 instead of 36 (gdx-liftoff): OkHttp 5.5 from Ktor 3.6 requires at least compileSdk 37. targetSdk follows.
+    // 37 instead of 36 (gdx-liftoff): OkHttp 5.5 from Ktor 3.6 requires at least compileSdk 37.
     // Written as 37.0 so the IDE finds the SDK platform folder android-37.0 (plain 37 resolves to android-37).
     compileSdk {
         version = release(37) { minorApiLevel = 0 }
@@ -20,7 +21,8 @@ android {
     defaultConfig {
         applicationId = "bayern.kickner.ruinborn"
         minSdk = 26
-        targetSdk = 37
+        // Not 37: from there on Android 17 blocks servers in the local network until the player grants a permission (E-54).
+        targetSdk = 36
         versionCode = versionCodeProp
         versionName = versionNameProp
         buildConfigField("String", "SERVER_URL", "\"$serverUrl\"")

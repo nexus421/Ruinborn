@@ -2,8 +2,11 @@ package bayern.kickner.ruinborn.client.screen
 
 import bayern.kickner.ruinborn.client.BuildInfo
 import bayern.kickner.ruinborn.client.RuinbornGame
+import bayern.kickner.ruinborn.client.dialog.RulesDialog
 import bayern.kickner.ruinborn.client.dialog.UpdateDialog
 import bayern.kickner.ruinborn.client.net.ApiResult
+import bayern.kickner.ruinborn.client.net.ServerAddress
+import bayern.kickner.ruinborn.client.net.parseServerAddress
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
 import bayern.kickner.ruinborn.client.render.gfx.Dir
 import bayern.kickner.ruinborn.client.render.gfx.Iso
@@ -18,6 +21,7 @@ import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.rules.Validation
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
+import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton
@@ -38,11 +42,17 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
     private var time = 0f
     private var registerMode = false
     private val status = game.ui.label("", "small", wrap = true, align = Align.center)
+    private val server = TextField("", game.ui.skin).apply { messageText = tr("login.server") }
     private val name = TextField("", game.ui.skin).apply { messageText = tr("login.username"); maxLength = Validation.USERNAME_MAX }
     private val password = TextField("", game.ui.skin).apply {
         messageText = tr("login.password"); isPasswordMode = true; setPasswordCharacter('•'); maxLength = Validation.PASSWORD_MAX
     }
     private val invite = TextField("", game.ui.skin).apply { messageText = tr("login.invite") }
+    /** Registration needs the server rules accepted (E-43). */
+    private val acceptRules = TextButton(tr("login.acceptRules"), game.ui.skin, "tab")
+    private val readRules = TextButton(tr("login.readRules"), game.ui.skin, "secondary")
+    private val root = Table()
+    private val panel = game.ui.panel(26f)
     private val form = Table()
     private val submit = TextButton(tr("login.submit"), game.ui.skin)
     private var busy = false
@@ -50,15 +60,15 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
     init {
         val ui = game.ui
         // Form at the top so the on-screen keyboard (Android) does not cover it. The scene sits below.
-        val root = Table().apply { setFillParent(true); top().padTop(110f) }
+        root.apply { setFillParent(true); top().padTop(110f) }
         root.add(ui.label("RUINBORN", "title", align = Align.center).apply { setFontScale(1.8f) }).row()
         root.add(ui.label(tr("login.subtitle"), "muted", align = Align.center)).padBottom(60f).row()
-        val panel = ui.panel(26f)
         val tabs = Table()
         val loginTab = TextButton(tr("login.tab.login"), ui.skin, "tab")
         val registerTab = TextButton(tr("login.tab.register"), ui.skin, "tab")
         ButtonGroup(loginTab, registerTab).apply { setMaxCheckCount(1); setMinCheckCount(1) }
-        loginTab.isChecked = true
+        // Launch option `--screen register` opens the register tab (visual checks).
+        if (game.options.startScreen == "register") registerTab.isChecked = true else loginTab.isChecked = true
         loginTab.onChange { if (isChecked) setMode(false) }
         registerTab.onChange { if (isChecked) setMode(true) }
         tabs.add(loginTab).growX().height(64f).padRight(8f)
@@ -71,8 +81,22 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
         root.add(ui.label(tr("login.version", BuildInfo.VERSION_NAME), "muted")).padTop(30f).row()
         stage.addActor(root)
         submit.onClick { submit() }
+        readRules.onClick {
+            val url = parsedServer() ?: return@onClick
+            useServer(url)
+            status.color = Palette.muted
+            status.setText(tr("login.working"))
+            game.io.launch {
+                val r = game.client.api.rules()
+                onRenderingThread {
+                    status.setText("")
+                    val text = r.valueOrNull?.text
+                    if (text == null) fail(tr("rules.unavailable")) else RulesDialog(game, text).show(stage)
+                }
+            }
+        }
         password.setTextFieldListener { _, c -> if (c == '\r' || c == '\n') submit() }
-        setMode(false)
+        setMode(registerTab.isChecked)
         game.client.store.listen { s ->
             if (s.outdated && stage.actors.none { it is UpdateDialog }) UpdateDialog(game).show(stage)
         }
@@ -82,23 +106,34 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
         registerMode = register
         form.clearChildren()
         form.defaults().growX().height(72f).padBottom(12f)
+        form.add(server).row()
         form.add(name).row()
         form.add(password).row()
-        if (register) form.add(invite).row()
+        if (register) {
+            form.add(invite).row()
+            val rulesRow = Table()
+            rulesRow.add(acceptRules).growX().height(64f).padRight(8f)
+            rulesRow.add(readRules).height(64f)
+            form.add(rulesRow).row()
+        }
         submit.setText(if (register) tr("login.register") else tr("login.submit"))
         status.setText("")
     }
 
     private fun submit() {
         if (busy) return
+        val url = parsedServer() ?: return
         val n = name.text.trim()
         val pw = password.text
-        (Validation.username(n) ?: Validation.password(pw))?.let { status.setText(it); status.color = Palette.bad; return }
+        (Validation.username(n) ?: Validation.password(pw))?.let { return fail(it) }
+        if (registerMode && acceptRules.isChecked.not()) return fail(tr("login.rulesNeeded"))
+        useServer(url)
         busy = true
         status.color = Palette.muted
         status.setText(tr("login.working"))
         game.io.launch {
-            val r = if (registerMode) game.client.register(n, pw, invite.text.trim()) else game.client.login(n, pw)
+            game.client.checkVersion()
+            val r = if (registerMode) game.client.register(n, pw, invite.text.trim(), rulesAccepted = true) else game.client.login(n, pw)
             onRenderingThread {
                 busy = false
                 when (r) {
@@ -116,9 +151,31 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
         }
     }
 
+    /** The typed server address, normalized, or `null` after showing why it is not valid. */
+    private fun parsedServer(): String? = when (val a = parseServerAddress(server.text)) {
+        is ServerAddress.Ok -> a.url
+        ServerAddress.Error.EMPTY -> null.also { fail(tr("login.server.empty")) }
+        ServerAddress.Error.NOT_HTTPS -> null.also { fail(tr("login.server.https")) }
+        ServerAddress.Error.INVALID -> null.also { fail(tr("login.server.invalid")) }
+    }
+
+    /** The token belongs to one server: switching drops it before any request (E-29). */
+    private fun useServer(url: String) {
+        server.text = url
+        game.selection.select(url)
+        game.client.useServer(url)
+    }
+
+    private fun fail(text: String) {
+        status.setText(text)
+        status.color = Palette.bad
+    }
+
     override fun show() {
         super.show()
-        stage.keyboardFocus = name
+        if (server.text.isBlank()) server.text = game.serverPrefill
+        // An empty server field stays unfocused, otherwise its hint (what to type) would be hidden.
+        stage.keyboardFocus = if (server.text.isBlank()) null else name
         val auto = game.options.autoLogin
         if (auto != null && game.client.state.loggedIn.not()) {
             name.text = auto.first
@@ -126,8 +183,10 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
             game.options.autoRegisterInvite?.let {
                 invite.text = it
                 registerMode = true
+                useServer(parsedServer() ?: return)
                 game.io.launch {
-                    val r = game.client.register(auto.first, auto.second, it)
+                    // Launch option for tests: registering this way means accepting the rules.
+                    val r = game.client.register(auto.first, auto.second, it, rulesAccepted = true)
                     if (r is ApiResult.Fail) game.client.login(auto.first, auto.second)
                     onRenderingThread { if (game.client.state.loggedIn) game.showBase() }
                 }
@@ -157,6 +216,9 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
         batch.drawUnit(sprites, UnitSprite.SOLDIER, UnitAction.ATTACK, Dir.SE, 4.5f, 9.8f, time)
         batch.drawUnit(sprites, UnitSprite.SHOOTER, UnitAction.ATTACK, Dir.SE, 3.8f, 10.6f, time)
         batch.end()
+        // On small screens the on-screen keyboard would cover the lower fields and the button.
+        val panelBottom = panel.localToStageCoordinates(Vector2()).y - root.y
+        root.y = if (game.keyboardHeight > 0) (game.keyboardTop(stage) + 10f - panelBottom).coerceAtLeast(0f) else 0f
         drawStage(delta)
     }
 

@@ -37,7 +37,7 @@ class UpdateDialog(game: RuinbornGame) : GameDialog(game, tr("update.title")) {
     override val rebuildOnState = false
     override fun build() {
         content.add(ui.label(tr("update.text"), wrap = true)).row()
-        val url = state.version?.apkUrl
+        val url = game.updateUrl
         if (url != null) content.add(ui.button(tr("update.download")) { Gdx.net.openURI(url) }).height(80f).row()
     }
 
@@ -71,6 +71,10 @@ fun openStartDialog(game: RuinbornGame, stage: Stage, name: String?) {
         "profile" -> ProfileDialog(game, null)
         "settings" -> SettingsDialog(game)
         "more" -> MoreDialog(game)
+        "shop" -> ShopDialog(game)
+        "rules" -> RulesDialog(game)
+        "alliance-progress" -> AllianceDialog(game, "progress")
+        "alliance-territory" -> AllianceDialog(game, "territory")
         "train" -> TrainDialog(game, BuildingType.BARRACKS)
         "hospital" -> HospitalDialog(game)
         "building" -> BuildingDialog(game, bayern.kickner.ruinborn.shared.model.Plot.HQ)
@@ -81,30 +85,30 @@ fun openStartDialog(game: RuinbornGame, stage: Stage, name: String?) {
 }
 
 /** Description of a building's effect at a given level. */
-fun effectText(rules: Rules, type: BuildingType, level: Int, research: Map<BonusKind, Double> = emptyMap()): String {
+fun effectText(rules: Rules, type: BuildingType, level: Int, bonuses: Map<BonusKind, Double> = emptyMap()): String {
     if (level <= 0) return ""
     val b: Balance = rules.balance
     return when (type) {
         BuildingType.HQ -> tr("effect.HQ", level)
         BuildingType.WALL -> tr("effect.WALL", Fmt.percent(rules.wallDefenseBonus(level)))
         BuildingType.WAREHOUSE -> {
-            val cap = rules.storageCapacity(level, research[BonusKind.STORAGE] ?: 0.0)
+            val cap = rules.storageCapacity(level, bonuses[BonusKind.STORAGE] ?: 0.0)
             tr("effect.WAREHOUSE", Fmt.num(cap), Fmt.num(rules.protectedAmount(cap)))
         }
         BuildingType.FARM, BuildingType.SAWMILL, BuildingType.STEEL_MILL -> {
             val res = rules.producedResource(type)!!
-            val bonus = research[BonusKind.prod(res)] ?: 0.0
+            val bonus = bonuses[BonusKind.prod(res)] ?: 0.0
             tr("effect.PRODUCTION", Fmt.num((rules.productionPerHour(type, level, bonus) * rules.gameSpeed).toLong()), res.label())
         }
         BuildingType.BARRACKS, BuildingType.FACTORY, BuildingType.RANGE ->
             tr("effect.TRAINING", Fmt.num(rules.orderSize(type, level)), rules.maxTierFor(level), type.trains!!.label())
-        BuildingType.HOSPITAL -> tr("effect.HOSPITAL", Fmt.num(rules.hospitalCapacity(level, research[BonusKind.HOSPITAL_CAP] ?: 0.0)))
+        BuildingType.HOSPITAL -> tr("effect.HOSPITAL", Fmt.num(rules.hospitalCapacity(level, bonuses[BonusKind.HOSPITAL_CAP] ?: 0.0)))
         BuildingType.LAB -> tr("effect.LAB", ((level + 1) / 2).coerceAtMost(b.research.maxLevel))
-        BuildingType.RALLY_POINT -> tr("effect.RALLY_POINT", Fmt.num(rules.marchSize(level, research[BonusKind.MARCH_SIZE] ?: 0.0)))
+        BuildingType.RALLY_POINT -> tr("effect.RALLY_POINT", Fmt.num(rules.marchSize(level, bonuses[BonusKind.MARCH_SIZE] ?: 0.0)))
         BuildingType.ALLIANCE_CENTER -> tr("effect.ALLIANCE_CENTER", rules.helpMax(level), Fmt.num(rules.reinforceCapacity(level)))
     }
 }
 
 /** Bonus description, e.g. "+5 % Nahrungsproduktion". */
-fun bonusText(effects: Map<BonusKind, Double>, factor: Int = 1): String =
+fun bonusText(effects: Map<BonusKind, Double>, factor: Double = 1.0): String =
     effects.entries.joinToString(", ") { (k, v) -> "+" + Fmt.percent(v * factor) + " " + k.label() }

@@ -12,7 +12,9 @@ import bayern.kickner.ruinborn.shared.balance.Cost
 import bayern.kickner.ruinborn.shared.dto.BuildRequest
 import bayern.kickner.ruinborn.shared.dto.DemolishRequest
 import bayern.kickner.ruinborn.shared.dto.HealRequest
+import bayern.kickner.ruinborn.shared.dto.ItemCount
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
+import bayern.kickner.ruinborn.shared.dto.OpenChestsRequest
 import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.ResearchRequest
@@ -41,8 +43,10 @@ import ktx.actors.onClick
 
 fun PlayerState.stock(): Map<Resource, Long> = resources.associate { it.resource to it.amount }
 fun PlayerState.researchBonuses(rules: Rules): Bonuses = Bonuses.research(rules.balance, research.associate { it.tech to it.level })
-fun PlayerState.speedBonus(rules: Rules, kind: BonusKind, now: Long): Double =
-    (researchBonuses(rules) + Bonuses.catchup(rules.balance, catchupUntil > now))[kind]
+
+/** Research plus everything the alliance gives: progress and outposts. */
+fun PlayerState.bonuses(rules: Rules): Bonuses = researchBonuses(rules) + Bonuses.of(allianceBonuses)
+fun PlayerState.speedBonus(rules: Rules, kind: BonusKind): Double = bonuses(rules)[kind]
 fun PlayerState.levelOf(type: BuildingType): Int = buildings.filter { it.type == type }.maxOfOrNull { it.level } ?: 0
 fun PlayerState.hq(): Int = levelOf(BuildingType.HQ)
 fun PlayerState.canAfford(c: Cost) = Resource.entries.all { r -> (resources.firstOrNull { it.resource == r }?.amount ?: 0) >= c[r] }
@@ -52,16 +56,19 @@ fun buildProblem(p: PlayerState, rules: Rules, plot: Plot, type: BuildingType, l
     val b = rules.building(type)
     val hq = p.hq()
     val builds = p.timers.filter { it.kind == TimerKind.BUILD }
+    val hqBlocker = if (type == BuildingType.HQ) rules.hqBlocker(BuildingType.entries.associateWith { p.levelOf(it) }, level) else null
     return when {
         level > b.maxLevel -> tr("build.maxLevel")
         builds.any { it.plot == plot } -> tr("build.running")
-        type == BuildingType.HQ && p.levelOf(BuildingType.WALL) < level - 1 -> tr("build.needWall", level - 1)
+        hqBlocker != null -> tr("build.needBuilding", hqBlocker.first.label(), hqBlocker.second)
         type != BuildingType.HQ && level > hq -> tr("build.needHq", level)
         level == 1 && hq < b.unlockHq -> tr("build.needHq", b.unlockHq)
         level == 1 && plot.isResourcePlot && hq < rules.balance.resourcePlots.getValue(plot) -> tr("build.needHq", rules.balance.resourcePlots.getValue(plot))
         builds.size >= p.limits.buildQueues -> tr("build.queuesFull")
-        p.canAfford(rules.buildingCost(type, level)).not() -> tr("common.notEnough")
-        else -> null
+        p.canAfford(rules.buildingCost(type, level)) -> null
+        // Chests may fill the stock beyond the capacity, so this is only a hint for whoever cannot pay.
+        p.resources.any { rules.buildingCost(type, level)[it.resource] > it.capacity } -> tr("build.warehouseTooSmall")
+        else -> tr("common.notEnough")
     }
 }
 
@@ -72,10 +79,9 @@ class BuildingDialog(game: RuinbornGame, private val plot: Plot) : GameDialog(ga
     override fun build() {
         val p = state.player ?: return
         val rules = state.rules ?: return
-        val now = game.client.api.serverTime.now()
         val existing = p.buildings.firstOrNull { it.plot == plot }
         val timer = p.timers.firstOrNull { it.kind == TimerKind.BUILD && it.plot == plot }
-        val research = p.researchBonuses(rules).toMap()
+        val bonuses = p.bonuses(rules).toMap()
         titleLabel.setText(existing?.let { "${it.type.label()} · " + tr("common.level", it.level) } ?: plot.label())
 
         if (timer != null) {
@@ -87,15 +93,15 @@ class BuildingDialog(game: RuinbornGame, private val plot: Plot) : GameDialog(ga
             val types = if (plot.isResourcePlot) BuildingType.RESOURCE_TYPES else listOf(plot.fixedType!!)
             if (timer == null) {
                 section(tr("build.new"))
-                types.forEach { t -> buildOption(p, rules, t, 1, research, now) }
+                types.forEach { t -> buildOption(p, rules, t, 1, bonuses) }
             }
             return
         }
         content.add(ui.label(existing.type.let { tr("desc.${it.name}") }, "muted", wrap = true)).row()
-        content.add(ui.label(tr("build.current", effectText(rules, existing.type, existing.level, research)), wrap = true)).row()
+        content.add(ui.label(tr("build.current", effectText(rules, existing.type, existing.level, bonuses)), wrap = true)).row()
         if (existing.level < rules.building(existing.type).maxLevel) {
             section(tr("build.upgradeTo", existing.level + 1))
-            buildOption(p, rules, existing.type, existing.level + 1, research, now)
+            buildOption(p, rules, existing.type, existing.level + 1, bonuses)
         } else hint(tr("build.maxLevel"))
         // On to the building's functions
         val functions = Table()
@@ -121,15 +127,14 @@ class BuildingDialog(game: RuinbornGame, private val plot: Plot) : GameDialog(ga
         }
     }
 
-    private fun buildOption(p: PlayerState, rules: Rules, type: BuildingType, level: Int, research: Map<BonusKind, Double>, now: Long) {
+    private fun buildOption(p: PlayerState, rules: Rules, type: BuildingType, level: Int, bonuses: Map<BonusKind, Double>) {
         val row = ui.row()
         row.add(ui.icon(SpriteMap.buildingIcon(type), 48f)).size(48f).padRight(12f)
         val info = Table()
         info.add(ui.label(if (level == 1) type.label() else tr("build.upgradeTo", level), "bold", wrap = true)).growX().left().row()
-        info.add(ui.label(effectText(rules, type, level, research), "small", wrap = true)).growX().left().row()
+        info.add(ui.label(effectText(rules, type, level, bonuses), "small", wrap = true)).growX().left().row()
         val cost = rules.buildingCost(type, level)
-        val duration = rules.buildingTimeMs(type, level, p.speedBonus(rules, BonusKind.BUILD_SPEED, now))
-        info.add(ui.cost(cost, p.stock())).left().row()
+        val duration = rules.buildingTimeMs(type, level, p.speedBonus(rules, BonusKind.BUILD_SPEED))
         info.add(ui.label(tr("common.duration", Fmt.duration(duration)), "muted")).left().row()
         val problem = buildProblem(p, rules, plot, type, level)
         if (problem != null) info.add(ui.label(problem, "bad", wrap = true)).growX().left().row()
@@ -139,12 +144,17 @@ class BuildingDialog(game: RuinbornGame, private val plot: Plot) : GameDialog(ga
             game.confirmIf(stage, duration > MS_PER_HOUR, tr("confirm.long", Fmt.duration(duration))) {
                 game.client.command({ build(req) }) { if (it is bayern.kickner.ruinborn.client.net.ApiResult.Ok) close() }
             }
-        }).width(170f).height(70f)
+        }).width(170f).height(70f).row()
+        // Costs of late levels run into the millions and need the full width.
+        row.add(ui.cost(cost, p.stock())).colspan(3).left().padTop(6f)
         content.add(row).row()
     }
 }
 
 // ---------------------------------------------------------------- Training
+
+/** Eight tiers do not fit into one row on a phone. */
+private const val TIERS_PER_ROW = 4
 
 class TrainDialog(game: RuinbornGame, private val building: BuildingType) : GameDialog(game, building.label()) {
     private var tier = 1
@@ -155,7 +165,6 @@ class TrainDialog(game: RuinbornGame, private val building: BuildingType) : Game
         val rules = state.rules ?: return
         val unit = building.trains ?: return
         val level = p.levelOf(building)
-        val now = game.client.api.serverTime.now()
         if (level == 0) {
             hint(tr("train.notBuilt")); return
         }
@@ -176,7 +185,8 @@ class TrainDialog(game: RuinbornGame, private val building: BuildingType) : Game
             group.add(b)
             if (t == tier) b.isChecked = true
             b.onChange { if (isChecked && t != tier) { tier = t; refresh() } }
-            tiers.add(b).growX().height(60f).padRight(6f)
+            tiers.add(b).growX().uniformX().height(60f).padRight(6f).padBottom(6f)
+            if (t % TIERS_PER_ROW == 0) tiers.row()
         }
         content.add(tiers).row()
         if (maxTier < rules.balance.tiers.maxTier) hint(tr("train.nextTier", maxTier + 1, rules.tierUnlockLevel(maxTier + 1)))
@@ -196,7 +206,7 @@ class TrainDialog(game: RuinbornGame, private val building: BuildingType) : Game
             countLabel.setText(tr("train.count", Fmt.num(count), Fmt.num(orderSize)))
             costTable.clearChildren()
             costTable.add(ui.cost(rules.trainCost(unit, tier, count), p.stock()))
-            timeLabel.setText(tr("common.duration", Fmt.duration(rules.trainTimeMs(unit, tier, count, p.speedBonus(rules, BonusKind.TRAIN_SPEED, now)))))
+            timeLabel.setText(tr("common.duration", Fmt.duration(rules.trainTimeMs(unit, tier, count, p.speedBonus(rules, BonusKind.TRAIN_SPEED)))))
         }
         val slider = Slider(1f, orderSize.toFloat(), 1f, false, ui.skin).apply { value = count.toFloat() }
         slider.onChange { count = value.toInt(); updateInfo() }
@@ -222,7 +232,6 @@ class ResearchDialog(game: RuinbornGame) : GameDialog(game, tr("research.title")
     override fun build() {
         val p = state.player ?: return
         val rules = state.rules ?: return
-        val now = game.client.api.serverTime.now()
         val lab = p.levelOf(BuildingType.LAB)
         if (lab == 0) hint(tr("research.noLab", rules.building(BuildingType.LAB).unlockHq))
         val running = p.timers.firstOrNull { it.kind == TimerKind.RESEARCH }
@@ -233,19 +242,21 @@ class ResearchDialog(game: RuinbornGame) : GameDialog(game, tr("research.title")
         Tech.entries.forEach { tech ->
             val level = p.research.firstOrNull { it.tech == tech }?.level ?: 0
             val effects = rules.balance.research.techs.getValue(tech)
+            // Late levels count less (E-45), so show what the next level really adds.
+            val step = if (level >= rules.balance.research.lateFrom) rules.balance.late.bonusShare else 1.0
             val row = ui.row()
             row.add(ui.icon(IconSprite.RESEARCH, 44f)).size(44f).padRight(10f)
             val info = Table()
             info.add(ui.label(tech.label(), "bold", wrap = true)).growX().left().row()
             info.add(ui.label(tr("research.level", level, rules.balance.research.maxLevel), "accent")).left().row()
-            info.add(ui.label(tr("research.effect", bonusText(effects), bonusText(effects, level).ifBlank { "–" }), "small", wrap = true)).growX().left().row()
+            info.add(ui.label(tr("research.effect", bonusText(effects, step), bonusText(Bonuses.research(rules.balance, mapOf(tech to level)).toMap()).ifBlank { "–" }), "small", wrap = true)).growX().left().row()
             var enabled = false
+            var cost: Cost? = null
             if (level < rules.balance.research.maxLevel) {
                 val next = level + 1
                 val need = rules.labRequiredFor(next)
-                val cost = rules.researchCost(next)
-                info.add(ui.cost(cost, p.stock())).left().row()
-                info.add(ui.label(tr("common.duration", Fmt.duration(rules.researchTimeMs(next, p.speedBonus(rules, BonusKind.RESEARCH_SPEED, now)))), "muted")).left().row()
+                cost = rules.researchCost(next)
+                info.add(ui.label(tr("common.duration", Fmt.duration(rules.researchTimeMs(next, p.speedBonus(rules, BonusKind.RESEARCH_SPEED)))), "muted")).left().row()
                 if (lab < need) info.add(ui.label(tr("research.needLab", need), "bad", wrap = true)).growX().left().row()
                 enabled = lab >= need && running == null && p.canAfford(cost)
             }
@@ -253,7 +264,8 @@ class ResearchDialog(game: RuinbornGame) : GameDialog(game, tr("research.title")
             if (level < rules.balance.research.maxLevel) {
                 row.add(ui.button(tr("research.start"), enabled = enabled) {
                     game.client.command({ research(ResearchRequest(tech)) })
-                }).width(160f).height(64f)
+                }).width(160f).height(64f).row()
+                cost?.let { row.add(ui.cost(it, p.stock())).colspan(3).left().padTop(6f) }
             }
             content.add(row).row()
         }
@@ -268,7 +280,6 @@ class HospitalDialog(game: RuinbornGame) : GameDialog(game, tr("hospital.title")
     override fun build() {
         val p = state.player ?: return
         val rules = state.rules ?: return
-        val now = game.client.api.serverTime.now()
         val wounded = p.troops.filter { it.wounded > 0 }
         content.add(ui.label(tr("hospital.capacity", Fmt.num(wounded.sumOf { it.wounded }), Fmt.num(p.limits.hospitalCapacity)), "bold")).row()
         val running = p.timers.firstOrNull { it.kind == TimerKind.HEAL }
@@ -285,7 +296,7 @@ class HospitalDialog(game: RuinbornGame) : GameDialog(game, tr("hospital.title")
             val u = units()
             summary.setText(
                 if (u.isEmpty()) tr("hospital.none") else tr("hospital.summary", Fmt.num(u.sumOf { it.count }),
-                    Fmt.duration(rules.healTimeMs(u, p.speedBonus(rules, BonusKind.HEAL_SPEED, now)))),
+                    Fmt.duration(rules.healTimeMs(u, p.speedBonus(rules, BonusKind.HEAL_SPEED)))),
             )
         }
         wounded.forEach { t ->
@@ -330,7 +341,7 @@ class HeroesDialog(game: RuinbornGame) : GameDialog(game, tr("heroes.title")) {
             info.add(ui.label(h.hero.label() + if (h.unlocked) " · " + tr("common.level", h.level) else "", "bold", wrap = true)).growX().left().row()
             val per = rules.balance.heroes.heroes.getValue(h.hero).bonusPerLevel
             if (h.unlocked) {
-                info.add(ui.label(tr("heroes.bonus", bonusText(per, h.level)), "small", wrap = true)).growX().left().row()
+                info.add(ui.label(tr("heroes.bonus", bonusText(Bonuses.hero(rules.balance, h.hero, h.level).toMap())), "small", wrap = true)).growX().left().row()
                 if (h.level < rules.balance.heroes.maxLevel) {
                     info.add(ui.bar({ h.xp.toFloat() / h.xpNext.coerceAtLeast(1) }, Palette.info)).growX().height(10f).row()
                     info.add(ui.label(tr("heroes.xp", Fmt.num(h.xp), Fmt.num(h.xpNext)), "muted")).left().row()
@@ -364,28 +375,43 @@ class InventoryDialog(game: RuinbornGame) : GameDialog(game, tr("inventory.title
         if (p.items.isEmpty()) {
             empty(tr("inventory.empty")); return
         }
-        p.items.forEach { it ->
-            val item = it.item
-            val row = ui.row()
-            row.add(ui.icon(SpriteMap.item(item), 48f)).size(48f).padRight(12f)
-            val info = Table()
-            info.add(ui.label("${item.label()} × ${it.count}", "bold", wrap = true)).growX().left().row()
-            info.add(ui.label(itemDescription(rules, item), "small", wrap = true)).growX().left().row()
-            row.add(info).growX()
-            when {
-                item.isChest -> {
-                    row.add(ui.button(tr("inventory.use"), "secondary") { game.client.command({ useItem(ItemUseRequest(item, 1)) }) }).height(56f).padRight(6f)
-                    if (it.count > 1) row.add(ui.button(tr("inventory.useAll")) { game.client.command({ useItem(ItemUseRequest(item, it.count)) }) }).height(56f)
-                }
-                item.isShield -> row.add(ui.button(tr("inventory.use")) {
-                    ConfirmDialog(game, item.label(), tr("inventory.shieldConfirm")) { game.client.command({ useItem(ItemUseRequest(item, 1)) }) }.show(stage)
-                }).height(56f)
-                item.isHeroBook -> row.add(ui.button(tr("nav.heroes"), "secondary") { HeroesDialog(game).show(stage) }).height(56f)
-                item == ItemId.RELOCATE -> row.add(ui.button(tr("nav.map"), "secondary") { close(); game.showMap(); game.client.onToast(tr("inventory.relocateHint")) }).height(56f)
-                else -> {}
+        // Chests are grouped per resource, so the many sizes stay readable.
+        Resource.entries.forEach { res ->
+            val chests = p.items.filter { rules.balance.items.chests[it.item]?.resource == res && it.count > 0 }
+            if (chests.isEmpty()) return@forEach
+            val total = chests.sumOf { rules.balance.items.chests.getValue(it.item).amount * it.count }
+            section(tr("inventory.supplies", res.label(), Fmt.num(total)))
+            if (chests.sumOf { it.count } > 1) {
+                content.add(ui.button(tr("inventory.openAll")) { game.client.command({ openChests(OpenChestsRequest(res)) }) }).height(56f).row()
             }
-            content.add(row).row()
+            chests.sortedByDescending { it.item.ordinal }.forEach { itemRow(rules, it) }
         }
+        val others = p.items.filter { it.item.isChest.not() }
+        if (others.isNotEmpty() && others.size < p.items.size) section(tr("inventory.others"))
+        others.forEach { itemRow(rules, it) }
+    }
+
+    private fun itemRow(rules: Rules, it: ItemCount) {
+        val item = it.item
+        val row = ui.row()
+        row.add(ui.icon(SpriteMap.item(item), 48f)).size(48f).padRight(12f)
+        val info = Table()
+        info.add(ui.label("${item.label()} × ${it.count}", "bold", wrap = true)).growX().left().row()
+        info.add(ui.label(itemDescription(rules, item), "small", wrap = true)).growX().left().row()
+        row.add(info).growX()
+        when {
+            item.isChest -> {
+                row.add(ui.button(tr("inventory.use"), "secondary") { game.client.command({ useItem(ItemUseRequest(item, 1)) }) }).height(56f).padRight(6f)
+                if (it.count > 1) row.add(ui.button(tr("inventory.useAll")) { game.client.command({ useItem(ItemUseRequest(item, it.count)) }) }).height(56f)
+            }
+            item.isShield -> row.add(ui.button(tr("inventory.use")) {
+                ConfirmDialog(game, item.label(), tr("inventory.shieldConfirm")) { game.client.command({ useItem(ItemUseRequest(item, 1)) }) }.show(stage)
+            }).height(56f)
+            item.isHeroBook -> row.add(ui.button(tr("nav.heroes"), "secondary") { HeroesDialog(game).show(stage) }).height(56f)
+            item == ItemId.RELOCATE -> row.add(ui.button(tr("nav.map"), "secondary") { close(); game.showMap(); game.client.onToast(tr("inventory.relocateHint")) }).height(56f)
+            else -> {}
+        }
+        content.add(row).row()
     }
 }
 
@@ -455,6 +481,8 @@ class MoreDialog(game: RuinbornGame) : GameDialog(game, tr("nav.more")) {
         entry(IconSprite.TASK, tr("tasks.title")) { TasksDialog(game) }
         entry(IconSprite.RESEARCH, tr("research.title")) { ResearchDialog(game) }
         entry(IconSprite.TROPHY, tr("rankings.title")) { RankingsDialog(game) }
+        entry(IconSprite.GIFT, tr("shop.title")) { ShopDialog(game) }
+        entry(IconSprite.REPORT, tr("rules.title")) { RulesDialog(game) }
         entry(IconSprite.STAR, tr("profile.title")) { ProfileDialog(game, null) }
         entry(IconSprite.GEAR, tr("settings.title")) { SettingsDialog(game) }
     }

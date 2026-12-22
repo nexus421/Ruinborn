@@ -2,9 +2,9 @@ package bayern.kickner.ruinborn.shared.balance
 
 import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.AchievementKind
+import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
-import bayern.kickner.ruinborn.shared.model.ChestSize
 import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.HeroId
@@ -27,6 +27,9 @@ data class Balance(
     val start: StartBalance,
     val buildings: Map<BuildingType, BuildingBalance>,
     val resourcePlots: Map<Plot, Int>,
+    /** The HQ may be at most this many levels above every fixed building (E-46). */
+    val hqMaxGap: Int,
+    val late: LateBalance,
     val timers: TimersBalance,
     val research: ResearchBalance,
     val units: Map<UnitType, UnitBalance>,
@@ -43,7 +46,6 @@ data class Balance(
     val combat: CombatBalance,
     val scouting: ScoutingBalance,
     val protection: ProtectionBalance,
-    val catchup: CatchupBalance,
     val alliance: AllianceBalance,
     val rally: RallyBalance,
     val gifts: GiftsBalance,
@@ -54,6 +56,12 @@ data class Balance(
     val chat: ChatBalance,
     val reports: ReportsBalance,
     val rankings: RankingsBalance,
+    /** Items every account gets at the first daily reset of a calendar year (E-38). */
+    val yearStart: List<ItemCount>,
+    val allianceTech: AllianceTechBalance,
+    val badges: BadgesBalance,
+    val shop: List<ShopOffer>,
+    val outposts: OutpostsBalance,
 )
 
 /** Amount per resource. A list `[F, W, S]` in `balance.json`, an object in DTOs. */
@@ -67,6 +75,10 @@ data class Cost(val food: Long = 0, val wood: Long = 0, val steel: Long = 0) {
 
     operator fun plus(o: Cost) = Cost(food + o.food, wood + o.wood, steel + o.steel)
     operator fun times(n: Long) = Cost(food * n, wood * n, steel * n)
+
+    /** Multiplied by [factor], rounded down. */
+    fun scaled(factor: Double) = Cost((food * factor).toLong(), (wood * factor).toLong(), (steel * factor).toLong())
+
     val total: Long get() = food + wood + steel
     fun isZero() = food == 0L && wood == 0L && steel == 0L
 
@@ -108,6 +120,8 @@ data class BuildingBalance(
     val baseTimeSec: Double,
     val costGrowth: Double,
     val timeGrowth: Double,
+    /** From this level on values grow linearly ([LateBalance]). */
+    val lateFrom: Int,
     val maxLevel: Int,
     val unlockHq: Int,
     /** FARM, SAWMILL, STEEL_MILL: production per hour at level 1 and growth. */
@@ -136,6 +150,19 @@ data class BuildingBalance(
     val labOffset: Int? = null,
 )
 
+/** Linear growth per level above `lateFrom`, as a share of the value at `lateFrom` (E-45). */
+@Serializable
+data class LateBalance(
+    /** Building and research costs, warehouse capacity. */
+    val costPerLevel: Double,
+    /** Building and research time. */
+    val timePerLevel: Double,
+    /** Production, hospital capacity, hero experience needed. */
+    val yieldPerLevel: Double,
+    /** Share of a percentage bonus per level (research, heroes, wall). */
+    val bonusShare: Double,
+)
+
 @Serializable
 data class TimersBalance(
     val buildQueues: Int,
@@ -148,6 +175,8 @@ data class ResearchBalance(
     val costGrowth: Double,
     val baseTimeSec: Double,
     val timeGrowth: Double,
+    /** From this level on values grow linearly ([LateBalance]). */
+    val lateFrom: Int,
     val maxLevel: Int,
     val unlockHq: Int,
     /** Effect per research level. */
@@ -182,6 +211,8 @@ data class HospitalBalance(
 
 @Serializable
 data class HeroesBalance(
+    /** From this level on values grow linearly ([LateBalance]). */
+    val lateFrom: Int,
     val maxLevel: Int,
     val xpBase: Double,
     val xpGrowth: Double,
@@ -207,10 +238,15 @@ data class MapBalance(
     val zone2MaxR: Double,
 )
 
+/** Linear growth of monsters per level above [from], as a share of the value at [from] (E-50). */
+@Serializable
+data class MonsterLateBalance(val from: Int, val countPerLevel: Double, val statPerLevel: Double, val rewardPerLevel: Double, val xpPerLevel: Double)
+
 @Serializable
 data class ZombiesBalance(
     val minLevel: Int,
     val maxLevel: Int,
+    val late: MonsterLateBalance,
     val countBase: Double,
     val countGrowth: Double,
     val atkBase: Double,
@@ -222,18 +258,24 @@ data class ZombiesBalance(
     val steelShare: Double,
     val xpBase: Double,
     val xpGrowth: Double,
-    val dropChance: Double,
-    /** Drop per level range: the first entry with level ≤ maxLevel applies. */
-    val drops: List<LevelDrop>,
+    /** Lucky find: with this chance the chests are worth [luckyFactor] times as much (E-47). */
+    val luckyChance: Double,
+    val luckyFactor: Double,
+    /** Each entry is rolled on its own after a win (E-38, E-48). */
+    val drops: List<Drop>,
 )
 
 @Serializable
-data class LevelDrop(val maxLevel: Int, val item: ItemId)
+data class Drop(val item: ItemId, val chance: Double)
+
+@Serializable
+data class ItemCount(val item: ItemId, val count: Int = 1)
 
 @Serializable
 data class NestsBalance(
     val minLevel: Int,
     val maxLevel: Int,
+    val late: MonsterLateBalance,
     val countBase: Double,
     val countGrowth: Double,
     val atkBase: Double,
@@ -247,6 +289,9 @@ data class NestsBalance(
     val speedupsPerLevel: Int,
     val xpBase: Double,
     val xpGrowth: Double,
+    /** Shares in the common pot: one per participant, at most this many (E-47). */
+    val potMaxShares: Int,
+    val drops: List<Drop>,
 )
 
 @Serializable
@@ -258,12 +303,19 @@ data class FieldsBalance(
     val steelShare: Double,
     val rateBase: Double,
     val ratePerLevel: Double,
+    /** From this level on the rate grows by [lateRatePerLevel] of its value at this level. */
+    val lateFrom: Int,
+    val lateRatePerLevel: Double,
+    /** Level the best own farm, sawmill or steel mill needs per field level (E-49). Levels not listed are free for all. */
+    val minProductionLevel: Map<Int, Int>,
 )
 
 @Serializable
 data class SpawnBalance(
     val intervalSec: Long,
     val maxAttempts: Int,
+    /** Share of zombies, nests and fields that move to another tile of their zone at the daily reset (E-50). */
+    val nightlyMoveShare: Double,
     val zones: List<ZoneSpawn>,
 )
 
@@ -314,19 +366,23 @@ data class ProtectionBalance(
     val recoveryLosses: Int,
     val recoveryWindowHours: Double,
     val recoveryShieldHours: Double,
+    /** Days without login until the offline shield starts (E-37). */
     val inactivityDays: Double,
+    /** The offline shield ends this many days after the last login. */
+    val offlineShieldDays: Double,
+    /** Accounts are deleted this many days after the last login (or the end of a ban). */
+    val deleteAfterDays: Double,
+    val levelGap: LevelGapBalance,
 )
 
+/** Attack limit (E-36): below [openFromHq] the actor may be at most [maxAbove] HQ levels higher than the target. */
 @Serializable
-data class CatchupBalance(
-    val activeDays: Double,
-    val levelsBelowMedian: Int,
-    val bonuses: Map<BonusKind, Double>,
-)
+data class LevelGapBalance(val openFromHq: Int, val maxAbove: Int)
 
 @Serializable
 data class AllianceBalance(
-    val maxMembers: Int,
+    /** Places without alliance progress; the MEMBERS category adds more (E-39). */
+    val baseMembers: Int,
     val foundMinHq: Int,
     val joinMinHq: Int,
     val nameMinLength: Int,
@@ -370,14 +426,14 @@ data class ItemsBalance(
 data class ChestBalance(val resource: Resource, val amount: Long)
 
 /**
- * A reward: either a fixed item, a resource chest whose size depends on the HQ level when claimed
+ * A reward: either a fixed item, chests of one resource whose amount depends on the HQ level when claimed
  * (`chest`), or a cosmetic. The fields are optional because this is a union.
  */
 @Serializable
 data class Reward(
     val item: ItemId? = null,
     val chest: Resource? = null,
-    val chestSize: ChestSize? = null,
+    val chestAmount: Long? = null,
     val cosmetic: Cosmetic? = null,
     val count: Int = 1,
 )
@@ -385,15 +441,15 @@ data class Reward(
 @Serializable
 data class DailyBalance(
     val tasks: Map<DailyTask, DailyTaskBalance>,
-    /** Chest size by HQ level: the first entry with HQ ≤ maxHq applies. */
-    val chestSizes: List<ChestSizeByHq>,
+    /** Resources in a chest reward by HQ level: the first entry with HQ ≤ maxHq applies. */
+    val chestAmounts: List<ChestAmountByHq>,
 )
 
 @Serializable
 data class DailyTaskBalance(val target: Long, val rewards: List<Reward>)
 
 @Serializable
-data class ChestSizeByHq(val maxHq: Int, val size: ChestSize)
+data class ChestAmountByHq(val maxHq: Int, val amount: Long)
 
 @Serializable
 data class AchievementBalance(
@@ -429,4 +485,75 @@ data class RankingsBalance(
     val powerPerBuildingLevel: Long,
     val powerPerResearchLevel: Long,
     val powerPerHeroLevel: Long,
+)
+
+/** Alliance progress (concept section 9, E-39). */
+@Serializable
+data class AllianceTechBalance(
+    /** Donations per player and day over all categories. */
+    val donationsPerDay: Int,
+    val categories: Map<AllianceTech, AllianceTechCategory>,
+)
+
+@Serializable
+data class AllianceTechCategory(
+    val maxLevel: Int,
+    /** Donations needed from level L to L + 1, one entry per level. */
+    val donationsPerLevel: List<Int>,
+    /** Resources of one donation at level 0 as `[F, W, S]`. */
+    val cost: List<Long>,
+    val costGrowth: Double,
+    val bonusPerLevel: Map<BonusKind, Double> = emptyMap(),
+    val membersPerLevel: Int = 0,
+)
+
+/** Badges for supporting the alliance (E-40). */
+@Serializable
+data class BadgesBalance(
+    val perHelp: Long,
+    val perRally: Long,
+    val perReinforcement: Long,
+    val perDonation: Long,
+    /** Cap per player and day for badges from rallies and reinforcements, so tiny fights cannot farm them. */
+    val combatPerDay: Long,
+)
+
+/** One shop offer. [weeklyLimit] `null` means unlimited (E-40). */
+@Serializable
+data class ShopOffer(val item: ItemId, val price: Long, val weeklyLimit: Int? = null)
+
+/** Places on the map that alliances take, garrison and lose again (E-55). */
+@Serializable
+data class OutpostsBalance(
+    val sites: List<OutpostSite>,
+    val levels: Map<Int, OutpostLevel>,
+    /** So many outposts one alliance may hold. */
+    val maxPerAlliance: Int,
+    /** Garrison marches per outpost, one per player. */
+    val maxGarrison: Int,
+    /** Highest level of guards and hordes. */
+    val maxThreat: Int,
+    /** Whoever loses an outpost to the zombies cannot attack it for this long. */
+    val retakeHours: Double,
+    /** Daily window for rallies against outposts held by an alliance, in the server's time zone. */
+    val battleStartHour: Int,
+    val battleHours: Int,
+    /** Weekly horde: 1 = Monday to 7 = Sunday, hour in the server's time zone. */
+    val hordeDay: Int,
+    val hordeHour: Int,
+)
+
+@Serializable
+data class OutpostSite(val id: Int, val name: String, val x: Int, val y: Int, val level: Int, val bonus: Map<BonusKind, Double>)
+
+@Serializable
+data class OutpostLevel(
+    /** Territory: all tiles within this distance. */
+    val radius: Double,
+    /** Extra gather speed for members on fields inside the territory. */
+    val gatherBonus: Double,
+    /** Defence bonus of the garrison. */
+    val defenseBonus: Double,
+    /** Nest level of the guards and the first horde. */
+    val threat: Int,
 )

@@ -27,7 +27,7 @@ import org.jetbrains.exposed.v1.jdbc.update
 
 // ---------------------------------------------------------------- Zombies
 
-/** Attack on a zombie group. Rewards are granted immediately, without a load limit. */
+/** Attack on a zombie group. The loot goes into the inventory as supply chests, without a load limit (E-47). */
 fun Ctx.battleZombie(m: MarchRow, target: MapObjectRow): Boolean {
     val level = target.level
     val setup = BattleSetup(vsMonsters = true, wallBonus = 0.0)
@@ -37,16 +37,14 @@ fun Ctx.battleZombie(m: MarchRow, target: MapObjectRow): Boolean {
     val out = fight(setup)
     setMarchTroops(m.id, me.survivors)
     var rewards = Cost.ZERO
+    var lucky = false
     val drops = mutableListOf<ItemCount>()
     if (out.attackerWon) {
         val r = rules.zombieReward(level)
-        rewards = Cost(r.food, r.wood, r.steel)
-        credit(m.playerId, rewards)
+        lucky = random.nextDouble() < balance.zombies.luckyChance
+        rewards = giveChests(m.playerId, if (lucky) r.value.scaled(balance.zombies.luckyFactor) else r.value)
         awardXp(me, r.heroXp)
-        if (random.nextDouble() < balance.zombies.dropChance) {
-            addItem(m.playerId, r.drop, 1)
-            drops += ItemCount(r.drop, 1)
-        }
+        drops += rollDrops(m.playerId, balance.zombies.drops)
         val p = player(m.playerId)
         val maxLevel = maxOf(p.maxZombieLevel, level)
         val defeated = p.zombiesDefeated + 1
@@ -64,7 +62,7 @@ fun Ctx.battleZombie(m: MarchRow, target: MapObjectRow): Boolean {
     val report = BattleReport(
         at = now, x = target.x, y = target.y, marchKind = MarchKind.ATTACK, targetKind = MapObjectKind.ZOMBIE, targetLevel = level,
         isAttacker = true, won = out.attackerWon, attackerWon = out.attackerWon, fought = out.result.fought, rounds = out.result.rounds,
-        attackers = listOf(me.toReport()), defenders = out.defenders.map { it.toReport() }, drops = drops, rewards = rewards,
+        attackers = listOf(me.toReport()), defenders = out.defenders.map { it.toReport() }, drops = drops, rewards = rewards, lucky = lucky,
     )
     addReport(m.playerId, report, if (out.attackerWon) "Sieg gegen Zombies Stufe $level" else "Niederlage gegen Zombies Stufe $level")
     startReturn(m.id, target.x.toDouble(), target.y.toDouble())
@@ -90,6 +88,11 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
     val reinfFighters = reinforcements.map { marchFighter(it, reinforcement = true) }
     setup.defenders += reinfFighters
     val out = fight(setup)
+    if (out.result.fought) {
+        reinforcements.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perReinforcement) }
+        // Rally badges only when there was a real fight (E-40).
+        if (kind == MarchKind.RALLY) attackMarches.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perRally) }
+    }
 
     attackMarches.zip(attackers).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     reinforcements.zip(reinfFighters).forEach { (m, f) ->

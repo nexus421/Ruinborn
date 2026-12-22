@@ -1,31 +1,38 @@
 package bayern.kickner.ruinborn.server
 
+import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.engine.Ctx
+import bayern.kickner.ruinborn.server.engine.GameError
 import bayern.kickner.ruinborn.server.engine.ManualClock
 import bayern.kickner.ruinborn.server.engine.Res
+import bayern.kickner.ruinborn.server.engine.accountByName
 import bayern.kickner.ruinborn.server.engine.baseOf
 import bayern.kickner.ruinborn.server.engine.mapObjectAt
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.playerState
 import bayern.kickner.ruinborn.server.engine.register
 import bayern.kickner.ruinborn.server.engine.setBuilding
-import bayern.kickner.ruinborn.server.db.MapObjectT
+import bayern.kickner.ruinborn.server.log.Logging
 import bayern.kickner.ruinborn.shared.balance.Balance
 import bayern.kickner.ruinborn.shared.balance.BalanceCodec
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.model.BuildingType
+import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.Resource
+import java.io.File
+import java.nio.file.Files
+import java.time.Instant
+import kotlin.random.Random
+import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlinx.coroutines.runBlocking
 import kotnexlib.ResultOf2
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
-import java.io.File
-import java.nio.file.Files
-import java.time.Instant
-import kotlin.random.Random
+import org.jetbrains.exposed.v1.jdbc.update
 
 /** 01.10.2026 10:00 UTC, fixed start time of all tests. */
 val T0: Long = Instant.parse("2026-10-01T10:00:00Z").toEpochMilli()
@@ -42,6 +49,12 @@ fun testConfig(dir: File, gameSpeed: Double = 1.0, maxPlayers: Int = 50, devMode
     devMode = devMode,
     passwordIterations = 10,
 )
+
+/** Checks that a command was refused with exactly this [code]. */
+fun assertRefused(code: ErrorCode, r: Res<*>) {
+    assertIs<ResultOf2.Failure<*>>(r, "Fehler $code erwartet, war $r")
+    assertEquals(code, (r.value as GameError).code)
+}
 
 /**
  * Test world: real engine with a temporary SQLite file, controllable clock and fixed randomness.
@@ -92,6 +105,18 @@ class TestWorld(
     /** Sets building levels directly (test shortcut instead of hours of building). */
     fun setLevels(pid: Long, vararg levels: Pair<Plot, Int>) = run {
         levels.forEach { (plot, l) -> setBuilding(pid, plot, plot.fixedType ?: BuildingType.FARM, l) }
+    }
+
+    /** Sets every fixed building to [level], including HQ and wall. */
+    fun setFixedLevels(pid: Long, level: Int) = setLevels(pid, *Plot.entries.filter { it.isResourcePlot.not() }.map { it to level }.toTypedArray())
+
+    /** Moves a base to ([x], [y]) so that distances are known. Whatever stands there disappears. */
+    fun placeBase(pid: Long, x: Int, y: Int) = run {
+        mapObjectAt(x, y)?.let { o -> MapObjectT.deleteWhere { MapObjectT.id eq o.id } }
+        MapObjectT.update({ MapObjectT.id eq baseOf(pid)!!.id }) {
+            it[MapObjectT.x] = x
+            it[MapObjectT.y] = y
+        }
     }
 
     /** Creates a map object on a free spot near the base. */

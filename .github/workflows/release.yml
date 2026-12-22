@@ -1,0 +1,158 @@
+name: Release
+
+# Runs when a release is published on GitHub (concept section 16, E-32). The tag must be v + ruinborn.versionName
+# from gradle.properties (tag v1.2.0 needs ruinborn.versionName=1.2.0), otherwise nothing is built or attached.
+# Then it builds and tests everything and attaches, each with a <name>.sha256 file:
+#   ruinborn-server.jar, ruinborn.apk (signed), install.sh,
+#   ruinborn-linux.deb, ruinborn-linux.tar.gz, ruinborn-windows.msi, ruinborn-macos.dmg (desktop apps with Java).
+# The file names carry no version, so releases/latest/download/<name> always points at the newest release.
+#
+# One-time setup (repository secrets): RUINBORN_KEYSTORE_BASE64 (base64 of the .jks), RUINBORN_STORE_PASSWORD,
+# RUINBORN_KEY_ALIAS, RUINBORN_KEY_PASSWORD. Without them the release fails instead of shipping an unsigned APK.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Check that the tag matches the version
+        run: |
+          version="$(sed -n 's/^ruinborn\.versionName=//p' gradle.properties)"
+          if [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match v$version from gradle.properties"
+            exit 1
+          fi
+
+  server-and-android:
+    needs: check
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: corretto
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      - name: Check the signing secrets
+        env:
+          KEYSTORE: ${{ secrets.RUINBORN_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RUINBORN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RUINBORN_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RUINBORN_KEY_PASSWORD }}
+        run: |
+          missing=""
+          [ -n "$KEYSTORE" ] || missing="$missing RUINBORN_KEYSTORE_BASE64"
+          [ -n "$STORE_PASSWORD" ] || missing="$missing RUINBORN_STORE_PASSWORD"
+          [ -n "$KEY_ALIAS" ] || missing="$missing RUINBORN_KEY_ALIAS"
+          [ -n "$KEY_PASSWORD" ] || missing="$missing RUINBORN_KEY_PASSWORD"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing repository secrets:$missing (see docs/OPERATIONS.md, Releases)"
+            exit 1
+          fi
+
+      # compileSdk 37 is written as android-37.0 (E-25).
+      - name: Install Android platform 37
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platforms;android-37.0" > /dev/null
+
+      - name: Build and test
+        env:
+          KEYSTORE: ${{ secrets.RUINBORN_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.RUINBORN_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.RUINBORN_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.RUINBORN_KEY_PASSWORD }}
+        run: |
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/ruinborn.jks"
+          # Empty server URLs: release apps start with an empty server field (E-29).
+          ./gradlew build :server:buildFatJar :android:assembleRelease --no-daemon \
+            -Pruinborn.serverUrl= -Pruinborn.androidServerUrl= \
+            -Pruinborn.storeFile="$RUNNER_TEMP/ruinborn.jks" -Pruinborn.storePassword="$STORE_PASSWORD" \
+            -Pruinborn.keyAlias="$KEY_ALIAS" -Pruinborn.keyPassword="$KEY_PASSWORD"
+          rm -f "$RUNNER_TEMP/ruinborn.jks"
+
+      - name: Check the APK signature
+        run: |
+          apksigner="$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 -type d | sort -V | tail -n 1)/apksigner"
+          "$apksigner" verify android/build/outputs/apk/release/android-release.apk
+
+      - name: Test the install script in Debian 13 containers
+        env:
+          RUINBORN_TEST_JAR: server/build/libs/ruinborn-server.jar
+        run: deploy/test/run.sh
+
+      - name: Attach the files to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          cp server/build/libs/ruinborn-server.jar dist/ruinborn-server.jar
+          cp android/build/outputs/apk/release/android-release.apk dist/ruinborn.apk
+          cp deploy/install.sh dist/install.sh
+          cd dist
+          for f in ruinborn-server.jar ruinborn.apk install.sh; do sha256sum "$f" > "$f.sha256"; done
+          gh release upload "$GITHUB_REF_NAME" ./* --clobber --repo "$GITHUB_REPOSITORY"
+
+  desktop:
+    needs: check
+    strategy:
+      matrix:
+        include:
+          - os: ubuntu-latest
+            name: linux
+          - os: windows-latest
+            name: windows
+          - os: macos-latest
+            name: macos
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@b843ebf9b913146b38da2eaa7aeddf76074ae1ad # v6.1.0
+        with:
+          distribution: corretto
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+
+      # Packaging only works for the OS it runs on (jpackage). Empty server URL as in every release app.
+      - name: Package
+        run: ./gradlew :desktop:createDistributable :desktop:packageDistributionForCurrentOS --no-daemon -Pruinborn.serverUrl= -Pruinborn.skipAndroid
+
+      - name: Start the packaged app once (Linux)
+        if: matrix.name == 'linux'
+        run: |
+          sudo apt-get update -q && sudo apt-get install -y -q xvfb libgl1-mesa-dri > /dev/null
+          timeout 120 xvfb-run -a -s "-screen 0 1280x1024x24" desktop/build/compose/binaries/main/app/Ruinborn/bin/Ruinborn \
+            --profile ci --screenshot "$RUNNER_TEMP/start.png" --shot-delay 5
+          test -s "$RUNNER_TEMP/start.png"
+
+      - name: Attach the package to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir dist
+          out=desktop/build/compose/binaries/main
+          case "${{ matrix.name }}" in
+            linux)
+              cp "$out"/deb/*.deb dist/ruinborn-linux.deb
+              tar -czf dist/ruinborn-linux.tar.gz -C "$out/app" Ruinborn ;;
+            windows) cp "$out"/msi/*.msi dist/ruinborn-windows.msi ;;
+            macos) cp "$out"/dmg/*.dmg dist/ruinborn-macos.dmg ;;
+          esac
+          cd dist
+          for f in *; do
+            if command -v sha256sum > /dev/null; then sha256sum "$f" > "$f.sha256"; else shasum -a 256 "$f" > "$f.sha256"; fi
+          done
+          gh release upload "$GITHUB_REF_NAME" ./* --clobber --repo "$GITHUB_REPOSITORY"

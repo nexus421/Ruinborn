@@ -80,6 +80,9 @@ enum class BonusKind {
     ZOMBIE_ATK,
     ;
 
+    /** Counts in battle. */
+    val isCombat: Boolean get() = this in INFANTRY_ATK..ZOMBIE_ATK
+
     companion object {
         fun prod(r: Resource): BonusKind = when (r) {
             Resource.FOOD -> PROD_FOOD
@@ -105,10 +108,10 @@ enum class BonusKind {
 @Serializable
 enum class ItemId {
     SPEED_1M, SPEED_5M, SPEED_15M, SPEED_60M, SPEED_3H, SPEED_8H,
-    RES_FOOD_S, RES_FOOD_M, RES_FOOD_L,
-    RES_WOOD_S, RES_WOOD_M, RES_WOOD_L,
-    RES_STEEL_S, RES_STEEL_M, RES_STEEL_L,
-    SHIELD_8H, SHIELD_24H,
+    RES_FOOD_10, RES_FOOD_100, RES_FOOD_1K, RES_FOOD_10K, RES_FOOD_100K, RES_FOOD_1M,
+    RES_WOOD_10, RES_WOOD_100, RES_WOOD_1K, RES_WOOD_10K, RES_WOOD_100K, RES_WOOD_1M,
+    RES_STEEL_10, RES_STEEL_100, RES_STEEL_1K, RES_STEEL_10K, RES_STEEL_100K, RES_STEEL_1M,
+    SHIELD_1H, SHIELD_8H, SHIELD_24H, SHIELD_3D, SHIELD_7D,
     RELOCATE,
     HERO_XP_S, HERO_XP_L,
     ;
@@ -117,22 +120,7 @@ enum class ItemId {
     val isChest: Boolean get() = name.startsWith("RES_")
     val isShield: Boolean get() = name.startsWith("SHIELD_")
     val isHeroBook: Boolean get() = name.startsWith("HERO_XP_")
-
-    companion object {
-        /** Resource chest of one resource in size S, M or L. */
-        fun chest(resource: Resource, size: ChestSize): ItemId = valueOf("RES_${resource.shortId}_${size.name}")
-    }
 }
-
-@Serializable
-enum class ChestSize { S, M, L }
-
-private val Resource.shortId: String
-    get() = when (this) {
-        Resource.FOOD -> "FOOD"
-        Resource.WOOD -> "WOOD"
-        Resource.STEEL -> "STEEL"
-    }
 
 /** Daily tasks (section 10). BONUS is the daily bonus after 4 claimed tasks. */
 @Serializable
@@ -143,20 +131,24 @@ enum class DailyTask { ZOMBIE_HUNT, BUILDER, DRILL, GATHERER, COMRADE, BONUS }
 enum class AchievementId {
     HQ_2, FIRST_ZOMBIE, FIRST_GATHER, HQ_3, FIRST_RESEARCH, TRAIN_500, JOIN_ALLIANCE, HQ_5, ZOMBIE_5, SCOUT_PLAYER,
     RALLY_FIGHT, HQ_10, ZOMBIE_10, DEFENSE_WIN, NEST_3, HQ_15, ZOMBIE_15, ZOMBIES_200, ZOMBIE_20, HQ_20,
+    HQ_30, ZOMBIE_30, HQ_40, HQ_50, HQ_60, ZOMBIE_40, HQ_70, HQ_80, HQ_90, ZOMBIE_50, HQ_100,
+    OUTPOST,
 }
 
 /** What an achievement measures. */
 @Serializable
 enum class AchievementKind {
     HQ_LEVEL, ZOMBIE_WINS, ZOMBIE_LEVEL, GATHER_HOME, RESEARCH_DONE, UNITS_TRAINED, ALLIANCE_JOINED,
-    SCOUT_PLAYER, RALLY_FIGHT, DEFENSE_WIN, NEST_LEVEL,
+    SCOUT_PLAYER, RALLY_FIGHT, DEFENSE_WIN, NEST_LEVEL, OUTPOST_TAKEN,
 }
 
 /** Cosmetics without game stats: base skins and profile frames. */
 @Serializable
 enum class Cosmetic(val isSkin: Boolean) {
     SKIN_DEFAULT(true), SKIN_TIN(true), SKIN_FORT(true), SKIN_CITADEL(true),
+    SKIN_MINE(true), SKIN_EMERALD(true), SKIN_FROST(true), SKIN_OBSIDIAN(true), SKIN_CROWN(true),
     FRAME_DEFAULT(false), FRAME_BULWARK(false), FRAME_NEST(false), FRAME_PLAGUE(false), FRAME_LEGEND(false),
+    FRAME_STEEL(false), FRAME_EMBER(false), FRAME_STORM(false), FRAME_SLAYER(false), FRAME_WARLORD(false), FRAME_DOOM(false),
 }
 
 @Serializable
@@ -172,7 +164,7 @@ enum class JoinMode { OPEN, REQUEST }
 enum class TimerKind { BUILD, RESEARCH, TRAIN, HEAL }
 
 @Serializable
-enum class MarchKind { ATTACK, GATHER, SCOUT, REINFORCE, RALLY }
+enum class MarchKind { ATTACK, GATHER, SCOUT, REINFORCE, RALLY, GARRISON }
 
 @Serializable
 enum class MarchState { OUTBOUND, GATHERING, STATIONED, WAITING, RETURNING }
@@ -184,7 +176,7 @@ enum class RallyState { WAITING, MARCHING, DONE, CANCELLED }
 enum class ReportKind { BATTLE, SCOUT, GATHER, SYSTEM }
 
 @Serializable
-enum class MapObjectKind { BASE, ZOMBIE, NEST, FIELD }
+enum class MapObjectKind { BASE, ZOMBIE, NEST, FIELD, OUTPOST }
 
 /** Error codes with HTTP status (section 15). */
 @Serializable
@@ -192,7 +184,7 @@ enum class ErrorCode(val httpStatus: Int) {
     VALIDATION(400), INVALID_INVITE(400),
     NOT_ENOUGH_RESOURCES(409), NOT_ENOUGH_ITEMS(409), NOT_ENOUGH_TROOPS(409), QUEUE_FULL(409),
     REQUIREMENT_NOT_MET(409), MAX_LEVEL(409), HERO_BUSY(409), MARCH_LIMIT(409), MARCH_SIZE(409),
-    TARGET_INVALID(409), TARGET_SHIELDED(409), ZOMBIE_LEVEL_LOCKED(409), ALLIANCE_FULL(409),
+    TARGET_INVALID(409), TARGET_SHIELDED(409), LEVEL_GAP(409), ZOMBIE_LEVEL_LOCKED(409), ALLIANCE_FULL(409),
     ALREADY_IN_ALLIANCE(409), NOT_IN_ALLIANCE(409), ALLIANCE_BLOCKED(409), NAME_TAKEN(409), SERVER_FULL(409),
     UNAUTHORIZED(401),
     FORBIDDEN(403), BANNED(403), MUTED(403),
@@ -201,3 +193,7 @@ enum class ErrorCode(val httpStatus: Int) {
     RATE_LIMITED(429),
     INTERNAL(500),
 }
+
+/** Categories of alliance progress (concept section 9, E-39). */
+@Serializable
+enum class AllianceTech { MEMBERS, GATHER, PRODUCTION, ATTACK, DEFENSE }

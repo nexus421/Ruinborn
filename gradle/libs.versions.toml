@@ -13,8 +13,11 @@ lwjgl3 = "3.4.3"
 ktx = "1.14.2-rc2"
 klogger = "0.2.0"
 kotnexlib = "4.4.1"
-# Android: AGP 9.1.0, the newest version IntelliJ IDEA supports (E-25). compileSdk/targetSdk 37 (see android/build.gradle.kts), minSdk 26 (concept).
+# Android: AGP 9.1.0, the newest version IntelliJ IDEA supports (E-25). compileSdk 37, targetSdk 36 (see android/build.gradle.kts, E-54), minSdk 26 (concept).
 agp = "9.1.0"
+# Compose Multiplatform Gradle plugin, only for packaging the desktop app with a bundled runtime (jpackage/jlink,
+# E-32). No Compose UI is used. Newest stable on 21.12.2026.
+compose = "1.13.0"
 
 [libraries]
 serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "serialization" }
@@ -68,3 +71,5 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 ktor = { id = "io.ktor.plugin", version.ref = "ktor" }
 android-application = { id = "com.android.application", version.ref = "agp" }
+compose-multiplatform = { id = "org.jetbrains.compose", version.ref = "compose" }
+kotlin-compose = { id = "org.jetbrains.kotlin.plugin.compose", version.ref = "kotlin" }
