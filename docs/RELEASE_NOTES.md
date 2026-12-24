@@ -1,11 +1,11 @@
 # Release notes
 
-## 1.0.0
+## 0.1.0
 
 **Wichtig:** Datenbanken aus Vorabversionen sind nicht kompatibel. Server neu aufsetzen: Dienst stoppen,
 `/var/lib/ruinborn/ruinborn.db*` und `/var/lib/ruinborn/balance.json` löschen (bzw. `dev/data/` lokal), neu starten. Eigene
 Änderungen an der `balance.json` vorher sichern: Die Datei enthält ab jetzt nur noch die eigenen Werte, siehe
-`docs/OPERATIONS.md`. Ab 1.0.0 gibt es Migrationen.
+`docs/OPERATIONS.md`. Ab 0.1.0 gibt es Migrationen.
 
 Neu:
 

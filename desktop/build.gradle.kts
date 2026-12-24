@@ -22,6 +22,7 @@ dependencies {
 }
 
 val versionName = providers.gradleProperty("ruinborn.versionName").get()
+val versionCode = rootProject.extra["ruinbornVersionCode"] as Int
 
 compose.desktop {
     application {
@@ -56,6 +57,8 @@ compose.desktop {
             macOS {
                 iconFile.set(file("icons/ruinborn.icns"))
                 bundleID = "bayern.kickner.ruinborn"
+                // jpackage refuses macOS versions that start with 0 (0.1.0). The versionCode is never 0 and always grows.
+                packageVersion = versionCode.toString()
             }
         }
     }

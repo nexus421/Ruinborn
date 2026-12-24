@@ -1111,7 +1111,7 @@ Der Server läuft als Fat-JAR mit systemd auf einem Debian-13-Rechner hinter ein
 
 **Version**
 
-Die Version steht einmal in `gradle.properties` (`ruinborn.versionName`, Format `MAJOR.MINOR.PATCH`, MINOR und PATCH höchstens 99). Der `versionCode` wird daraus berechnet: MAJOR × 10000 + MINOR × 100 + PATCH, also 1.0.0 → 10000. Android, Desktop-Client und Server nutzen denselben Wert.
+Die Version steht einmal in `gradle.properties` (`ruinborn.versionName`, Format `MAJOR.MINOR.PATCH`, MINOR und PATCH höchstens 99). Der `versionCode` wird daraus berechnet: MAJOR × 10000 + MINOR × 100 + PATCH, also 0.1.0 → 100. Android, Desktop-Client und Server nutzen denselben Wert. Das macOS-Paket trägt den `versionCode` als Version, weil macOS keine Version zulässt, die mit 0 beginnt. Das erste Release ist 0.1.0.
 
 **Release**
 
@@ -1407,7 +1407,7 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern E-01 bis E-53
 | 1, 8, 11 | `/gift` an alle Spieler; `/shield` entfällt, Admins geben Einzelnen nichts mehr (E-41). |
 | 2, 8, 9 | Neulingsschutz 7 Tage oder bis HQ 10, Allianzen starten mit 5 Plätzen (E-42). |
 | 11, 12, 15, 16 | Serverregeln: Datei `rulesPath`, Bestätigung bei der Registrierung, lesbar in der App (E-43). |
-| 14 | Neue Spalten und Tabellen direkt in `V001__init.sql`, keine Migration vor Version 1.0; Datenbanken aus Vorabversionen sind nicht kompatibel (E-44). |
+| 14 | Neue Spalten und Tabellen direkt in `V001__init.sql`, keine Migration vor dem ersten Release 0.1.0; Datenbanken aus Vorabversionen sind nicht kompatibel (E-44). |
 | 5, 8, 10 | Nach der Abschlussprüfung: Jeder Befehl zählt als Aktivität, eine eigene PvP-Aktion beendet auch den Offline-Schild (E-11, E-17); `/unban` startet die 120 Tage neu (E-37); Abzeichen aus Sammelangriffen nur nach echtem Kampf, Kampf-Abzeichen höchstens 50 pro Tag (E-40). |
 
 **Änderungen vom 22.12.2026: Langes Spiel** (E-45 bis E-53)

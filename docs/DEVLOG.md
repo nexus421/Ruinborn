@@ -388,6 +388,12 @@ implementer; the spec lists them. Table `outpost` and column `rally.versus_allia
 - The validator now also refuses invalid start troops, start items and a missing HQ at the start, and non-positive effects of
   barracks, laboratory, rally point and alliance center, relocation levels and chest amounts.
 
+## 19. First release is 0.1.0 (24.12.2026)
+
+- `ruinborn.versionName` 0.1.0 instead of 1.0.0, `versionCode` 100. Migrations start after 0.1.0 (E-44).
+- `jpackage` (JDK 25) refuses macOS versions that start with 0 and the Compose plugin passes the version on unchecked, so
+  the macOS package carries the `versionCode` (E-31). Only the release workflow can prove it, there is no Mac here.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch the strength of hordes and
