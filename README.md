@@ -9,7 +9,7 @@ in the evening and hold them against the weekly horde.
 
 ## Status
 
-Version 1 is implemented and playable. The desktop client was developed and tested on Linux. The Android app has only
+The first version is implemented and playable. The desktop client was developed and tested on Linux. The Android app has only
 been tested in the emulator so far. Balancing still needs real play data.
 
 The game is in German only for now. Code, comments and documentation are in English. The
@@ -86,7 +86,7 @@ deployment, releases and admin commands are described in [docs/OPERATIONS.md](do
 
 ## Tests
 
-`./gradlew build` runs 349 tests. The server tests use the real engine with a temporary SQLite file and a controllable
+`./gradlew build` runs 355 tests. The server tests use the real engine with a temporary SQLite file and a controllable
 clock. One of them plays random games and checks the basic rules after every step. `./gradlew :server:runSim` runs a balancing simulation over 60 days and writes `sim-result.csv`.
 `python3 tools/balance/longrun.py` estimates in seconds how many years the way to HQ 100 takes.
 

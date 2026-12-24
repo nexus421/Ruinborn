@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.client.dialog
 
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.state.GameState
+import bayern.kickner.ruinborn.client.ui.DialogSpace
 import bayern.kickner.ruinborn.client.ui.Ui
 import bayern.kickner.ruinborn.client.ui.tr
 import com.badlogic.gdx.Gdx
@@ -95,16 +96,15 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
      * once wrapping texts know their width, so lay out with maximum height first, then measure.
      */
     fun layoutIn(stage: Stage) {
-        val keyboard = game.keyboardTop(stage)
-        val maxH = if (keyboard > 0f) (stage.height - keyboard - 90f).coerceAtLeast(220f) else stage.height - 300f
-        setSize(stage.width - 32f, maxH)
+        val space = DialogSpace.of(stage.height, game.keyboardTop(stage), game.safeArea(stage))
+        setSize(stage.width - 32f, space.maxHeight)
         validate()
         content.width = scroll.width
         content.invalidate()
         content.validate()
         val wanted = content.prefHeight + padTop + padBottom + 8f
-        height = wanted.coerceIn(220f, maxH)
-        setPosition((stage.width - width) / 2, (stage.height + keyboard - height) / 2 + 10f)
+        height = wanted.coerceIn(DialogSpace.MIN_HEIGHT, space.maxHeight)
+        setPosition((stage.width - width) / 2, space.centerY - height / 2)
         invalidateHierarchy()
         validate()
     }

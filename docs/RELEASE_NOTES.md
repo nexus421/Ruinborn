@@ -1,33 +1,46 @@
 # Release notes
 
+## 0.1.1
+
+- The top and bottom bar, dialogs and the login form are no longer cut off by rounded display corners or the camera cutout.
+
 ## 0.1.0
 
-**Wichtig:** Datenbanken aus Vorabversionen sind nicht kompatibel. Server neu aufsetzen: Dienst stoppen,
-`/var/lib/ruinborn/ruinborn.db*` und `/var/lib/ruinborn/balance.json` löschen (bzw. `dev/data/` lokal), neu starten. Eigene
-Änderungen an der `balance.json` vorher sichern: Die Datei enthält ab jetzt nur noch die eigenen Werte, siehe
-`docs/OPERATIONS.md`. Ab 0.1.0 gibt es Migrationen.
+The first release of Ruinborn, a base building and strategy game in a world full of zombies. You play on a private
+server with up to 50 friends. There are no in-app purchases. The game itself is in German only for now.
 
-Neu:
+**The game**
 
-- Releases mit Server, signierter Android-App, Desktop-Apps für Linux, Windows und macOS (mit eingebautem Java) und
-  `install.sh`, das einen Server auf Debian 13 mit einem Befehl einrichtet und aktualisiert.
-- `balance.json` enthält nur noch eigene Änderungen. Neue Standardwerte kommen mit jedem Update von selbst an.
-- Die Server-Adresse gibt man in der App ein. Eine App funktioniert mit jedem Server.
-- Der Server antwortet nur seinem Reverse Proxy und liest die Besucher-IP sicher aus.
-- Angriffsgrenze bis HQ 15, Offline-Schild nach 7 Tagen (fällt nach 60), Löschung inaktiver Konten nach 120 Tagen.
-- Neue Schilde (1 h, 3 Tage, 7 Tage), seltene Schild-Drops, zwei 7-Tage-Schilde zum Jahresanfang.
-- Allianz-Fortschritt durch Spenden: bis 10 Plätze und Boni für Sammeln, Produktion, Angriff und Verteidigung.
-- Ehrenabzeichen für Allianz-Unterstützung und ein Shop.
-- Serverregeln, die bei der Registrierung bestätigt werden.
-- Admins können allen Spielern gleichzeitig etwas schenken (`/gift`); `/shield` entfällt.
-- Neulingsschutz 7 Tage oder bis HQ 10, Allianzen starten mit 5 Plätzen. Einen Aufholbonus gibt es nicht mehr.
-- Ausbau bis HQ 100 (geschätzt fünf Jahre oder mehr für normale Spieler), Forschung bis 50, Helden bis 100, Truppen T6 bis T8.
-- Der HQ-Ausbau verlangt, dass kein festes Gebäude mehr als 5 Stufen zurückliegt.
-- Zombies (bis Stufe 50) und Nester (bis Stufe 10) geben Vorratskisten statt direkter Rohstoffe. Verbündete teilen die
-  Beute eines Nests nach Kampfkraft. Monster geben fast nur noch kleine Beschleuniger.
-- Ressourcenfelder bis Stufe 10. Ab Stufe 5 braucht man selbst eine starke Produktion derselben Ressource.
-- Allianz-Gebiete: neun Außenposten mit Bonus für die ganze Allianz. Zombies halten sie zuerst, danach kämpfen Allianzen
-  täglich zwischen 18 und 21 Uhr darum. Sonntags um 12 Uhr greifen Horden an, die mit jeder Abwehr stärker werden.
-- Mehr Umzugsgutscheine: für HQ 10, HQ 15 und die erste Eroberung eines Außenpostens sowie einmal pro Woche im Shop.
-- Meilensteine alle 10 HQ-Stufen mit neuen Skins und Profilrahmen. Schwache Zombies sterben nicht mehr aus, und
-  nachts wandern Zombies und Felder. So bleibt auch auf kleinen Servern immer etwas in Reichweite.
+- **Base:** Build your base up to HQ level 100 and research 15 technologies.
+- **Army:** Train infantry, vehicles and shooters in 8 tiers and lead them into battle with 5 heroes.
+- **World map:** Fight zombies and nests, gather resources and attack other players.
+- **Alliances:** Help each other build, start rallies, reinforce your bases and unlock bonuses with donations.
+- **Outposts:** Nine outposts give the whole alliance a bonus. Alliances fight over them between 18:00 and 21:00, and a
+  horde attacks every Sunday at 12:00.
+- **Fair play:** New players are protected for up to 7 days. Much stronger players cannot attack small bases. If you stay
+  away for longer, your base gets a shield automatically.
+
+**Play**
+
+You need the address of a server and an invite code. Download the app for your device, enter the address on the login
+screen and register.
+
+| Device | File |
+| --- | --- |
+| Android | `ruinborn.apk` |
+| Windows | `ruinborn-windows.msi` |
+| macOS (Apple Silicon) | `ruinborn-macos.dmg` |
+| Linux | `ruinborn-linux.deb` or `ruinborn-linux.tar.gz` |
+
+The desktop apps are not signed, so Windows and macOS show a warning at the first start. The
+[README](https://github.com/nexus421/Ruinborn#play) explains what to do.
+
+**Host your own server**
+
+`install.sh` sets up a server on Debian 13 and updates it later. Java 25 and a reverse proxy with TLS must already be
+set up. See [OPERATIONS.md](https://github.com/nexus421/Ruinborn/blob/master/docs/OPERATIONS.md).
+
+**Good to know**
+
+This is an early version. Android has only been tested in the emulator so far, and the Windows and macOS packages have not
+been tested at all. Balancing is based on simulations and will change with real players.

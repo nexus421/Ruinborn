@@ -7,7 +7,9 @@ import bayern.kickner.ruinborn.client.screen.BaseScreen
 import bayern.kickner.ruinborn.client.screen.LoginScreen
 import bayern.kickner.ruinborn.client.screen.MapScreen
 import bayern.kickner.ruinborn.client.screen.UiScreen
+import bayern.kickner.ruinborn.client.ui.DisplayEdges
 import bayern.kickner.ruinborn.client.ui.Palette
+import bayern.kickner.ruinborn.client.ui.SafeArea
 import bayern.kickner.ruinborn.client.ui.Ui
 import bayern.kickner.ruinborn.shared.Log
 import com.badlogic.gdx.Application
@@ -44,6 +46,8 @@ data class LaunchOptions(
     val screenshot: String? = null,
     val screenshotDelaySec: Float = 4f,
     val exitAfterScreenshot: Boolean = true,
+    /** Simulated cutout and rounded corners (desktop `--edges`), for visual checks. */
+    val displayEdges: DisplayEdges = DisplayEdges(),
 )
 
 /** Server and token in the libGDX preferences `ruinborn` (concept section 12, E-29). */
@@ -90,6 +94,14 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
 
     /** Upper edge of the on-screen keyboard in units of [stage], 0 while it is closed. */
     fun keyboardTop(stage: Stage): Float = stage.height * keyboardHeight / Gdx.graphics.height.coerceAtLeast(1)
+
+    /** Hidden display edges. Set by the Android launcher on its UI thread, screens pick it up with the next frame. */
+    @Volatile
+    var displayEdges: DisplayEdges = options.displayEdges
+
+    /** Distance bars and dialogs keep to the display edges, in units of [stage]. */
+    fun safeArea(stage: Stage): SafeArea = SafeArea.of(displayEdges, stage.height / Gdx.graphics.height.coerceAtLeast(1))
+
     private var elapsed = 0f
     private var shotDone = false
 

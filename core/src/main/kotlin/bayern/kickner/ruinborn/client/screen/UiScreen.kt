@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.client.screen
 
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.ui.Palette
+import bayern.kickner.ruinborn.client.ui.SafeArea
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.InputMultiplexer
 import com.badlogic.gdx.InputProcessor
@@ -51,7 +52,18 @@ abstract class UiScreen(val game: RuinbornGame) : KtxScreen {
         game.openDialogs.toList().filter { it.stage == stage }.forEach { it.layoutIn(stage) }
     }
 
+    private var safeArea: SafeArea? = null
+
+    /** Keeps bars and forms away from cutouts and rounded corners. Called before the first frame and on every change. */
+    protected open fun onSafeArea(safe: SafeArea) {}
+
     protected fun drawStage(delta: Float) {
+        val safe = game.safeArea(stage)
+        if (safe != safeArea) {
+            safeArea = safe
+            onSafeArea(safe)
+            game.openDialogs.toList().filter { it.stage == stage }.forEach { it.layoutIn(stage) }
+        }
         stage.act(delta)
         stage.viewport.apply()
         stage.draw()

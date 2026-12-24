@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.client.screen
 
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.ui.Hud
+import bayern.kickner.ruinborn.client.ui.SafeArea
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.InputAdapter
 import com.badlogic.gdx.graphics.OrthographicCamera
@@ -68,6 +69,8 @@ abstract class WorldScreen(game: RuinbornGame, onMap: Boolean) : UiScreen(game) 
     abstract fun renderWorld()
 
     open fun clampCamera() {}
+
+    override fun onSafeArea(safe: SafeArea) = hud.setSafeArea(safe)
 
     override fun show() {
         super.show()

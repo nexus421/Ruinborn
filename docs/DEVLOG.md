@@ -394,6 +394,13 @@ implementer; the spec lists them. Table `outpost` and column `rally.versus_allia
 - `jpackage` (JDK 25) refuses macOS versions that start with 0 and the Compose plugin passes the version on unchecked, so
   the macOS package carries the `versionCode` (E-31). Only the release workflow can prove it, there is no Mac here.
 
+## 20. Display edges (24.12.2026)
+
+- First test on a real phone: rounded corners cut off parts of the top and bottom bar. libGDX only knows cutouts and the app
+  used neither. `SafeArea` computes the smallest margin at which the rounded bars fit into the display corners (E-60).
+- Desktop option `--edges CUTOUT:CORNER` simulates such a display for screenshots.
+- Version 0.1.1.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch the strength of hordes and

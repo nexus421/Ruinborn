@@ -235,6 +235,11 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         }
     }
 
+    /** The bars start inside the safe area, base and map still fill the whole display behind them. */
+    fun setSafeArea(safe: SafeArea) {
+        root.pad(safe.top, safe.side, safe.bottom, safe.side).invalidate()
+    }
+
     fun setVisible(v: Boolean) {
         root.isVisible = v
     }

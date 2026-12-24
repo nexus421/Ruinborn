@@ -266,7 +266,7 @@ Durations: `30m`, `12h`, `7d` or `perm`. Every admin action is written to the au
 - Desktop launch options: `--server URL` (preset of the server field), `--profile NAME` (own preferences, for several
   clients), `--login NAME:PASSWORD`, `--register INVITE_CODE` (with `--login`), `--screen map`, `--dialog NAME` (e.g.
   `research`, `alliance`, `tile:24:79`, `march:28:89:GATHER`, `lastreport`), `--screenshot FILE.png` with
-  `--shot-delay SECONDS`, `--size 540x960`. Via Gradle: `./gradlew :lwjgl3:run -Pruinborn.args="--profile a"`.
+  `--shot-delay SECONDS`, `--size 540x960`, `--edges 75:65` (simulated camera cutout and corner radius in pixels). Via Gradle: `./gradlew :lwjgl3:run -Pruinborn.args="--profile a"`.
 - Several clients at the same time (one profile per window):
 
   ```bash

@@ -715,6 +715,7 @@ Der Client ist eine LibGDX-App im Hochformat mit drei Screens und scene2d-Dialog
 - Paket `bayern.kickner.ruinborn`, minSdk 26 (Android 8.0), compileSdk 37 (verlangt OkHttp), targetSdk 36; einzige Berechtigung android.permission.INTERNET. Mit targetSdk 37 sperrt Android 17 Server im eigenen Netz, bis der Spieler eine Berechtigung erteilt.
 - Öffnet sich die Bildschirmtastatur, rücken Dialoge und das Anmeldeformular über sie, damit Eingabefeld und Knopf sichtbar bleiben.
 - Hochformat, virtuelle Auflösung 720 × 1280 mit `ExtendViewport`.
+- Kopf- und Fußleiste, Banner, Dialoge und Anmeldeformular halten Abstand zu Kameraaussparung und abgerundeten Displayecken. Basis und Karte füllen weiter das ganze Display.
 - Desktop-Start (LWJGL3) mit Fenster 540 × 960 zum Testen unter Linux.
 - Die Server-Adresse gibt der Spieler bei der Anmeldung ein (`https://…`; `http://` nur für `localhost`, `127.0.0.1` und `10.0.2.2` zum Testen). Die App merkt sich die zuletzt genutzte Adresse. Der Sitzungstoken gehört zu genau diesem Server: Wechselt der Spieler den Server, wird der Token vor der ersten Anfrage verworfen. So funktioniert eine App mit jedem Server.
 - Alle Texte stehen deutsch in `assets/i18n/strings.properties` und werden über `I18NBundle` geladen.
@@ -1438,3 +1439,9 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern E-01 bis E-53
 | Abschnitt | Änderung |
 | --- | --- |
 | 13 | `balance.json` auf dem Server enthält nur noch die eigenen Änderungen des Betreibers, der Rest kommt aus dem Programm (E-59, ändert E-06). |
+
+**Änderungen vom 24.12.2026: Displayränder** (E-60)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 12 | Bedienelemente halten Abstand zu Kameraaussparung und abgerundeten Displayecken (E-60). |

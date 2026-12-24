@@ -17,6 +17,7 @@ import bayern.kickner.ruinborn.client.render.gfx.drawBuilding
 import bayern.kickner.ruinborn.client.render.gfx.drawTile
 import bayern.kickner.ruinborn.client.render.gfx.drawUnit
 import bayern.kickner.ruinborn.client.ui.Palette
+import bayern.kickner.ruinborn.client.ui.SafeArea
 import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.rules.Validation
 import com.badlogic.gdx.graphics.OrthographicCamera
@@ -220,6 +221,10 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
         val panelBottom = panel.localToStageCoordinates(Vector2()).y - root.y
         root.y = if (game.keyboardHeight > 0) (game.keyboardTop(stage) + 10f - panelBottom).coerceAtLeast(0f) else 0f
         drawStage(delta)
+    }
+
+    override fun onSafeArea(safe: SafeArea) {
+        root.padTop(maxOf(110f, safe.top + 40f)).invalidate()
     }
 
     override fun resize(width: Int, height: Int) {

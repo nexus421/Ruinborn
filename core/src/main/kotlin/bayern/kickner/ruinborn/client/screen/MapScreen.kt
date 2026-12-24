@@ -6,6 +6,7 @@ import bayern.kickner.ruinborn.client.dialog.openStartDialog
 import bayern.kickner.ruinborn.client.render.MapRenderer
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
+import bayern.kickner.ruinborn.client.ui.SafeArea
 import bayern.kickner.ruinborn.client.ui.tr
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import kotlinx.coroutines.launch
@@ -19,10 +20,16 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
     override val minZoom = 0.5f
     override val maxZoom = 3.0f
 
+    private val overlay = Table().apply { setFillParent(true); bottom().right() }
+
     init {
-        val overlay = Table().apply { setFillParent(true); bottom().right().padBottom(150f).padRight(16f) }
         overlay.add(game.ui.iconButton(IconSprite.BASE, tr("map.center"), size = 48f) { centerOnBase() })
         stage.addActor(overlay)
+    }
+
+    override fun onSafeArea(safe: SafeArea) {
+        super.onSafeArea(safe)
+        overlay.padBottom(150f + safe.bottom).padRight(16f + safe.side).invalidate()
     }
 
     override fun show() {
