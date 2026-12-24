@@ -58,9 +58,9 @@
     }
   },
   "units": {
-    "INFANTRY": { "atk": 10, "def": 12, "hp": 100, "load": 12, "secPerTile": 30, "cost": [30, 20, 5],  "trainSec": 10 },
-    "VEHICLE":  { "atk": 12, "def": 10, "hp": 120, "load": 8,  "secPerTile": 20, "cost": [20, 30, 10], "trainSec": 12 },
-    "SHOOTER":  { "atk": 14, "def": 8,  "hp": 80,  "load": 10, "secPerTile": 25, "cost": [25, 25, 5],  "trainSec": 11 }
+    "INFANTRY": { "atk": 10, "def": 12, "hp": 100, "load": 12, "secPerTile": 5, "cost": [30, 20, 5],  "trainSec": 10 },
+    "VEHICLE":  { "atk": 12, "def": 10, "hp": 120, "load": 8,  "secPerTile": 3, "cost": [20, 30, 10], "trainSec": 12 },
+    "SHOOTER":  { "atk": 14, "def": 8,  "hp": 80,  "load": 10, "secPerTile": 4, "cost": [25, 25, 5],  "trainSec": 11 }
   },
   "tiers": { "maxTier": 8, "statGrowth": 1.6, "loadGrowth": 1.3, "trainGrowth": 1.4, "unlockLevels": [1, 5, 9, 13, 17, 35, 60, 90] },
   "hospital": { "healCostShare": 0.5, "healTimeShare": 0.3 },
@@ -127,7 +127,7 @@
     "counters": { "INFANTRY": "SHOOTER", "SHOOTER": "VEHICLE", "VEHICLE": "INFANTRY" },
     "hospitalOrder": [ "INFANTRY", "VEHICLE", "SHOOTER" ]
   },
-  "scouting": { "foodCost": 500, "secPerTile": 10 },
+  "scouting": { "foodCost": 500, "secPerTile": 2 },
   "protection": {
     "newbieHours": 168, "newbieEndsAtHq": 10, "recoveryLosses": 3, "recoveryWindowHours": 12, "recoveryShieldHours": 4,
     "inactivityDays": 7, "offlineShieldDays": 60, "deleteAfterDays": 120,

@@ -93,7 +93,9 @@ import org.jetbrains.exposed.v1.jdbc.update
 
 /** Outposts and territory (E-55 ff.). 01.10.2026 is a Thursday, the tests start at 12:00 local time. */
 class OutpostTest {
-    private var w = TestWorld()
+    /** Many scenarios need marches that are still on their way after minutes, whatever pace the real balance has. */
+    private val slowMarches = BalanceCodec.default.let { b -> b.copy(units = b.units.mapValues { it.value.copy(secPerTile = 30.0) }) }
+    private var w = TestWorld(balance = slowMarches)
 
     @AfterTest
     fun tearDown() = w.close()
@@ -437,7 +439,7 @@ class OutpostTest {
     @Test
     fun atMostSoManyGarrisonMarchesOnePerPlayer() {
         w.close()
-        w = TestWorld(balance = BalanceCodec.default.let { it.copy(outposts = it.outposts.copy(maxGarrison = 2)) })
+        w = TestWorld(balance = slowMarches.let { it.copy(outposts = it.outposts.copy(maxGarrison = 2)) })
         val a = near("anna")
         val b = near("bert", 2)
         val c = near("carl", 4)
@@ -731,7 +733,7 @@ class OutpostTest {
         }
         val o = w.balance.outposts
         val without = losses(w.balance.copy(outposts = o.copy(levels = o.levels.mapValues { it.value.copy(defenseBonus = 0.0) })))
-        val with = losses(BalanceCodec.default)
+        val with = losses(slowMarches)
         assertTrue(with in 1 until without, "Verluste $with mit und $without ohne Bonus")
     }
 

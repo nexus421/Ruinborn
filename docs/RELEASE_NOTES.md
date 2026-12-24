@@ -3,6 +3,7 @@
 ## 0.1.1
 
 - The top and bottom bar, dialogs and the login form are no longer cut off by rounded display corners or the camera cutout.
+- Marches are about six times faster and need at most 5 seconds per tile. Scouts are five times faster.
 
 ## 0.1.0
 

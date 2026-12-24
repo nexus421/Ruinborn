@@ -401,9 +401,17 @@ implementer; the spec lists them. Table `outpost` and column `rally.versus_allia
 - Desktop option `--edges CUTOUT:CORNER` simulates such a display for screenshots.
 - Version 0.1.1.
 
+## 21. Faster marches (24.12.2026)
+
+- March times cut to at most 5 seconds per tile (E-61). Only values in `balance.json` changed.
+- 60 day simulation with old and new values: normal player HQ 10/15/20 on day 9/18/32 before and 9/18/31 now, casual
+  12/24/44 before and 12/24/43 now, active unchanged. The bots hunt once per login, so long sessions are not covered.
+- The outpost tests use their own slow pace, because many of them need marches that are still on their way.
+
 ## Open items (after the v1 scope of this stage)
 
-1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch the strength of hordes and
+1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in
+   long sessions brings now that marches are short (E-61). Watch the strength of hordes and
    the battle time (section 17), no real alliance has fought for an outpost yet.
 2. Testing on real Android devices (so far only the emulator) and beta with friends (M6).
 3. Create the release signing key and add the four `RUINBORN_*` repository secrets (docs/OPERATIONS.md, Releases), then

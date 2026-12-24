@@ -208,9 +208,9 @@ Es gibt drei Truppentypen in einem Konter-Dreieck, jeweils in acht Stufen T1 bis
 
 | Typ | Angriff | Verteidigung | Lebenspunkte | Traglast | Tempo (s pro Feld) | Kosten N / H / S | Ausbildung pro Einheit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Infanterie | 10 | 12 | 100 | 12 | 30 | 30 / 20 / 5 | 10 s |
-| Fahrzeuge | 12 | 10 | 120 | 8 | 20 | 20 / 30 / 10 | 12 s |
-| Schützen | 14 | 8 | 80 | 10 | 25 | 25 / 25 / 5 | 11 s |
+| Infanterie | 10 | 12 | 100 | 12 | 5 | 30 / 20 / 5 | 10 s |
+| Fahrzeuge | 12 | 10 | 120 | 8 | 3 | 20 / 30 / 10 | 12 s |
+| Schützen | 14 | 8 | 80 | 10 | 4 | 25 / 25 / 5 | 11 s |
 
 **Stufen-Multiplikatoren** (gelten für alle drei Typen; das Tempo bleibt gleich)
 
@@ -366,7 +366,7 @@ Jede Aktion auf der Karte ist ein Marsch mit fester Laufzeit. Kämpfe berechnet 
 | --- | --- | --- | --- |
 | Angriff | Zombiegruppe, fremde Spielerbasis, fremder Sammelmarsch auf einem Feld | 1 Held + Truppen | Kampf, danach Rückweg |
 | Sammeln | freies Ressourcenfeld | 1 Held + Truppen | sammelt bis Traglast voll oder Feld leer, danach Rückweg |
-| Aufklärung | fremde Spielerbasis | kein Held, keine Truppen; kostet 500 Nahrung; Tempo 10 s pro Feld | Bericht, danach Rückweg |
+| Aufklärung | fremde Spielerbasis | kein Held, keine Truppen; kostet 500 Nahrung; Tempo 2 s pro Feld | Bericht, danach Rückweg |
 | Verstärkung | Basis eines Allianzmitglieds | 1 Held + Truppen | bleibt stationiert bis zum Rückruf |
 | Sammelangriff | Zombie-Nest, Außenposten oder fremde Spielerbasis | 1 Held + Truppen je Teilnehmer | siehe Abschnitt 9 |
 | Besatzung | Außenposten der eigenen Allianz | 1 Held + Truppen | bleibt stationiert bis zum Rückruf, siehe Abschnitt 9 |
@@ -1324,7 +1324,7 @@ Jede Frage, die beim Konzept offen war, ist hier entschieden und begründet.
 | Kaufbare kleine Boni | nein, nur Kosmetik | kleine Boni sind der Einstieg in Pay-to-win |
 | Premium-Währung | keine | jede Premium-Währung wird zum Wechselkurs für Vorteile |
 | Zweite Bauwarteschlange | für alle kostenlos | beim Vorbild ein Bezahlvorteil |
-| Ausdauer oder Energie | keine | Marschzeit und Heilkosten begrenzen ausreichend |
+| Ausdauer oder Energie | keine | Marschlimit, Verluste und Heilkosten begrenzen; ob das bei den kurzen Marschzeiten reicht, zeigt die Beta (E-61) |
 | Truppenunterhalt | keiner | KISS; Ressourcen begrenzen die Armee bereits über die Kosten |
 | Zufall im Kampf | keiner | nachvollziehbar und exakt testbar |
 | Heldenerwerb | feste Freischaltung über HQ | kein Glücksspiel |
@@ -1445,3 +1445,10 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern E-01 bis E-53
 | Abschnitt | Änderung |
 | --- | --- |
 | 12 | Bedienelemente halten Abstand zu Kameraaussparung und abgerundeten Displayecken (E-60). |
+
+**Änderungen vom 24.12.2026: Marschzeit** (E-61)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 5, 7 | Märsche brauchen 3 bis 5 statt 20 bis 30 Sekunden pro Feld, Aufklärung 2 statt 10 (E-61). |
+| 19 | Begründung für „keine Ausdauer“ angepasst (E-61). |

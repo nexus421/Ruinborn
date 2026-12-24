@@ -14,6 +14,7 @@ import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.Rules
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /** Samples from the concept (sections 2 to 6). */
 class FormulasTest {
@@ -82,7 +83,7 @@ class FormulasTest {
         assertEquals(Cost(48, 32, 8), inf2.cost)
         assertEquals(15.6, inf2.load, 1e-9)
         assertEquals(14.0, inf2.trainSec, 1e-9)
-        assertEquals(30.0, inf2.secPerTile, 1e-9)
+        assertEquals(5.0, inf2.secPerTile, 1e-9)
         assertEquals(6.5536, rules.unitStats(UnitType.SHOOTER, 5).atk / 14.0, 1e-9)
         assertEquals(1, rules.maxTierFor(1))
         assertEquals(2, rules.maxTierFor(5))
@@ -132,10 +133,18 @@ class FormulasTest {
 
     @Test
     fun marchTime() {
-        // 5 tiles, infantry 30 s per tile
-        assertEquals(150_000L, rules.marchTimeMs(5.0, 30.0))
-        // Logistics +30 %: ⌈150 / 1.3⌉ = 116 s
-        assertEquals(116_000L, rules.marchTimeMs(5.0, 30.0, 0.3))
+        // 13 tiles, infantry 5 s per tile
+        assertEquals(65_000L, rules.marchTimeMs(13.0, 5.0))
+        // Logistics +30 %: ⌈65 / 1.3⌉ = 50 s
+        assertEquals(50_000L, rules.marchTimeMs(13.0, 5.0, 0.3))
+    }
+
+    /** Guide value of the concept (E-61): no march needs more than 5 s per tile, scouts are the fastest. */
+    @Test
+    fun marchesNeedAtMostFiveSecondsPerTile() {
+        val paces = rules.balance.units.values.map { it.secPerTile }
+        assertTrue(paces.all { it <= 5.0 }, "$paces")
+        assertTrue(rules.balance.scouting.secPerTile < paces.min())
     }
 
     @Test
