@@ -4,6 +4,9 @@ import bayern.kickner.ruinborn.shared.ApiJson
 import bayern.kickner.ruinborn.shared.Headers
 import bayern.kickner.ruinborn.shared.balance.Balance
 import bayern.kickner.ruinborn.shared.balance.BalanceCodec
+import bayern.kickner.ruinborn.shared.dto.AdminCommandRequest
+import bayern.kickner.ruinborn.shared.dto.AdminCommandResponse
+import bayern.kickner.ruinborn.shared.dto.AdminDto
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceDetailDto
 import bayern.kickner.ruinborn.shared.dto.AllianceRequestDto
@@ -14,21 +17,22 @@ import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
 import bayern.kickner.ruinborn.shared.dto.ChatPostRequest
 import bayern.kickner.ruinborn.shared.dto.ChatPostResponse
 import bayern.kickner.ruinborn.shared.dto.CosmeticEquipRequest
-import bayern.kickner.ruinborn.shared.dto.DonateRequest
-import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
+import bayern.kickner.ruinborn.shared.dto.DeleteAccountRequest
 import bayern.kickner.ruinborn.shared.dto.DemolishRequest
+import bayern.kickner.ruinborn.shared.dto.DonateRequest
 import bayern.kickner.ruinborn.shared.dto.ErrorDto
 import bayern.kickner.ruinborn.shared.dto.GiftDto
 import bayern.kickner.ruinborn.shared.dto.HealRequest
 import bayern.kickner.ruinborn.shared.dto.HelpRequestDto
+import bayern.kickner.ruinborn.shared.dto.InviteCreateRequest
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.LoginRequest
 import bayern.kickner.ruinborn.shared.dto.MapSnapshot
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
-import bayern.kickner.ruinborn.shared.dto.OpenChestsRequest
 import bayern.kickner.ruinborn.shared.dto.OkResponse
-import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
+import bayern.kickner.ruinborn.shared.dto.OpenChestsRequest
 import bayern.kickner.ruinborn.shared.dto.OutpostsDto
+import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
 import bayern.kickner.ruinborn.shared.dto.PlayerProfileDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.RallyDto
@@ -36,9 +40,11 @@ import bayern.kickner.ruinborn.shared.dto.RallyJoinRequest
 import bayern.kickner.ruinborn.shared.dto.RallyRequest
 import bayern.kickner.ruinborn.shared.dto.RankingDto
 import bayern.kickner.ruinborn.shared.dto.RegisterRequest
-import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.dto.ResearchRequest
+import bayern.kickner.ruinborn.shared.dto.RulesDto
+import bayern.kickner.ruinborn.shared.dto.ServerCodeRequest
+import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
 import bayern.kickner.ruinborn.shared.dto.TokenResponse
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
@@ -48,7 +54,6 @@ import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import io.ktor.client.HttpClient
 import io.ktor.client.engine.HttpClientEngine
-import io.ktor.client.plugins.HttpRequestTimeoutException
 import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.client.plugins.websocket.WebSockets
@@ -56,6 +61,7 @@ import io.ktor.client.request.HttpRequestBuilder
 import io.ktor.client.request.header
 import io.ktor.client.request.request
 import io.ktor.client.request.setBody
+import io.ktor.client.request.url
 import io.ktor.client.statement.HttpResponse
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
@@ -63,17 +69,23 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.contentType
 import io.ktor.serialization.kotlinx.json.json
+import kotlin.random.Random
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
-import kotlin.random.Random
 
-/** Result of an API call. [Fail.code] is `null` for network errors. */
+/** Result of an API call. [Fail.code] is `null` and [Fail.status] 0 for network errors. */
 sealed class ApiResult<out T> {
     data class Ok<out T>(val value: T) : ApiResult<T>()
     data class Fail(val code: ErrorCode?, val message: String, val status: Int = 0) : ApiResult<Nothing>()
 
     val valueOrNull: T? get() = (this as? Ok)?.value
+
+    /** There was no answer, or the server asks to wait: the same request can work a moment later. */
+    val worthRetrying: Boolean get() = this is Fail && (status == 0 || status == 429)
 }
 
 /** Responses the app reacts to (concept section 12, error handling). */
@@ -90,10 +102,17 @@ interface ApiListener {
 
 const val NETWORK_ERROR_TEXT = "Keine Verbindung zum Server."
 
+/** Pause before the second attempt, for example until the phone has changed from Wi-Fi to mobile. */
+private const val RETRY_PAUSE_MS = 500L
+
+/** Answers of a reverse proxy that cannot reach the server. */
+private val PROXY_ERRORS = 502..504
+private const val CHAT = "POST /api/chat"
+
 /**
  * HTTP access to all endpoints (concept section 15). Every response updates the server time offset.
- * Write commands carry an `X-Request-Id`. After a timeout the request is retried exactly once with the same ID,
- * and the server does not execute the command twice.
+ * Write commands carry an `X-Request-Id`. If no complete answer arrives, the request is retried once with the same ID, and the server
+ * does not execute the command twice (E-76).
  *
  * The HTTP engine is passed in by the app (CIO on desktop, OkHttp on Android).
  */
@@ -102,16 +121,18 @@ class ApiClient(
     var baseUrl: String,
     private val versionCode: Int,
     var listener: ApiListener = object : ApiListener {},
+    val timeoutMs: Long = 10_000,
+    pingMs: Long = 30_000,
     private val clock: () -> Long,
 ) {
     val http = HttpClient(engine) {
         expectSuccess = false
         install(HttpTimeout) {
-            requestTimeoutMillis = 10_000
-            connectTimeoutMillis = 10_000
+            requestTimeoutMillis = timeoutMs
+            connectTimeoutMillis = timeoutMs
         }
         install(ContentNegotiation) { json(ApiJson) }
-        install(WebSockets) { pingIntervalMillis = 30_000 }
+        install(WebSockets) { pingIntervalMillis = pingMs }
     }
 
     @kotlin.concurrent.Volatile
@@ -119,6 +140,7 @@ class ApiClient(
 
     val serverTime = ServerTime(clock)
     private val random = Random.Default
+    private val unanswered = Unanswered()
 
     fun newRequestId(): String = buildString { repeat(32) { append("0123456789abcdef"[random.nextInt(16)]) } }
 
@@ -136,35 +158,24 @@ class ApiClient(
         idempotent: Boolean = method != HttpMethod.Get,
         extra: HttpRequestBuilder.() -> Unit = {},
     ): ApiResult<T> {
-        val requestId = if (idempotent) newRequestId() else null
-        // Retry only when it is safe: reads or commands with X-Request-Id (not login/registration).
-        val retryable = method == HttpMethod.Get || requestId != null
-        var attempt = 0
-        while (true) {
-            attempt++
-            val response: HttpResponse = try {
-                http.request(baseUrl.trimEnd('/') + path) {
-                    this.method = method
-                    common(requestId)
-                    if (body != null) {
-                        contentType(ContentType.Application.Json)
-                        setBody(body)
-                    }
-                    extra()
+        val key = "${method.value} $path $body"
+        val requestId = if (idempotent) unanswered.idFor(key, ::newRequestId) else null
+        // Repeat only when it is safe: reads or commands with X-Request-Id (not login/registration).
+        val attempts = if (method == HttpMethod.Get || requestId != null) 2 else 1
+        for (attempt in 1..attempts) {
+            if (attempt > 1) delay(RETRY_PAUSE_MS)
+            val (response, text) = send {
+                url(baseUrl.trimEnd('/') + path)
+                this.method = method
+                common(requestId)
+                if (body != null) {
+                    contentType(ContentType.Application.Json)
+                    setBody(body)
                 }
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: HttpRequestTimeoutException) {
-                if (attempt < 2 && retryable) continue
-                listener.onNetworkError(NETWORK_ERROR_TEXT)
-                return ApiResult.Fail(null, NETWORK_ERROR_TEXT)
-            } catch (e: Throwable) {
-                if (attempt < 2 && retryable && e.isTimeout()) continue
-                listener.onNetworkError(NETWORK_ERROR_TEXT)
-                return ApiResult.Fail(null, NETWORK_ERROR_TEXT)
-            }
+                extra()
+            } ?: continue
+            if (requestId != null) unanswered.answered(key)
             response.headers[Headers.SERVER_TIME]?.toLongOrNull()?.let { serverTime.update(it) }
-            val text = runCatching { response.bodyAsText() }.getOrDefault("")
             val status = response.status.value
             if (status in 200..299) {
                 if (ser == null) @Suppress("UNCHECKED_CAST") return ApiResult.Ok(text as T)
@@ -179,9 +190,29 @@ class ApiClient(
             }
             return ApiResult.Fail(err?.code ?: ErrorCode.INTERNAL, err?.message?.ifBlank { null } ?: "Serverfehler ($status).", status)
         }
+        if (requestId != null) unanswered.keep(key, requestId)
+        return noAnswer()
     }
 
-    private fun Throwable.isTimeout(): Boolean = this::class.simpleName?.contains("Timeout") == true
+    /**
+     * Sends one request and reads the whole answer, `null` without one. Half an answer counts as none, and so does the error page of the
+     * reverse proxy while the server restarts.
+     */
+    private suspend fun send(build: HttpRequestBuilder.() -> Unit): Pair<HttpResponse, String>? = try {
+        val response = http.request(build)
+        (response to response.bodyAsText()).takeUnless { response.status.value in PROXY_ERRORS }
+    } catch (e: CancellationException) {
+        // A timeout inside Ktor may also come as a cancellation. Only a real one ends the caller.
+        currentCoroutineContext().ensureActive()
+        null
+    } catch (_: Throwable) {
+        null
+    }
+
+    private fun noAnswer(): ApiResult.Fail {
+        listener.onNetworkError(NETWORK_ERROR_TEXT)
+        return ApiResult.Fail(null, NETWORK_ERROR_TEXT)
+    }
 
     private suspend fun <T> get(path: String, ser: KSerializer<T>) = call(HttpMethod.Get, path, ser)
     private suspend fun <T> post(path: String, ser: KSerializer<T>, body: Any? = null) = call(HttpMethod.Post, path, ser, body)
@@ -196,26 +227,21 @@ class ApiClient(
 
     // ---------------------------------------------------------------- Account and state
     suspend fun logout() = post("/api/auth/logout", OkResponse.serializer())
+    suspend fun deleteAccount(r: DeleteAccountRequest) = post("/api/auth/delete", OkResponse.serializer(), r)
     suspend fun changePassword(r: PasswordChangeRequest) = post("/api/auth/password", OkResponse.serializer(), r)
 
     /** Balance with ETag: `Ok(null)` if unchanged, otherwise the balance and the new ETag. */
     suspend fun balance(etag: String?): ApiResult<Pair<Balance, String?>?> {
-        val response = try {
-            http.request(baseUrl.trimEnd('/') + "/api/balance") {
-                method = HttpMethod.Get
-                common(null)
-                etag?.let { header(HttpHeaders.IfNoneMatch, it) }
-            }
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Throwable) {
-            listener.onNetworkError(NETWORK_ERROR_TEXT)
-            return ApiResult.Fail(null, NETWORK_ERROR_TEXT)
-        }
+        val (response, text) = send {
+            url(baseUrl.trimEnd('/') + "/api/balance")
+            method = HttpMethod.Get
+            common(null)
+            etag?.let { header(HttpHeaders.IfNoneMatch, it) }
+        } ?: return noAnswer()
         response.headers[Headers.SERVER_TIME]?.toLongOrNull()?.let { serverTime.update(it) }
         return when (val status = response.status.value) {
             304 -> ApiResult.Ok(null)
-            200 -> runCatching { ApiResult.Ok(BalanceCodec.decodeLenient(response.bodyAsText()) to response.headers[HttpHeaders.ETag]) }
+            200 -> runCatching { ApiResult.Ok(BalanceCodec.decodeLenient(text) to response.headers[HttpHeaders.ETag]) }
                 .getOrElse { ApiResult.Fail(ErrorCode.INTERNAL, "Balance-Daten unlesbar.", status) }
             else -> {
                 if (status == 401) listener.onUnauthorized()
@@ -225,7 +251,14 @@ class ApiClient(
         }
     }
 
-    suspend fun state() = get("/api/state", PlayerState.serializer())
+    suspend fun state() = showing({ it.startsWith(CHAT).not() }) { get("/api/state", PlayerState.serializer()) }
+
+    /** The answer of [load] shows the player what became of the [Unanswered] commands that [which] selects. */
+    private suspend fun <T> showing(which: (String) -> Boolean, load: suspend () -> ApiResult<T>): ApiResult<T> {
+        val before = unanswered.open().filter(which).toSet()
+        return load().also { if (it is ApiResult.Ok) unanswered.seen(before) }
+    }
+
     suspend fun build(r: BuildRequest) = state("/api/build", r)
     suspend fun demolish(r: DemolishRequest) = state("/api/demolish", r)
     suspend fun research(r: ResearchRequest) = state("/api/research", r)
@@ -235,6 +268,7 @@ class ApiClient(
     suspend fun cancelTimer(timerId: Long) = state("/api/timers/$timerId/cancel")
     suspend fun requestHelp(timerId: Long) = state("/api/timers/$timerId/help")
     suspend fun openChests(r: OpenChestsRequest) = state("/api/items/open-chests", r)
+    suspend fun hqGiftsSeen() = state("/api/hq-gift/seen")
     suspend fun useItem(r: ItemUseRequest) = state("/api/items/use", r)
 
     // ---------------------------------------------------------------- Map
@@ -270,7 +304,7 @@ class ApiClient(
 
     // ---------------------------------------------------------------- Chat
     suspend fun chat(channel: String, before: Long? = null) =
-        get("/api/chat/$channel?limit=50" + (before?.let { "&before=$it" } ?: ""), ListSerializer(ChatMessageDto.serializer()))
+        showing({ it.startsWith("$CHAT/$channel ") }) { get("/api/chat/$channel?limit=50" + (before?.let { "&before=$it" } ?: ""), ListSerializer(ChatMessageDto.serializer())) }
     suspend fun postChat(channel: String, text: String) = post("/api/chat/$channel", ChatPostResponse.serializer(), ChatPostRequest(text))
     suspend fun reportMessage(id: Long) = post("/api/chat/messages/$id/report", OkResponse.serializer())
     suspend fun deleteMessage(id: Long) = call(HttpMethod.Delete, "/api/chat/messages/$id", OkResponse.serializer())
@@ -285,6 +319,13 @@ class ApiClient(
     suspend fun ranking(kind: String) = get("/api/rankings/$kind", RankingDto.serializer())
     suspend fun profile(id: Long) = get("/api/players/$id", PlayerProfileDto.serializer())
     suspend fun equip(r: CosmeticEquipRequest) = state("/api/cosmetics/equip", r)
+
+    // ---------------------------------------------------------------- Administration (E-71)
+    suspend fun admin() = get("/api/admin", AdminDto.serializer())
+    suspend fun createInvite(r: InviteCreateRequest) = post("/api/admin/invites", AdminDto.serializer(), r)
+    suspend fun revokeInvite(code: String) = post("/api/admin/invites/${encode(code)}/revoke", AdminDto.serializer())
+    suspend fun serverCode(active: Boolean) = post("/api/admin/server-code", AdminDto.serializer(), ServerCodeRequest(active))
+    suspend fun adminCommand(text: String) = post("/api/admin/command", AdminCommandResponse.serializer(), AdminCommandRequest(text))
 
     fun close() = http.close()
 

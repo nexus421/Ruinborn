@@ -105,14 +105,24 @@ private fun Ctx.applyTimer(pid: Long, t: TimerRow) {
     dirty(pid)
 }
 
-/** Consequences of a new HQ level: unlock heroes, end beginner protection if needed, achievements. */
+/** Consequences of a new HQ level: unlock heroes, end beginner protection if needed, gifts, achievements. */
 fun Ctx.onHqLevel(pid: Long, level: Int, at: Long) {
     ensureHeroes(pid, level)
     if (level >= balance.protection.newbieEndsAtHq) {
         val p = player(pid)
         if (p.protectionUntil > at) PlayerT.update({ PlayerT.id eq pid }) { it[protectionUntil] = at }
     }
+    // Straight into the inventory, the app only shows what is new (E-67).
+    grantRewards(pid, rules.hqGift(level))
     achievementValue(pid, AchievementKind.HQ_LEVEL, level.toLong(), at)
+}
+
+/** The player saw the gift window for all levels reached so far. */
+fun Ctx.markHqGiftsSeen(pid: Long): Res<Unit> {
+    settle(pid)
+    PlayerT.update({ PlayerT.id eq pid }) { it[hqGiftSeen] = hqOf(pid) }
+    dirty(pid)
+    return OK
 }
 
 /** Creates all heroes whose unlock HQ level has been reached. */

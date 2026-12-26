@@ -100,6 +100,10 @@ data class PlayerRow(
     /** End of the offline shield (E-37), 0 if none. */
     val offlineUntil: Long = 0,
     val badges: Long = 0,
+    /** Last battle as attacker against a player, 0 if none (E-65). */
+    val lastAttackAt: Long = 0,
+    /** Highest HQ level whose gift window was shown (E-67). */
+    val hqGiftSeen: Int = 1,
 ) {
     fun protectedAt(now: Long): Boolean = maxOf(protectionUntil, shieldUntil, offlineUntil) > now
 }
@@ -110,6 +114,7 @@ fun ResultRow.toPlayer() = PlayerRow(
     this[PlayerT.protectionUntil], this[PlayerT.shieldUntil], this[PlayerT.lastActiveAt],
     this[PlayerT.maxZombieLevel], this[PlayerT.zombiesDefeated], this[PlayerT.troopsTrained], this[PlayerT.skin],
     this[PlayerT.frame], this[PlayerT.allianceBlockUntil], this[PlayerT.offlineUntil], this[PlayerT.badges],
+    this[PlayerT.lastAttackAt], this[PlayerT.hqGiftSeen],
 )
 
 fun playerOrNull(id: Long): PlayerRow? = PlayerT.selectAll().where { PlayerT.id eq id }.firstOrNull()?.toPlayer()

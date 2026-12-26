@@ -35,7 +35,7 @@ class EndToEndTest {
         val uiThread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val stored = mutableListOf<String?>()
         val client = GameClient(
-            ApiClient(CIO.create(), "http://127.0.0.1:$port", 1, clock = { w.clock.now() }),
+            ApiClient(CIO.create(), "http://127.0.0.1:$port", ServerBuildInfo.VERSION_CODE, clock = { w.clock.now() }),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             uiThread,
             object : TokenStorage {
@@ -84,7 +84,7 @@ class EndToEndTest {
         val server = embeddedServer(io.ktor.server.cio.CIO, port = port, host = "127.0.0.1") { w.app.module(this) }.start(wait = false)
         val uiThread = Executors.newSingleThreadExecutor().asCoroutineDispatcher()
         val client = GameClient(
-            ApiClient(CIO.create(), "http://127.0.0.1:$port", 1, clock = { w.clock.now() }),
+            ApiClient(CIO.create(), "http://127.0.0.1:$port", ServerBuildInfo.VERSION_CODE, clock = { w.clock.now() }),
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
             uiThread,
             object : TokenStorage {

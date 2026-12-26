@@ -51,6 +51,9 @@ data class ServerConfig(
     /** Newest client version. Server and apps are always released together (E-31). */
     val effectiveLatestClientVersion: Int get() = latestClientVersion ?: ServerBuildInfo.VERSION_CODE
 
+    /** Oldest client version that may connect: the config can only raise the built-in limit (E-74). */
+    val effectiveMinClientVersion: Int get() = maxOf(minClientVersion, MIN_CLIENT_VERSION)
+
     /** Validates the configuration and returns all problems. */
     fun problems(): List<String> = buildList {
         if (port !in 1..65535) add("port ungültig")
@@ -71,6 +74,12 @@ data class ServerConfig(
     fun isAdmin(username: String): Boolean = admins.any { it.equals(username, ignoreCase = true) }
 
     companion object {
+        /** Version 0.2.0 (versionCode 200): older apps cannot read the new hero ids. */
+        const val MIN_CLIENT_VERSION = 200
+
+        /** Older apps show the update dialog on the login screen only. Stays at this value for good. */
+        const val FIRST_WITH_UPDATE_DIALOG_EVERYWHERE = 200
+
         private val json = Json { ignoreUnknownKeys = false; prettyPrint = true }
 
         fun load(file: File): ServerConfig = json.decodeFromString(serializer(), file.readText())

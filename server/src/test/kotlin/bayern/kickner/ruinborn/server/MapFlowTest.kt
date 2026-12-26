@@ -323,7 +323,7 @@ class MapFlowTest {
         assertEquals(w.app.game.rules.zoneOf(target.first, target.second), w.exec { ok(baseOf(a)!!.zone) })
         assertEquals(MarchState.RETURNING, march(b).state)
         assertEquals(10 to 10, march(b).let { it.fromX to it.fromY })
-        assertEquals(0, w.exec { ok(itemCount(a, ItemId.RELOCATE)) })
+        assertEquals(2, w.exec { ok(itemCount(a, ItemId.RELOCATE)) }, "die beiden vom Start")
         assertNull(w.exec { ok(mapObjectAt(10, 10)) })
     }
 

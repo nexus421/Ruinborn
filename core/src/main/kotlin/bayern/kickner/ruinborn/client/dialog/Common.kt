@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.client.dialog
 
 import bayern.kickner.ruinborn.client.RuinbornGame
+import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.tr
@@ -11,17 +12,21 @@ import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.ui.Table
+import kotlinx.coroutines.launch
 
-/** Simple yes/no confirmation. */
-class ConfirmDialog(game: RuinbornGame, title: String, private val text: String, private val yes: String = tr("common.yes"), private val onYes: () -> Unit) :
-    GameDialog(game, title) {
+/** Question with two answers. [danger] = something is lost for good. */
+class ConfirmDialog(
+    game: RuinbornGame, title: String, private val text: String, private val yes: String = tr("common.yes"), private val danger: Boolean = false, private val onYes: () -> Unit,
+) : GameDialog(game, title) {
     override val rebuildOnState = false
+    override val popup = true
     override fun build() {
         content.add(ui.label(text, wrap = true)).row()
         val buttons = Table()
-        buttons.add(ui.button(tr("common.no"), "secondary") { close() }).growX().height(70f).padRight(10f)
-        buttons.add(ui.button(yes) { close(); onYes() }).growX().height(70f)
-        content.add(buttons).row()
+        buttons.defaults().growX().uniformX()
+        buttons.add(ui.button(tr("common.no"), "secondary") { close() }).padRight(12f)
+        buttons.add(ui.button(yes, if (danger) "danger" else "default") { close(); onYes() })
+        content.add(buttons).padTop(8f).row()
     }
 }
 
@@ -32,17 +37,32 @@ fun RuinbornGame.confirmIf(stage: Stage, needed: Boolean, text: String, action: 
     if (needed) ConfirmDialog(this, tr("confirm.title"), text, onYes = action).show(stage) else action()
 }
 
-/** Blocking update dialog on HTTP 426 with a download link. */
+/**
+ * Blocks the game while app and server do not fit together. App too old (HTTP 426): download link.
+ * Server too old: try again, the admin has to update it.
+ */
 class UpdateDialog(game: RuinbornGame) : GameDialog(game, tr("update.title")) {
     override val rebuildOnState = false
+    override val popup = true
+    override val closable = false
     override fun build() {
-        content.add(ui.label(tr("update.text"), wrap = true)).row()
+        val outdated = game.client.state.outdated
+        content.add(ui.label(tr(if (outdated) "update.text" else "update.server"), wrap = true)).row()
         val url = game.updateUrl
-        if (url != null) content.add(ui.button(tr("update.download")) { Gdx.net.openURI(url) }).height(80f).row()
+        if (outdated.not()) content.add(ui.mainButton(tr("update.retry")) { game.io.launch { game.client.reloadAll() } }).row()
+        else if (url != null) content.add(ui.mainButton(tr("update.download")) { Gdx.net.openURI(url) }).row()
+    }
+
+    override fun onState(s: GameState) {
+        if (needed(s).not()) super.close()
     }
 
     override fun close() {
-        // Cannot be closed: the server no longer accepts this version.
+        // Only [onState] closes it, not a tap beside it or the back key.
+    }
+
+    companion object {
+        fun needed(s: GameState) = s.outdated || s.serverOutdated
     }
 }
 
@@ -54,6 +74,23 @@ fun openStartDialog(game: RuinbornGame, stage: Stage, name: String?) {
     }
     if (parts.size >= 4 && parts[0] == "march") {
         MarchDialog(game, MarchMode.Normal(bayern.kickner.ruinborn.shared.model.MarchKind.valueOf(parts[3])), parts[1].toInt(), parts[2].toInt()).show(stage); return
+    }
+    // "gift:10" shows the window of a level, "queue:BUILD", "admin:players" and "guide:fight" a certain tab.
+    if (parts.size == 2) {
+        when (parts[0]) {
+            "gift" -> HqGiftDialog(game, listOf(parts[1].toInt()), preview = true)
+            "queue" -> QueueDialog(game, bayern.kickner.ruinborn.client.ui.QueueKind.valueOf(parts[1]))
+            "admin" -> AdminDialog(game, parts[1])
+            "guide" -> GuideDialog(game, parts[1])
+            "alliance" -> AllianceDialog(game, parts[1])
+            "train" -> TrainDialog(game, BuildingType.valueOf(parts[1]))
+            "plot" -> BuildingDialog(game, bayern.kickner.ruinborn.shared.model.Plot.valueOf(parts[1]))
+            "tasks" -> TasksDialog(game, parts[1])
+            "report" -> ReportDetailDialog(game, parts[1].toLong()) {}
+            "timer" -> TimerActionDialog(game, parts[1].toLong())
+            else -> null
+        }?.show(stage)
+        return
     }
     if (name == "lastreport") {
         game.client.load({ reports() }) { r -> r.valueOrNull?.firstOrNull()?.let { ReportDetailDialog(game, it.id) {}.show(stage) } }
@@ -72,6 +109,10 @@ fun openStartDialog(game: RuinbornGame, stage: Stage, name: String?) {
         "settings" -> SettingsDialog(game)
         "more" -> MoreDialog(game)
         "shop" -> ShopDialog(game)
+        "shield" -> ShieldDialog(game)
+        "delete" -> DeleteAccountDialog(game)
+        "confirm" -> ConfirmDialog(game, tr("build.demolish"), tr("build.demolishConfirm", "Farm", 3), danger = true) {}
+        "update" -> UpdateDialog(game)
         "rules" -> RulesDialog(game)
         "alliance-progress" -> AllianceDialog(game, "progress")
         "alliance-territory" -> AllianceDialog(game, "territory")

@@ -106,7 +106,7 @@ fun Ctx.joinRally(pid: Long, rallyId: Long, req: RallyJoinRequest): Res<Long> {
     val army = validateArmy(pid, req.heroId, req.troops).orReturn { return it }
     val base = baseOf(pid)!!
     val leaderBase = baseOf(r.leaderId)!!
-    val arrive = now + travelMs(pid, base.x.toDouble(), base.y.toDouble(), leaderBase.x, leaderBase.y, rules.slowestSecPerTile(army))
+    val arrive = now + travelMs(pid, req.heroId, base.x.toDouble(), base.y.toDouble(), leaderBase.x, leaderBase.y, rules.slowestSecPerTile(army))
     ensure(arrive < r.launchAt, ErrorCode.VALIDATION) { "Dein Marsch käme zu spät an." }?.let { return it }
     if (mapObject(r.targetId)?.kind == MapObjectKind.BASE || r.versusAlliance) endOwnProtection(pid)
     val id = insertMarch(pid, MarchKind.RALLY, req.heroId, army, base.x, base.y, leaderBase.x, leaderBase.y, null, MarchState.OUTBOUND, arrive,
@@ -178,7 +178,7 @@ fun Ctx.onRallyLaunch(rallyId: Long) {
         return
     }
     val slowest = waiting.flatMap { it.troops }.let { rules.slowestSecPerTile(it) }
-    val arrive = now + travelMs(r.leaderId, leaderBase.x.toDouble(), leaderBase.y.toDouble(), target.x, target.y, slowest)
+    val arrive = now + travelMs(r.leaderId, leaderMarch.hero, leaderBase.x.toDouble(), leaderBase.y.toDouble(), target.x, target.y, slowest)
     waiting.forEach { m ->
         MarchT.update({ MarchT.id eq m.id }) {
             it[state] = MarchState.OUTBOUND
@@ -271,6 +271,7 @@ private fun Ctx.battleNest(r: RallyRow, marches: List<MarchRow>, nest: MapObject
     setup.attackers += fighters
     setup.defenders += monsterFighter("Zombie-Nest Stufe $level", level)
     val out = fight(setup)
+    announceBattle(marches, nest, out)
     marches.zip(fighters).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     if (out.result.fought) marches.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perRally) }
     val loot = if (out.attackerWon) shareNestLoot(level, marches, fighters) else emptyMap()
@@ -284,6 +285,7 @@ private fun Ctx.battleNest(r: RallyRow, marches: List<MarchRow>, nest: MapObject
         at = now, x = nest.x, y = nest.y, marchKind = MarchKind.RALLY, targetKind = MapObjectKind.NEST, targetLevel = level,
         isAttacker = true, won = out.attackerWon, attackerWon = out.attackerWon, fought = out.result.fought, rounds = out.result.rounds,
         attackers = fighters.map { it.toReport() }, defenders = out.defenders.map { it.toReport() },
+        attackerLuck = out.attackerLuck, defenderLuck = out.defenderLuck,
     )
     marches.map { it.playerId }.distinct().forEach { pid ->
         // Everyone sees their own share and drops in their copy of the report.

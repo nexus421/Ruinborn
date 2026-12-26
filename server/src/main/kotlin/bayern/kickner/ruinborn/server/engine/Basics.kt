@@ -15,6 +15,7 @@ fun interface Clock {
 /** Controllable clock for tests and simulation. */
 class ManualClock(@Volatile var time: Long) : Clock {
     override fun now(): Long = time
+    @Synchronized
     fun advance(ms: Long) {
         time += ms
     }

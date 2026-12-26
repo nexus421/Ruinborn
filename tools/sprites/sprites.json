@@ -27,277 +27,1354 @@
   ],
   "buildings": [
     {
-      "name": "hq",
-      "region": "building/hq",
-      "footprint": 3,
-      "frames": 4,
-      "duration": 0.15,
-      "loop": true,
-      "w": 384,
-      "h": 276,
-      "ax": 192,
-      "ay": 96
-    },
-    {
-      "name": "farm",
-      "region": "building/farm",
+      "name": "mapbase",
       "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 161,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "oil_pump",
-      "region": "building/oil_pump",
-      "footprint": 2,
-      "frames": 6,
-      "duration": 0.15,
-      "loop": true,
-      "w": 256,
-      "h": 147,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "steel_mill",
-      "region": "building/steel_mill",
-      "footprint": 2,
-      "frames": 4,
-      "duration": 0.2,
-      "loop": true,
-      "w": 256,
-      "h": 236,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "sawmill",
-      "region": "building/sawmill",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 147,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "barracks",
-      "region": "building/barracks",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 140,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "warehouse",
-      "region": "building/warehouse",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 153,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "hospital",
-      "region": "building/hospital",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 159,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "lab",
-      "region": "building/lab",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 151,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "watchtower",
-      "region": "building/watchtower",
-      "footprint": 1,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 146,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "construction_1x1",
-      "region": "building/construction_1x1",
-      "footprint": 1,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 76,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "construction_2x2",
-      "region": "building/construction_2x2",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 212,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "construction_3x3",
-      "region": "building/construction_3x3",
-      "footprint": 3,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 384,
-      "h": 302,
-      "ax": 192,
-      "ay": 96
-    },
-    {
-      "name": "wall",
-      "region": "building/wall",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 182,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "factory",
-      "region": "building/factory",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 165,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "range",
-      "region": "building/range",
-      "footprint": 2,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 256,
-      "h": 141,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "rally_point",
-      "region": "building/rally_point",
-      "footprint": 2,
-      "frames": 4,
-      "duration": 0.15,
-      "loop": true,
-      "w": 256,
-      "h": 157,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "alliance_center",
-      "region": "building/alliance_center",
-      "footprint": 2,
-      "frames": 4,
-      "duration": 0.2,
-      "loop": true,
-      "w": 256,
-      "h": 204,
-      "ax": 128,
-      "ay": 64
-    },
-    {
-      "name": "nest",
-      "region": "building/nest",
-      "footprint": 1,
-      "frames": 4,
-      "duration": 0.25,
-      "loop": true,
-      "w": 128,
-      "h": 68,
-      "ax": 64,
-      "ay": 32
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/mapbase-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 242,
+          "h": 141,
+          "ax": 121,
+          "ay": 59,
+          "scale": 1
+        },
+        {
+          "level": 5,
+          "region": "building/mapbase-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 282,
+          "h": 181,
+          "ax": 141,
+          "ay": 66,
+          "scale": 1
+        },
+        {
+          "level": 10,
+          "region": "building/mapbase-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 282,
+          "h": 189,
+          "ax": 141,
+          "ay": 66,
+          "scale": 1
+        },
+        {
+          "level": 20,
+          "region": "building/mapbase-4",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 282,
+          "h": 203,
+          "ax": 141,
+          "ay": 66,
+          "scale": 1
+        },
+        {
+          "level": 35,
+          "region": "building/mapbase-5",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 282,
+          "h": 217,
+          "ax": 141,
+          "ay": 66,
+          "scale": 1
+        },
+        {
+          "level": 50,
+          "region": "building/mapbase-6",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 282,
+          "h": 230,
+          "ax": 141,
+          "ay": 66,
+          "scale": 1
+        },
+        {
+          "level": 75,
+          "region": "building/mapbase-7",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 282,
+          "h": 234,
+          "ax": 141,
+          "ay": 66,
+          "scale": 1
+        },
+        {
+          "level": 100,
+          "region": "building/mapbase-8",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 282,
+          "h": 274,
+          "ax": 141,
+          "ay": 66,
+          "scale": 1
+        }
+      ]
     },
     {
       "name": "field_food",
-      "region": "building/field_food",
       "footprint": 1,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 66,
-      "ax": 64,
-      "ay": 32
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/field_food-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 212,
+          "h": 105,
+          "ax": 106,
+          "ay": 36,
+          "scale": 2
+        },
+        {
+          "level": 4,
+          "region": "building/field_food-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 212,
+          "h": 124,
+          "ax": 106,
+          "ay": 55,
+          "scale": 2
+        },
+        {
+          "level": 8,
+          "region": "building/field_food-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 280,
+          "h": 126,
+          "ax": 140,
+          "ay": 55,
+          "scale": 2
+        }
+      ]
     },
     {
       "name": "field_wood",
-      "region": "building/field_wood",
       "footprint": 1,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 67,
-      "ax": 64,
-      "ay": 32
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/field_wood-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 202,
+          "h": 165,
+          "ax": 101,
+          "ay": 37,
+          "scale": 2
+        },
+        {
+          "level": 4,
+          "region": "building/field_wood-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 246,
+          "h": 171,
+          "ax": 123,
+          "ay": 37,
+          "scale": 2
+        },
+        {
+          "level": 8,
+          "region": "building/field_wood-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 202,
+          "h": 174,
+          "ax": 101,
+          "ay": 37,
+          "scale": 2
+        }
+      ]
     },
     {
       "name": "field_steel",
-      "region": "building/field_steel",
       "footprint": 1,
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 67,
-      "ax": 64,
-      "ay": 32
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/field_steel-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 180,
+          "h": 96,
+          "ax": 90,
+          "ay": 28,
+          "scale": 2
+        },
+        {
+          "level": 4,
+          "region": "building/field_steel-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 128,
+          "h": 98,
+          "ax": 64,
+          "ay": 21,
+          "scale": 2
+        },
+        {
+          "level": 8,
+          "region": "building/field_steel-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 196,
+          "h": 140,
+          "ax": 98,
+          "ay": 23,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "nest",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/nest-1",
+          "frames": 4,
+          "duration": 0.3,
+          "loop": true,
+          "w": 160,
+          "h": 99,
+          "ax": 80,
+          "ay": 40,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_food",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_food-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 136,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_wood",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_wood-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 133,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_steel",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_steel-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 149,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_heal",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_heal-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 170,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_build",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_build-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 142,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_research",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_research-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 163,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_train",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_train-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 174,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_march",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_march-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 127,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "outpost_capital",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/outpost_capital-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 256,
+          "h": 197,
+          "ax": 128,
+          "ay": 62,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "ruin_0",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/ruin_0-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 216,
+          "h": 221,
+          "ax": 108,
+          "ay": 50,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "ruin_1",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/ruin_1-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 216,
+          "h": 180,
+          "ax": 108,
+          "ay": 50,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "ruin_2",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/ruin_2-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 232,
+          "h": 281,
+          "ax": 116,
+          "ay": 50,
+          "scale": 1
+        }
+      ]
+    },
+    {
+      "name": "ruin_3",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/ruin_3-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 216,
+          "h": 162,
+          "ax": 108,
+          "ay": 50,
+          "scale": 1
+        }
+      ]
+    }
+  ],
+  "base": [
+    {
+      "name": "hq",
+      "footprint": 3,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/hq-1",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 496,
+          "h": 405,
+          "ax": 248,
+          "ay": 114,
+          "scale": 2
+        },
+        {
+          "level": 5,
+          "region": "building/hq-2",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 560,
+          "h": 454,
+          "ax": 280,
+          "ay": 122,
+          "scale": 2
+        },
+        {
+          "level": 10,
+          "region": "building/hq-3",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 572,
+          "h": 436,
+          "ax": 286,
+          "ay": 103,
+          "scale": 2
+        },
+        {
+          "level": 20,
+          "region": "building/hq-4",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 614,
+          "h": 491,
+          "ax": 307,
+          "ay": 134,
+          "scale": 2
+        },
+        {
+          "level": 35,
+          "region": "building/hq-5",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 666,
+          "h": 557,
+          "ax": 333,
+          "ay": 135,
+          "scale": 2
+        },
+        {
+          "level": 50,
+          "region": "building/hq-6",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 820,
+          "h": 558,
+          "ax": 410,
+          "ay": 195,
+          "scale": 2
+        },
+        {
+          "level": 75,
+          "region": "building/hq-7",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 832,
+          "h": 586,
+          "ax": 416,
+          "ay": 198,
+          "scale": 2
+        },
+        {
+          "level": 100,
+          "region": "building/hq-8",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 832,
+          "h": 676,
+          "ax": 416,
+          "ay": 198,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "farm",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/farm-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 298,
+          "h": 174,
+          "ax": 149,
+          "ay": 51,
+          "scale": 2
+        },
+        {
+          "level": 4,
+          "region": "building/farm-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 386,
+          "h": 236,
+          "ax": 193,
+          "ay": 76,
+          "scale": 2
+        },
+        {
+          "level": 10,
+          "region": "building/farm-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 446,
+          "h": 298,
+          "ax": 223,
+          "ay": 107,
+          "scale": 2
+        },
+        {
+          "level": 20,
+          "region": "building/farm-4",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 454,
+          "h": 297,
+          "ax": 227,
+          "ay": 104,
+          "scale": 2
+        },
+        {
+          "level": 35,
+          "region": "building/farm-5",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 464,
+          "h": 308,
+          "ax": 232,
+          "ay": 113,
+          "scale": 2
+        },
+        {
+          "level": 60,
+          "region": "building/farm-6",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 476,
+          "h": 356,
+          "ax": 238,
+          "ay": 116,
+          "scale": 2
+        },
+        {
+          "level": 90,
+          "region": "building/farm-7",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 472,
+          "h": 387,
+          "ax": 236,
+          "ay": 113,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "barracks",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/barracks-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 374,
+          "h": 211,
+          "ax": 187,
+          "ay": 80,
+          "scale": 2
+        },
+        {
+          "level": 5,
+          "region": "building/barracks-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 378,
+          "h": 225,
+          "ax": 189,
+          "ay": 72,
+          "scale": 2
+        },
+        {
+          "level": 9,
+          "region": "building/barracks-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 390,
+          "h": 218,
+          "ax": 195,
+          "ay": 78,
+          "scale": 2
+        },
+        {
+          "level": 13,
+          "region": "building/barracks-4",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 464,
+          "h": 257,
+          "ax": 232,
+          "ay": 108,
+          "scale": 2
+        },
+        {
+          "level": 17,
+          "region": "building/barracks-5",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 438,
+          "h": 319,
+          "ax": 219,
+          "ay": 103,
+          "scale": 2
+        },
+        {
+          "level": 35,
+          "region": "building/barracks-6",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 430,
+          "h": 395,
+          "ax": 215,
+          "ay": 96,
+          "scale": 2
+        },
+        {
+          "level": 60,
+          "region": "building/barracks-7",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 468,
+          "h": 442,
+          "ax": 234,
+          "ay": 99,
+          "scale": 2
+        },
+        {
+          "level": 90,
+          "region": "building/barracks-8",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 472,
+          "h": 437,
+          "ax": 236,
+          "ay": 110,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "factory",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/factory-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 320,
+          "h": 239,
+          "ax": 160,
+          "ay": 79,
+          "scale": 2
+        },
+        {
+          "level": 5,
+          "region": "building/factory-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 416,
+          "h": 234,
+          "ax": 208,
+          "ay": 61,
+          "scale": 2
+        },
+        {
+          "level": 9,
+          "region": "building/factory-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 372,
+          "h": 248,
+          "ax": 186,
+          "ay": 63,
+          "scale": 2
+        },
+        {
+          "level": 13,
+          "region": "building/factory-4",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 436,
+          "h": 284,
+          "ax": 218,
+          "ay": 85,
+          "scale": 2
+        },
+        {
+          "level": 17,
+          "region": "building/factory-5",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 446,
+          "h": 333,
+          "ax": 223,
+          "ay": 95,
+          "scale": 2
+        },
+        {
+          "level": 35,
+          "region": "building/factory-6",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 416,
+          "h": 308,
+          "ax": 208,
+          "ay": 81,
+          "scale": 2
+        },
+        {
+          "level": 60,
+          "region": "building/factory-7",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 488,
+          "h": 424,
+          "ax": 244,
+          "ay": 90,
+          "scale": 2
+        },
+        {
+          "level": 90,
+          "region": "building/factory-8",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 494,
+          "h": 471,
+          "ax": 247,
+          "ay": 83,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "range",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/range-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 294,
+          "h": 208,
+          "ax": 147,
+          "ay": 74,
+          "scale": 2
+        },
+        {
+          "level": 5,
+          "region": "building/range-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 408,
+          "h": 235,
+          "ax": 204,
+          "ay": 83,
+          "scale": 2
+        },
+        {
+          "level": 9,
+          "region": "building/range-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 442,
+          "h": 257,
+          "ax": 221,
+          "ay": 95,
+          "scale": 2
+        },
+        {
+          "level": 13,
+          "region": "building/range-4",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 450,
+          "h": 256,
+          "ax": 225,
+          "ay": 105,
+          "scale": 2
+        },
+        {
+          "level": 17,
+          "region": "building/range-5",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 454,
+          "h": 245,
+          "ax": 227,
+          "ay": 80,
+          "scale": 2
+        },
+        {
+          "level": 35,
+          "region": "building/range-6",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 454,
+          "h": 248,
+          "ax": 227,
+          "ay": 83,
+          "scale": 2
+        },
+        {
+          "level": 60,
+          "region": "building/range-7",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 476,
+          "h": 310,
+          "ax": 238,
+          "ay": 88,
+          "scale": 2
+        },
+        {
+          "level": 90,
+          "region": "building/range-8",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 482,
+          "h": 307,
+          "ax": 241,
+          "ay": 88,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "sawmill",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/sawmill-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 260,
+          "h": 178,
+          "ax": 130,
+          "ay": 52,
+          "scale": 2
+        },
+        {
+          "level": 10,
+          "region": "building/sawmill-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 404,
+          "h": 267,
+          "ax": 202,
+          "ay": 105,
+          "scale": 2
+        },
+        {
+          "level": 40,
+          "region": "building/sawmill-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 454,
+          "h": 289,
+          "ax": 227,
+          "ay": 101,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "steel_mill",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/steel_mill-1",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 310,
+          "h": 289,
+          "ax": 155,
+          "ay": 76,
+          "scale": 2
+        },
+        {
+          "level": 10,
+          "region": "building/steel_mill-2",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 430,
+          "h": 411,
+          "ax": 215,
+          "ay": 70,
+          "scale": 2
+        },
+        {
+          "level": 40,
+          "region": "building/steel_mill-3",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 468,
+          "h": 421,
+          "ax": 234,
+          "ay": 88,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "warehouse",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/warehouse-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 296,
+          "h": 221,
+          "ax": 148,
+          "ay": 83,
+          "scale": 2
+        },
+        {
+          "level": 10,
+          "region": "building/warehouse-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 446,
+          "h": 271,
+          "ax": 223,
+          "ay": 96,
+          "scale": 2
+        },
+        {
+          "level": 40,
+          "region": "building/warehouse-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 462,
+          "h": 319,
+          "ax": 231,
+          "ay": 108,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "hospital",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/hospital-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 334,
+          "h": 210,
+          "ax": 167,
+          "ay": 78,
+          "scale": 2
+        },
+        {
+          "level": 10,
+          "region": "building/hospital-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 394,
+          "h": 267,
+          "ax": 197,
+          "ay": 80,
+          "scale": 2
+        },
+        {
+          "level": 40,
+          "region": "building/hospital-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 468,
+          "h": 382,
+          "ax": 234,
+          "ay": 94,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "lab",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/lab-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 328,
+          "h": 196,
+          "ax": 164,
+          "ay": 57,
+          "scale": 2
+        },
+        {
+          "level": 10,
+          "region": "building/lab-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 418,
+          "h": 226,
+          "ax": 209,
+          "ay": 55,
+          "scale": 2
+        },
+        {
+          "level": 40,
+          "region": "building/lab-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 468,
+          "h": 359,
+          "ax": 234,
+          "ay": 90,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "rally_point",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/rally_point-1",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 430,
+          "h": 276,
+          "ax": 215,
+          "ay": 92,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "alliance_center",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/alliance_center-1",
+          "frames": 4,
+          "duration": 0.18,
+          "loop": true,
+          "w": 444,
+          "h": 370,
+          "ax": 222,
+          "ay": 94,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "home",
+      "footprint": 1,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/home-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 220,
+          "h": 141,
+          "ax": 110,
+          "ay": 43,
+          "scale": 2
+        },
+        {
+          "level": 20,
+          "region": "building/home-2",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 224,
+          "h": 188,
+          "ax": 112,
+          "ay": 48,
+          "scale": 2
+        },
+        {
+          "level": 50,
+          "region": "building/home-3",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 238,
+          "h": 250,
+          "ax": 119,
+          "ay": 51,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "scaffold",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/scaffold-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 476,
+          "h": 248,
+          "ax": 238,
+          "ay": 116,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "scaffold_large",
+      "footprint": 3,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/scaffold_large-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 732,
+          "h": 353,
+          "ax": 366,
+          "ay": 180,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "construction",
+      "footprint": 2,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/construction-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 450,
+          "h": 395,
+          "ax": 225,
+          "ay": 102,
+          "scale": 2
+        }
+      ]
+    },
+    {
+      "name": "watchtower",
+      "footprint": 1,
+      "looks": [
+        {
+          "level": 1,
+          "region": "building/watchtower-1",
+          "frames": 1,
+          "duration": 1.0,
+          "loop": false,
+          "w": 202,
+          "h": 266,
+          "ax": 101,
+          "ay": 40,
+          "scale": 2
+        }
+      ]
     }
   ],
   "units": [
     {
       "name": "soldier",
-      "w": 80,
-      "h": 60,
-      "ax": 40,
-      "ay": 19,
+      "w": 156,
+      "h": 117,
+      "ax": 78,
+      "ay": 37,
+      "scale": 2,
       "actions": [
         {
           "action": "idle",
@@ -327,10 +1404,11 @@
     },
     {
       "name": "worker",
-      "w": 86,
-      "h": 77,
-      "ax": 43,
-      "ay": 29,
+      "w": 172,
+      "h": 151,
+      "ax": 86,
+      "ay": 56,
+      "scale": 2,
       "actions": [
         {
           "action": "idle",
@@ -359,11 +1437,56 @@
       ]
     },
     {
+      "name": "settler",
+      "w": 46,
+      "h": 80,
+      "ax": 23,
+      "ay": 10,
+      "scale": 2,
+      "actions": [
+        {
+          "action": "idle",
+          "frames": 2,
+          "duration": 0.5,
+          "loop": true
+        },
+        {
+          "action": "walk",
+          "frames": 4,
+          "duration": 0.13,
+          "loop": true
+        }
+      ]
+    },
+    {
+      "name": "settler_b",
+      "w": 46,
+      "h": 80,
+      "ax": 23,
+      "ay": 10,
+      "scale": 2,
+      "actions": [
+        {
+          "action": "idle",
+          "frames": 2,
+          "duration": 0.5,
+          "loop": true
+        },
+        {
+          "action": "walk",
+          "frames": 4,
+          "duration": 0.13,
+          "loop": true
+        }
+      ]
+    },
+    {
       "name": "zombie",
-      "w": 76,
-      "h": 63,
-      "ax": 38,
-      "ay": 23,
+      "w": 150,
+      "h": 124,
+      "ax": 75,
+      "ay": 46,
+      "scale": 2,
       "actions": [
         {
           "action": "idle",
@@ -393,10 +1516,11 @@
     },
     {
       "name": "brute",
-      "w": 102,
-      "h": 84,
-      "ax": 51,
-      "ay": 31,
+      "w": 200,
+      "h": 164,
+      "ax": 100,
+      "ay": 60,
+      "scale": 2,
       "actions": [
         {
           "action": "idle",
@@ -426,10 +1550,11 @@
     },
     {
       "name": "jeep",
-      "w": 64,
-      "h": 65,
-      "ax": 32,
-      "ay": 17,
+      "w": 124,
+      "h": 127,
+      "ax": 62,
+      "ay": 33,
+      "scale": 2,
       "actions": [
         {
           "action": "idle",
@@ -453,10 +1578,11 @@
     },
     {
       "name": "shooter",
-      "w": 80,
-      "h": 60,
-      "ax": 40,
-      "ay": 19,
+      "w": 156,
+      "h": 117,
+      "ax": 78,
+      "ay": 37,
+      "scale": 2,
       "actions": [
         {
           "action": "idle",
@@ -487,63 +1613,8 @@
   ],
   "tiles": [
     {
-      "name": "grass",
-      "region": "tile/grass",
-      "frames": 3,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 64,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "dirt",
-      "region": "tile/dirt",
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 64,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "concrete",
-      "region": "tile/concrete",
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 64,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "road_x",
-      "region": "tile/road_x",
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 64,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "road_y",
-      "region": "tile/road_y",
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 64,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "grid",
-      "region": "tile/grid",
+      "name": "select",
+      "region": "tile/select",
       "frames": 1,
       "duration": 1.0,
       "loop": false,
@@ -562,28 +1633,6 @@
       "h": 64,
       "ax": 64,
       "ay": 32
-    },
-    {
-      "name": "invalid",
-      "region": "tile/invalid",
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 64,
-      "ax": 64,
-      "ay": 32
-    },
-    {
-      "name": "select",
-      "region": "tile/select",
-      "frames": 1,
-      "duration": 1.0,
-      "loop": false,
-      "w": 128,
-      "h": 64,
-      "ax": 64,
-      "ay": 32
     }
   ],
   "decos": [
@@ -593,10 +1642,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 30,
-      "h": 52,
-      "ax": 15,
-      "ay": 7
+      "w": 58,
+      "h": 101,
+      "ax": 29,
+      "ay": 13,
+      "scale": 2
     },
     {
       "name": "tree",
@@ -604,10 +1654,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 30,
-      "h": 47,
-      "ax": 15,
-      "ay": 8
+      "w": 56,
+      "h": 90,
+      "ax": 28,
+      "ay": 14,
+      "scale": 2
     },
     {
       "name": "dead_tree",
@@ -615,10 +1666,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 22,
-      "h": 38,
-      "ax": 11,
-      "ay": 5
+      "w": 40,
+      "h": 72,
+      "ax": 20,
+      "ay": 8,
+      "scale": 2
     },
     {
       "name": "rock",
@@ -626,10 +1678,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 28,
-      "h": 24,
-      "ax": 14,
-      "ay": 11
+      "w": 54,
+      "h": 44,
+      "ax": 27,
+      "ay": 20,
+      "scale": 2
     },
     {
       "name": "bush",
@@ -637,10 +1690,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 28,
-      "h": 21,
-      "ax": 14,
-      "ay": 7
+      "w": 52,
+      "h": 40,
+      "ax": 26,
+      "ay": 13,
+      "scale": 2
     },
     {
       "name": "wreck",
@@ -648,10 +1702,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 42,
-      "h": 33,
-      "ax": 21,
-      "ay": 10
+      "w": 84,
+      "h": 63,
+      "ax": 42,
+      "ay": 19,
+      "scale": 2
     }
   ],
   "icons": [
@@ -661,10 +1716,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "wood",
@@ -672,10 +1728,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "steel",
@@ -683,10 +1740,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "oil",
@@ -694,10 +1752,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "speedup",
@@ -705,10 +1764,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "shield",
@@ -716,10 +1776,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "crate",
@@ -727,10 +1788,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "book",
@@ -738,10 +1800,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "relocate",
@@ -749,10 +1812,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "sword",
@@ -760,10 +1824,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "clock",
@@ -771,10 +1836,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "scout",
@@ -782,10 +1848,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "chat",
@@ -793,10 +1860,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "report",
@@ -804,10 +1872,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "alliance",
@@ -815,10 +1884,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "gear",
@@ -826,10 +1896,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "lock",
@@ -837,10 +1908,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "research",
@@ -848,10 +1920,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "hospital",
@@ -859,10 +1932,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "gift",
@@ -870,10 +1944,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "star",
@@ -881,10 +1956,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "trophy",
@@ -892,10 +1968,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "task",
@@ -903,10 +1980,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "map",
@@ -914,10 +1992,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "base",
@@ -925,10 +2004,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "troops",
@@ -936,10 +2016,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "help",
@@ -947,10 +2028,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "power",
@@ -958,10 +2040,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "hero_rhea",
@@ -969,10 +2052,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "hero_viktor",
@@ -980,10 +2064,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "hero_kaya",
@@ -991,10 +2076,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "hero_brock",
@@ -1002,10 +2088,11 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     },
     {
       "name": "hero_nova",
@@ -1013,10 +2100,35 @@
       "frames": 1,
       "duration": 1.0,
       "loop": false,
-      "w": 64,
-      "h": 64,
-      "ax": 32,
-      "ay": 32
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
+    },
+    {
+      "name": "hero_hermes",
+      "region": "icon/hero_hermes",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
+    },
+    {
+      "name": "hero_zeus",
+      "region": "icon/hero_zeus",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
     }
   ],
   "fx": [

@@ -1,1 +1,2 @@
 V001__init.sql
+V002__invites_and_gifts.sql

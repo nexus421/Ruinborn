@@ -44,19 +44,19 @@ class SafeAreaTest {
         assertEquals(0f, b.bottom)
     }
 
+    /** Dialogs stand on the lower edge or on the keyboard and leave a strip above free for closing them. */
     @Test
     fun dialogsStayInsideTheSafeArea() {
         for (safe in listOf(SafeArea(), SafeArea(100f, 36f, 10f), SafeArea(200f, 180f, 10f))) for (keyboard in listOf(0f, 500f)) {
             val s = DialogSpace.of(1600f, keyboard, safe)
-            assertTrue(s.centerY + s.maxHeight / 2 <= 1600f - safe.top, "top with $safe and keyboard $keyboard")
-            assertTrue(s.centerY - s.maxHeight / 2 >= maxOf(keyboard, safe.bottom), "bottom with $safe and keyboard $keyboard")
+            assertEquals(keyboard, s.bottom)
+            assertTrue(s.bottom + s.maxHeight < 1600f - safe.top, "top with $safe and keyboard $keyboard")
+            if (keyboard == 0f) assertTrue(s.padBottom > safe.bottom, "content above the lower edge with $safe")
         }
     }
 
-    /** Positions on displays without cutout and rounded corners stay as they were. */
     @Test
-    fun dialogsOnSquareDisplaysAreUnchanged() {
-        assertEquals(DialogSpace(980f, 650f), DialogSpace.of(1280f, 0f, SafeArea()))
-        assertEquals(DialogSpace(690f, 900f), DialogSpace.of(1280f, 500f, SafeArea()))
+    fun aDialogNeverGetsSmallerThanItsMinimum() {
+        assertEquals(DialogSpace.MIN_HEIGHT, DialogSpace.of(700f, 600f, SafeArea()).maxHeight)
     }
 }

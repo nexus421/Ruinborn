@@ -2,57 +2,51 @@ package bayern.kickner.ruinborn.server
 
 import bayern.kickner.ruinborn.server.admin.AdminCommand
 import bayern.kickner.ruinborn.server.admin.adminCommand
+import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.MarchT
+import bayern.kickner.ruinborn.server.db.PlayerT
+import bayern.kickner.ruinborn.server.engine.GameError
+import bayern.kickner.ruinborn.server.engine.Res
 import bayern.kickner.ruinborn.server.engine.accountByName
-import bayern.kickner.ruinborn.server.engine.isProtected
-import bayern.kickner.ruinborn.server.engine.mapSnapshot
-import bayern.kickner.ruinborn.server.engine.markActive
-import bayern.kickner.ruinborn.server.engine.onCleanup
-import bayern.kickner.ruinborn.server.engine.membership
-import bayern.kickner.ruinborn.shared.model.AllianceRank
-import bayern.kickner.ruinborn.shared.rules.MS_PER_DAY
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import kotlin.test.assertFalse
-import kotlin.test.assertNotNull
-import kotlin.test.assertNull
 import bayern.kickner.ruinborn.server.engine.achievementValue
 import bayern.kickner.ruinborn.server.engine.addBadges
 import bayern.kickner.ruinborn.server.engine.addCombatBadges
 import bayern.kickner.ruinborn.server.engine.addItem
-import bayern.kickner.ruinborn.server.engine.claimAchievement
-import bayern.kickner.ruinborn.server.engine.itemCount
-import bayern.kickner.ruinborn.server.engine.openReport
-import bayern.kickner.ruinborn.server.engine.useItem
-import bayern.kickner.ruinborn.shared.balance.BalanceCodec
-import bayern.kickner.ruinborn.shared.balance.Drop
-import bayern.kickner.ruinborn.shared.dto.BattleReport
-import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
-import bayern.kickner.ruinborn.shared.model.AchievementId
-import bayern.kickner.ruinborn.shared.model.AchievementKind
-import bayern.kickner.ruinborn.shared.model.ItemId
-import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
-import java.time.Instant
-import bayern.kickner.ruinborn.server.db.MapObjectT
-import bayern.kickner.ruinborn.server.db.PlayerT
-import bayern.kickner.ruinborn.server.engine.GameError
-import bayern.kickner.ruinborn.server.engine.Res
 import bayern.kickner.ruinborn.server.engine.baseOf
 import bayern.kickner.ruinborn.server.engine.changeTroops
+import bayern.kickner.ruinborn.server.engine.claimAchievement
 import bayern.kickner.ruinborn.server.engine.createAlliance
 import bayern.kickner.ruinborn.server.engine.createRally
 import bayern.kickner.ruinborn.server.engine.ensureHeroes
+import bayern.kickner.ruinborn.server.engine.isProtected
+import bayern.kickner.ruinborn.server.engine.itemCount
 import bayern.kickner.ruinborn.server.engine.joinAlliance
 import bayern.kickner.ruinborn.server.engine.joinRally
 import bayern.kickner.ruinborn.server.engine.mapObjectAt
+import bayern.kickner.ruinborn.server.engine.mapSnapshot
+import bayern.kickner.ruinborn.server.engine.markActive
+import bayern.kickner.ruinborn.server.engine.membership
 import bayern.kickner.ruinborn.server.engine.ok
+import bayern.kickner.ruinborn.server.engine.onCleanup
+import bayern.kickner.ruinborn.server.engine.onHqLevel
+import bayern.kickner.ruinborn.server.engine.openReport
 import bayern.kickner.ruinborn.server.engine.reportList
 import bayern.kickner.ruinborn.server.engine.startMarch
+import bayern.kickner.ruinborn.server.engine.useItem
+import bayern.kickner.ruinborn.shared.balance.BalanceCodec
+import bayern.kickner.ruinborn.shared.balance.Drop
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
+import bayern.kickner.ruinborn.shared.dto.BattleReport
+import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
 import bayern.kickner.ruinborn.shared.dto.RallyJoinRequest
 import bayern.kickner.ruinborn.shared.dto.RallyRequest
+import bayern.kickner.ruinborn.shared.model.AchievementId
+import bayern.kickner.ruinborn.shared.model.AchievementKind
+import bayern.kickner.ruinborn.shared.model.AllianceRank
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.HeroId
+import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.JoinMode
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
@@ -61,15 +55,22 @@ import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
-import kotnexlib.ResultOf2
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.update
+import bayern.kickner.ruinborn.shared.rules.MS_PER_DAY
+import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
+import java.time.Instant
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotnexlib.ResultOf2
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.deleteWhere
+import org.jetbrains.exposed.v1.jdbc.selectAll
+import org.jetbrains.exposed.v1.jdbc.update
 
 /** Server flows of the fairness package (E-36 to E-43). */
 class FairnessFlowTest {
@@ -258,7 +259,7 @@ class FairnessFlowTest {
         w.exec { startMarch(leader, MarchRequest(MarchKind.REINFORCE, HeroId.RHEA, inf(50), mb.x, mb.y)) }
         w.advance(10 * 60_000)
         val (nx, ny) = w.placeObject(leader, MapObjectKind.NEST, 1, dx = 6)
-        w.run { ensureHeroes(leader, 10) }
+        w.run { ensureHeroes(leader, 15) }
         w.exec { createRally(leader, RallyRequest(nx, ny, 30, HeroId.VIKTOR, inf(100))) }
         val (zx, zy) = w.placeObject(leader, MapObjectKind.ZOMBIE, 1, dx = 9, dy = 9)
         w.exec { startMarch(leader, MarchRequest(MarchKind.ATTACK, HeroId.KAYA, inf(10), zx, zy)) }
@@ -349,10 +350,9 @@ class FairnessFlowTest {
     }
 
     @Test
-    fun hq15AchievementGivesSevenDayShield() {
+    fun hq15GivesSevenDayShield() {
         val p = player("max", 5)
-        w.run { achievementValue(p, AchievementKind.HQ_LEVEL, 15) }
-        w.exec { claimAchievement(p, AchievementId.HQ_15) }
+        w.run { onHqLevel(p, 15, now) }
         assertEquals(1, w.exec { ok(itemCount(p, ItemId.SHIELD_7D)) })
     }
 

@@ -1,177 +1,409 @@
 package bayern.kickner.ruinborn.client.render
 
 import bayern.kickner.ruinborn.client.Assets
-import bayern.kickner.ruinborn.client.PlotLayout
-import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
+import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
-import bayern.kickner.ruinborn.client.render.gfx.Dir
+import bayern.kickner.ruinborn.client.render.gfx.FxSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
-import bayern.kickner.ruinborn.client.render.gfx.TileSprite
+import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import bayern.kickner.ruinborn.client.render.gfx.UnitAction
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
-import bayern.kickner.ruinborn.client.render.gfx.drawAnchored
-import bayern.kickner.ruinborn.client.render.gfx.drawSprite
-import bayern.kickner.ruinborn.client.render.gfx.drawTile
+import bayern.kickner.ruinborn.client.render.gfx.drawAt
+import bayern.kickner.ruinborn.client.render.gfx.drawCentered
+import bayern.kickner.ruinborn.client.render.gfx.drawStrip
 import bayern.kickner.ruinborn.client.render.gfx.drawUnit
-import bayern.kickner.ruinborn.client.ui.Palette
-import bayern.kickner.ruinborn.shared.balance.Balance
-import bayern.kickner.ruinborn.shared.dto.PlayerState
+import bayern.kickner.ruinborn.client.render.gfx.fillGround
+import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.LevelBadges
+import bayern.kickner.ruinborn.client.ui.label
+import bayern.kickner.ruinborn.client.ui.tr
+import bayern.kickner.ruinborn.shared.model.BuildingType
+import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.Plot
-import bayern.kickner.ruinborn.shared.model.TimerKind
+import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.g2d.Batch
-import com.badlogic.gdx.graphics.g2d.GlyphLayout
-import kotlin.math.floor
+import com.badlogic.gdx.graphics.g2d.TextureAtlas
+import com.badlogic.gdx.utils.Disposable
+import kotlinx.serialization.json.Json
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.hypot
+import kotlin.math.sin
+
+/** How the base is shown at the moment. */
+class BaseLook(
+    val time: Float,
+    val now: Long,
+    /** 0 = day, 1 = night. */
+    val night: Float,
+    skin: Cosmetic? = null,
+    val badges: LevelBadges = LevelBadges.NUMBER,
+    /** Fog and people, off in the saver mode. */
+    val lively: Boolean = true,
+    val selected: Plot? = null,
+    /** Someone is fighting at the gate right now. */
+    val battle: Boolean = false,
+    /** An attack on this base is on its way. */
+    val alarm: Boolean = false,
+) {
+    /** Color of the wall and the HQ, given by the skin. */
+    val tint: Color = SpriteMap.skinTint(skin)
+}
 
 /**
- * Draws the base isometrically: 20 building slots (4 × 5) from `base_layout.json`, buildings with their level,
- * construction sites with a progress bar, empty slots with a construction icon and locked slots with a padlock
- * (concept section 12).
+ * Draws the base (concept section 12, E-72): a painted ground per stage, wall and decoration from `assets/base/stage-<n>.json`, the
+ * buildings in their current look, people, light and level badges. The base changes its look with the HQ level, from a camp to a bastion.
  */
-class BaseRenderer(private val assets: Assets) {
+class BaseRenderer(private val assets: Assets) : Disposable {
     private val sprites = assets.sprites
+    private val pictures = assets.pictures
     private val layout = assets.layout
-    private val theme = assets.theme
-    private val glyph = GlyphLayout()
-    private val plotsByTile: Map<Pair<Int, Int>, PlotLayout> = buildMap {
-        layout.plots.forEach { p -> for (dx in 0 until p.size) for (dy in 0 until p.size) put((p.x + dx) to (p.y + dy), p) }
+    private val labels = Labels(assets)
+    private val glow = sprites.shape("glow").keyFrames[0]
+    private val white = sprites.white
+    private val flame = sprites.shape("flame", FLAMES)
+    private val light = LightMap(glow, white)
+    private val atlas = TextureAtlas(Gdx.files.internal("base/base.atlas"))
+    private var stage: Stage? = null
+
+    /** Anything that is drawn sorted from back to front. It stays within [reach] units around (sx, sy). */
+    private abstract class Item(var depth: Float, var sx: Float, var sy: Float, val reach: Float) {
+        abstract fun draw(batch: Batch, look: BaseLook)
     }
 
-    val width: Int get() = layout.width
-    val height: Int get() = layout.height
-
-    fun plotAt(wx: Float, wy: Float): Plot? = plotsByTile[floor(wx).toInt() to floor(wy).toInt()]?.plot
-
-    fun centerOf(plot: Plot): Pair<Float, Float> {
-        val p = layout.plots.first { it.plot == plot }
-        return (p.x + p.size / 2f) to (p.y + p.size / 2f)
+    private fun draw(item: Item, batch: Batch, cam: OrthographicCamera, look: BaseLook) {
+        val w = cam.viewportWidth * cam.zoom / 2 + item.reach
+        val h = cam.viewportHeight * cam.zoom / 2 + item.reach
+        if (abs(item.sx - cam.position.x) < w && abs(item.sy - cam.position.y) < h) item.draw(batch, look)
     }
 
-    private class Drawable(val depth: Float, val draw: () -> Unit)
+    private fun SpriteDef.reach(size: Float = 1f) = maxOf(width, height) * size / scale
 
-    fun render(batch: Batch, s: PlayerState, balance: Balance, now: Long, time: Float, selected: Plot?) {
-        val tint = SpriteMap.skinTint(s.cosmetics.skin)
-        val buildings = s.buildings.associateBy { it.plot }
-        val timers = s.timers.filter { it.kind == TimerKind.BUILD }.associateBy { it.plot }
-        val hq = buildings[Plot.HQ]?.level ?: 1
+    /** One of the eight looks of the base with everything that never changes. */
+    private inner class Stage(val number: Int) {
+        val data: BaseStage = json.decodeFromString(BaseStage.serializer(), Gdx.files.internal("base/stage-$number.json").readString("UTF-8"))
+        val fixed: List<Item> = data.sprites.map(::item).sortedBy { it.depth }
+        val people: List<Person> = data.people.map { Person(it) }
+        val fires: List<Item> = data.fires.map { Fire(it) }
+    }
 
-        // 1) Ground: grass at the edge, concrete for slots, road in between
-        for (ty in 0 until height) for (tx in 0 until width) {
-            val border = tx == 0 || ty == 0 || tx == width - 1 || ty == height - 1
-            val inPlot = plotsByTile.containsKey(tx to ty)
-            when {
-                border -> batch.drawTile(sprites, TileSprite.GRASS, tx, ty, Iso.variant(tx, ty, 3))
-                inPlot -> {
-                    batch.color = tint
-                    batch.drawTile(sprites, TileSprite.CONCRETE, tx, ty)
-                    batch.color = Color.WHITE
+    private fun item(s: StageSprite): Item {
+        val x = Iso.screenX(s.x, s.y)
+        val y = Iso.screenY(s.x, s.y) + s.z
+        val (prefix, name) = if (':' in s.region) s.region.split(":", limit = 2) else listOf("", s.region)
+        return when (prefix) {
+            "deco" -> DecoSprite.valueOf(name.uppercase()).def.let { def ->
+                object : Item(s.depth, x, y, def.reach(s.scale)) {
+                    override fun draw(batch: Batch, look: BaseLook) = batch.drawAt(sprites, def, x, y, size = s.scale)
                 }
-                (tx - 1) % 4 == 0 -> batch.drawTile(sprites, TileSprite.ROAD_Y, tx, ty)
-                (ty - 1) % 4 == 0 -> batch.drawTile(sprites, TileSprite.ROAD_X, tx, ty)
-                else -> batch.drawTile(sprites, TileSprite.DIRT, tx, ty)
             }
-        }
-        selected?.let { sel ->
-            val p = layout.plots.first { it.plot == sel }
-            for (dx in 0 until p.size) for (dy in 0 until p.size) batch.drawTile(sprites, TileSprite.SELECT, p.x + dx, p.y + dy)
-        }
-
-        // 2) Objects sorted by depth
-        val list = ArrayList<Drawable>()
-        layout.plots.forEach { p ->
-            val cx = p.x + p.size / 2f
-            val cy = p.y + p.size / 2f
-            val b = buildings[p.plot]
-            val t = timers[p.plot]
-            list += Drawable(Iso.depth(cx, cy)) {
-                when {
-                    b != null -> {
-                        val sprite = SpriteMap.building(b.type)
-                        if (p.plot == Plot.HQ) batch.color = tint
-                        batch.drawSprite(sprites, sprite.def, cx, cy, time)
-                        batch.color = Color.WHITE
-                        if (t != null) batch.drawSprite(sprites, BuildingSprite.CONSTRUCTION_1X1.def, cx + 0.7f, cy + 0.7f, time)
+            "house" -> BaseSprite.valueOf(name.uppercase()).looks[s.index - 1].def.let { def ->
+                object : Item(s.depth, x, y, def.reach()) {
+                    override fun draw(batch: Batch, look: BaseLook) = strip(batch, def, x, y, look.time)
+                }
+            }
+            else -> {
+                val region = checkNotNull(atlas.findRegion(name, s.index)) { "base.atlas: $name ${s.index} fehlt" }
+                object : Item(s.depth, x, y, maxOf(region.originalWidth, region.originalHeight) * s.scale / SHAPE_PX) {
+                    override fun draw(batch: Batch, look: BaseLook) {
+                        if (s.wall) batch.color = look.tint
+                        batch.drawCentered(region, x, y, s.scale / SHAPE_PX)
+                        if (s.wall) batch.color = Color.WHITE
                     }
-                    t != null -> batch.drawSprite(sprites, BuildingSprite.CONSTRUCTION_2X2.def, cx, cy, time)
-                    else -> {}
                 }
-            }
-            if (t != null) {
-                list += Drawable(Iso.depth(cx + 1.3f, cy + 1.3f)) {
-                    batch.drawUnit(sprites, UnitSprite.WORKER, UnitAction.WORK, Dir.NW, cx + 1.25f, cy + 1.3f, time + p.x)
-                }
-            }
-        }
-        // Decoration at the edge
-        for (i in 0 until width step 3) {
-            list += Drawable(Iso.depth(i + 0.5f, 0.4f)) { batch.drawSprite(sprites, (if (i % 2 == 0) DecoSprite.PINE else DecoSprite.TREE).def, i + 0.5f, 0.4f) }
-            list += Drawable(Iso.depth(0.4f, i + 0.5f)) { batch.drawSprite(sprites, (if (i % 2 == 0) DecoSprite.TREE else DecoSprite.BUSH).def, 0.4f, i + 0.5f) }
-        }
-        list.sortBy { it.depth }
-        list.forEach { it.draw() }
-
-        // 3) Labels: level, construction progress, empty and locked slots
-        layout.plots.forEach { p ->
-            val cx = p.x + p.size / 2f
-            val cy = p.y + p.size / 2f
-            val sx = Iso.screenX(cx, cy)
-            val sy = Iso.screenY(cx, cy)
-            val b = buildings[p.plot]
-            val t = timers[p.plot]
-            val needHq = requiredHq(p.plot, balance)
-            when {
-                b != null -> {
-                    val def = SpriteMap.building(b.type).def
-                    badge(batch, sx, sy + def.height - def.anchorY - 8f, b.level.toString())
-                }
-                t == null && hq < needHq -> {
-                    batch.drawAnchored(assets.icon(IconSprite.LOCK), sx, sy + 10f, 32, 0, 0.9f)
-                    text(batch, sx, sy + 8f, "HQ $needHq", Palette.muted)
-                }
-                t == null -> {
-                    batch.setColor(1f, 1f, 1f, 0.55f)
-                    batch.drawSprite(sprites, BuildingSprite.CONSTRUCTION_1X1.def, cx, cy)
-                    batch.color = Color.WHITE
-                    text(batch, sx, sy + 70f, "+", Palette.accent, big = true)
-                }
-            }
-            if (t != null) {
-                val total = (t.endsAt - t.startedAt).coerceAtLeast(1)
-                val f = ((now - t.startedAt).toFloat() / total).coerceIn(0f, 1f)
-                val w = 140f
-                batch.setColor(0f, 0f, 0f, 0.7f)
-                batch.draw(theme.white, sx - w / 2, sy - 30f, w, 14f)
-                batch.color = Palette.good
-                batch.draw(theme.white, sx - w / 2 + 2, sy - 28f, (w - 4) * f, 10f)
-                batch.color = Color.WHITE
             }
         }
     }
 
-    /** Required HQ level for a slot, `null` if the slot is always free. */
-    fun requiredHq(plot: Plot, balance: Balance): Int =
-        if (plot.isResourcePlot) balance.resourcePlots.getValue(plot) else balance.buildings.getValue(plot.fixedType!!).unlockHq
+    private fun strip(batch: Batch, def: SpriteDef, x: Float, y: Float, time: Float) {
+        pictures.get("${def.region}.png")?.let { batch.drawStrip(it, def, x, y, time) }
+    }
 
-    private fun badge(batch: Batch, x: Float, y: Float, text: String) {
-        val font = theme.bold
-        glyph.setText(font, text)
-        val w = glyph.width + 18f
-        val h = 34f
-        batch.color = Palette.panel
-        batch.draw(theme.white, x - w / 2, y - h / 2, w, h)
-        batch.color = Palette.accent
-        batch.draw(theme.white, x - w / 2, y - h / 2, w, 3f)
+    private inner class Person(private val p: StagePerson) : Item(p.depth, Iso.screenX(p.path[0], p.path[1]), Iso.screenY(p.path[0], p.path[1]) + p.z, PERSON_REACH) {
+        val unit = UnitSprite.entries.first { it.key == p.unit }
+        val walker = Walker(p)
+        val stands = p.path.size == 2
+        private val outside = unit == UnitSprite.ZOMBIE
+
+        fun update(time: Float) {
+            if (stands) return
+            walker.update(time)
+            depth = Iso.depth(walker.x, walker.y)
+            sx = Iso.screenX(walker.x, walker.y)
+            sy = Iso.screenY(walker.x, walker.y) + p.z
+        }
+
+        override fun draw(batch: Batch, look: BaseLook) {
+            if (walker.visible.not()) return
+            val action = when {
+                walker.moving.not() -> UnitAction.IDLE
+                unit == UnitSprite.JEEP -> UnitAction.DRIVE
+                else -> UnitAction.WALK
+            }
+            if (outside) batch.setColor(0.52f, 0.55f, 0.55f, 1f)
+            batch.drawUnit(sprites, unit, action, walker.dir, walker.x, walker.y, look.time + p.offset, z = p.z)
+            if (outside) batch.color = Color.WHITE
+        }
+    }
+
+    private inner class Fire(private val f: StageFire) : Item(f.x + f.y + 0.02f, Iso.screenX(f.x, f.y), Iso.screenY(f.x, f.y) + f.z, 80f * f.scale) {
+        override fun draw(batch: Batch, look: BaseLook) =
+            batch.drawCentered(flame.getKeyFrame(look.time + f.x), Iso.screenX(f.x, f.y), Iso.screenY(f.x, f.y) + f.z, f.scale / SHAPE_PX)
+    }
+
+    /** Building of a plot, including the scaffold. */
+    private inner class Building(val s: Spot) : Item(Iso.depth(s.place.cx, s.place.cy), Iso.screenX(s.place.cx, s.place.cy), Iso.screenY(s.place.cx, s.place.cy), BUILDING_REACH) {
+        private val x = Iso.screenX(s.place.cx, s.place.cy)
+        private val y = Iso.screenY(s.place.cx, s.place.cy)
+        private val def: SpriteDef = if (s.level > 0) SpriteMap.building(s.type!!).at(s.level) else BaseSprite.CONSTRUCTION.def
+        private val scaffold = if (s.place.size > 2) BaseSprite.SCAFFOLD_LARGE.def else BaseSprite.SCAFFOLD.def
+
+        override fun draw(batch: Batch, look: BaseLook) {
+            if (s.type == BuildingType.HQ) batch.color = look.tint
+            strip(batch, def, x, y, look.time)
+            batch.color = Color.WHITE
+            if (s.level > 0 && s.timer != null) strip(batch, scaffold, x, y, look.time)
+        }
+    }
+
+    private var content: BaseContent? = null
+    private var buildings: List<Building> = emptyList()
+    private val moving = ArrayList<Item>()
+
+    /** Changes the shown base. Cheap if it is the same one. */
+    fun show(c: BaseContent) {
+        if (c === content) return
+        content = c
+        buildings = c.spots.filter { it.type != null && it.type != BuildingType.WALL && (it.level > 0 || it.timer != null) }.map { Building(it) }
+        val number = STAGES.count { c.hq >= it }.coerceAtLeast(1)
+        if (stage?.number != number) stage = Stage(number)
+    }
+
+    /** Before the batch of the scene starts: paints the light. */
+    fun prepare(batch: Batch, cam: OrthographicCamera, look: BaseLook) {
+        val st = stage ?: return
+        light.prepare(batch, cam, look.night, DAY, NIGHT) {
+            st.data.lights.forEach { l ->
+                val kind = when (l.kind) {
+                    "fire" -> Glow.FIRE
+                    "window" -> Glow.WINDOW
+                    else -> Glow.LAMP
+                }
+                val flicker = if (kind == Glow.FIRE) 0.86f + 0.14f * sin(look.time * 7f + l.x * 5f) * sin(look.time * 4.3f + l.y) else 1f
+                light.spot(batch, kind, Iso.screenX(l.x, l.y), Iso.screenY(l.x, l.y) + l.z * LIGHT_ON_GROUND, l.radius, flicker)
+            }
+            buildings.forEach { b ->
+                if (b.s.level == 0) return@forEach
+                val hq = b.s.type == BuildingType.HQ
+                val x = if (hq) b.s.place.cx else b.s.place.cx + 0.9f
+                val y = if (hq) b.s.place.cy else b.s.place.cy + 0.6f
+                val kind = if (b.s.type == BuildingType.STEEL_MILL) Glow.FIRE else Glow.WINDOW
+                light.spot(batch, kind, Iso.screenX(x, y), Iso.screenY(x, y) + if (hq) 40f else 10f, if (hq) 250f else 160f)
+            }
+        }
+    }
+
+    fun render(batch: Batch, cam: OrthographicCamera, look: BaseLook) {
+        val st = stage ?: return
+        val c = content ?: return
+        ground(batch, cam, st)
+        look.selected?.let { sel -> c.spots.firstOrNull { it.plot == sel }?.let { mark(batch, it.place, SELECTED) } }
+        c.spots.forEach { s -> if (s.level == 0 && s.timer == null && s.lockedUntilHq == 0) mark(batch, s.place, EMPTY) }
+
+        moving.clear()
+        moving += buildings
+        moving += st.fires
+        st.people.forEach { p ->
+            if (look.lively.not() && p.stands.not()) return@forEach
+            p.update(look.time)
+            moving += p
+        }
+        moving.sortBy { it.depth }
+        var i = 0
+        st.fixed.forEach { f ->
+            while (i < moving.size && moving[i].depth < f.depth) draw(moving[i++], batch, cam, look)
+            draw(f, batch, cam, look)
+        }
+        while (i < moving.size) draw(moving[i++], batch, cam, look)
+        if (look.battle) battle(batch, look.time)
+
+        light.apply(batch, cam)
+        if (look.lively) fog(batch, look)
+        light.halos(batch) {
+            st.data.lamps.forEach { l -> light.halo(batch, Iso.screenX(l.x, l.y) + l.dx, Iso.screenY(l.x, l.y) + l.z, 18f) }
+            st.data.fires.forEach { f -> light.halo(batch, Iso.screenX(f.x, f.y), Iso.screenY(f.x, f.y) + f.z, 34f) }
+        }
+        if (look.battle || look.alarm) alarm(batch, cam, look)
+        badges(batch, cam, c, look)
+    }
+
+    private fun ground(batch: Batch, cam: OrthographicCamera, st: Stage) {
+        for (row in 0 until GROUND_ROWS) for (col in 0 until GROUND_COLS) {
+            val t = pictures.get("base/ground-${st.number}-$col-$row.jpg") ?: continue
+            batch.draw(t, GROUND_LEFT + col * GROUND_W, GROUND_TOP - (row + 1) * GROUND_H, GROUND_W, GROUND_H)
+        }
+        if (cam.zoom < DETAIL_UNTIL) assets.drawDetail(batch, cam)
+    }
+
+    private fun mark(batch: Batch, p: PlotLayout, color: Color) {
+        val b = Color.toFloatBits(color.r, color.g, color.b, color.a)
+        val line = Color.toFloatBits(color.r, color.g, color.b, (color.a * 3f).coerceAtMost(1f))
+        val x1 = p.x + p.size
+        val y1 = p.y + p.size
+        val e = 0.06f
+        batch.fillGround(white, p.x, p.y, x1, y1, b)
+        batch.fillGround(white, p.x, p.y, x1, p.y + e, line)
+        batch.fillGround(white, p.x, y1 - e, x1, y1, line)
+        batch.fillGround(white, p.x, p.y, p.x + e, y1, line)
+        batch.fillGround(white, x1 - e, p.y, x1, y1, line)
+    }
+
+    /** Smoke and fire around the gate while an attack is decided there. */
+    private fun battle(batch: Batch, time: Float) {
+        val gate = layout.gate
+        for (i in 0 until 5) {
+            val t = time * 1.1f + i * 0.37f
+            val round = t.toInt()
+            val x = gate.from - 1.5f + (round * 7 + i * 3) % 6
+            batch.drawAt(sprites, FxSprite.EXPLOSION.def, Iso.screenX(x, gate.y + 0.6f), Iso.screenY(x, gate.y + 0.6f) + 20f, (t - round) * 0.9f, 1.1f)
+        }
+    }
+
+    /** Red shine at the edges of the screen. */
+    private fun alarm(batch: Batch, cam: OrthographicCamera, look: BaseLook) {
+        val a = (if (look.battle) 0.5f else 0.26f) * (0.65f + 0.35f * sin(look.time * 4.5f))
+        val w = cam.viewportWidth * cam.zoom
+        val h = cam.viewportHeight * cam.zoom
+        val r = w * 0.42f
+        batch.setColor(0.95f, 0.2f, 0.12f, a)
+        for (side in listOf(-1f, 1f)) batch.draw(glow, cam.position.x + side * w / 2 - r, cam.position.y - h * 0.7f, r * 2, h * 1.4f)
         batch.color = Color.WHITE
-        font.color = Palette.text
-        font.draw(batch, text, x - glyph.width / 2, y + glyph.height / 2)
     }
 
-    private fun text(batch: Batch, x: Float, y: Float, text: String, color: Color, big: Boolean = false) {
-        val font = if (big) theme.title else theme.bold
-        glyph.setText(font, text)
-        font.color = color
-        font.draw(batch, text, x - glyph.width / 2, y + glyph.height)
-        font.color = Color.WHITE
+    /** Slow fog banks, only outside the wall. */
+    private fun fog(batch: Batch, look: BaseLook) {
+        batch.setColor(0.47f, 0.50f, 0.54f, 0.2f - 0.07f * look.night)
+        for (i in 0 until 14) {
+            val a = i * 2.4f + look.time * 0.006f
+            val r = 640f + i % 4 * 90f
+            val x = cos(a) * r * 1.65f
+            val y = -620f - sin(a) * r
+            val wx = Iso.worldX(x, y)
+            val wy = Iso.worldY(x, y)
+            if (inside(wx, wy) || layout.wallDistance(wx, wy) < 2.4f) continue
+            batch.draw(glow, x - 330f, y - 120f, 660f, 240f)
+        }
+        batch.color = Color.WHITE
+    }
+
+    /** Point inside the wall? */
+    fun inside(wx: Float, wy: Float): Boolean {
+        var odd = false
+        layout.wall.forEachIndexed { i, (ax, ay) ->
+            val (bx, by) = layout.wall[(i + 1) % layout.wall.size]
+            if ((ay > wy) != (by > wy) && wx < (bx - ax) * (wy - ay) / (by - ay) + ax) odd = odd.not()
+        }
+        return odd
+    }
+
+    private fun badges(batch: Batch, cam: OrthographicCamera, c: BaseContent, look: BaseLook) {
+        labels.scale = (1.26f * cam.zoom).coerceIn(0.8f, 2.4f)
+        val z = labels.scale
+        c.spots.forEach { s ->
+            val wall = s.type == BuildingType.WALL
+            val px = if (wall) layout.gate.to + 0.3f else s.place.x + s.place.size
+            val py = if (wall) layout.gate.y + 0.5f else s.place.y + s.place.size
+            val x = Iso.screenX(px, py)
+            val y = Iso.screenY(px, py) + 12f
+            when {
+                s.lockedUntilHq > 0 -> {
+                    val cy = Iso.screenY(s.place.cx, s.place.cy)
+                    labels.disc(batch, x, cy + 14f * z, Labels.DARK, Labels.FAINT, IconSprite.LOCK, 0.8f)
+                    labels.text(batch, x, cy - 18f * z, "HQ ${s.lockedUntilHq}", 16f, MUTED)
+                }
+                s.level == 0 && s.timer == null -> {
+                    val cy = Iso.screenY(s.place.cx, s.place.cy)
+                    labels.disc(batch, x, cy, Labels.DARK, Labels.GOLD, null, 0.8f)
+                    labels.text(batch, x, cy + 1f, "+", 30f, Labels.GOLD)
+                }
+                look.badges != LevelBadges.OFF && s.level > 0 -> {
+                    val line = if (s.timer != null) Labels.BLUE else Labels.GOLD
+                    if (look.badges == LevelBadges.NAME) {
+                        val name = s.type!!.label()
+                        labels.name(batch, x, y, name, s.level, line)
+                        if (s.upgradable) labels.upArrow(batch, x + (labels.width(name, 17f) + 52f * z) / 2, y + 13f * z)
+                    } else {
+                        labels.hex(batch, x, y, s.level, line)
+                        if (s.upgradable) labels.upArrow(batch, x + 17f * z, y + 14f * z)
+                    }
+                }
+                s.upgradable -> labels.upArrow(batch, x, y)
+            }
+            val t = s.timer ?: return@forEach
+            val left = t.endsAt - look.now
+            val total = (t.endsAt - t.startedAt).coerceAtLeast(1)
+            labels.progress(batch, x, y - 33f * z, if (left > 0) Fmt.countdown(left) else tr("hud.done"), 1f - left.toFloat() / total, Labels.BLUE)
+        }
+    }
+
+    /**
+     * Plot at a point of the ground, [sx] and [sy] are the same point on the screen. First what stands on this ground, then buildings
+     * that rise up to this point, at last the wall. `null`: only grass.
+     */
+    fun plotAt(sx: Float, sy: Float): Plot? {
+        val c = content ?: return null
+        val wx = Iso.worldX(sx, sy)
+        val wy = Iso.worldY(sx, sy)
+        c.spots.firstOrNull { it.type != BuildingType.WALL && it.place.contains(wx, wy) }?.let { return it.plot }
+        c.spots.filter { it.type != BuildingType.WALL && it.level > 0 }.sortedByDescending { Iso.depth(it.place.cx, it.place.cy) }.firstOrNull { s ->
+            val def = SpriteMap.building(s.type!!).at(s.level)
+            val up = sy - Iso.screenY(s.place.cx, s.place.cy)
+            up > 0 && up < (def.height - def.anchorY) / def.scale * 0.85f && abs(sx - Iso.screenX(s.place.cx, s.place.cy)) < def.width / def.scale * 0.3f
+        }?.let { return it.plot }
+        val gate = layout.gate
+        val nearGate = hypot(wx - (gate.from + gate.to) / 2, wy - gate.y) < 1.8f
+        return if (nearGate || layout.wallDistance(wx, wy) < WALL_TAP) Plot.MAUER else null
+    }
+
+    override fun dispose() {
+        light.dispose()
+        atlas.dispose()
+    }
+
+    companion object {
+        private val json = Json { ignoreUnknownKeys = true }
+
+        /** HQ levels at which the base changes its look (concept section 12), the same as `Stage` in the tools. */
+        val STAGES = listOf(1, 5, 10, 20, 35, 50, 75, 100)
+
+        /** Pixels per unit in `base.atlas` and `ui.atlas`. */
+        const val SHAPE_PX = 2f
+        const val FLAMES = 8
+
+        /** Ground pictures: 3 × 2 tiles of 1040 × 1070 units, see `BaseGround` in the tools. */
+        const val GROUND_COLS = 3
+        const val GROUND_ROWS = 2
+        const val GROUND_W = 1040f
+        const val GROUND_H = 1070f
+        const val GROUND_LEFT = -1560f
+        const val GROUND_TOP = 420f
+        const val DETAIL_UNTIL = 1.3f
+
+        /** Lamps hang high, their light falls to the ground below them. */
+        const val LIGHT_ON_GROUND = 0.35f
+        const val WALL_TAP = 0.75f
+
+        /** The biggest building with scaffold and the jeep reach this far from their middle. */
+        const val BUILDING_REACH = 420f
+        const val PERSON_REACH = 90f
+
+        private val DAY = Color(0.925f, 0.91f, 0.87f, 1f)
+        private val NIGHT = Color(0.29f, 0.33f, 0.48f, 1f)
+        private val SELECTED = Color(0.95f, 0.72f, 0.30f, 0.30f)
+        private val EMPTY = Color(0.95f, 0.85f, 0.60f, 0.10f)
+        private val MUTED = Color(0.80f, 0.80f, 0.78f, 1f)
     }
 }

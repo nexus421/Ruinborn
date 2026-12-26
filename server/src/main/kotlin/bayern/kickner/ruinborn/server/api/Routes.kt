@@ -4,6 +4,10 @@ import bayern.kickner.klogger.KLogger
 import bayern.kickner.ruinborn.server.App
 import bayern.kickner.ruinborn.server.admin.AdminCommand
 import bayern.kickner.ruinborn.server.admin.adminCommand
+import bayern.kickner.ruinborn.server.admin.adminCreateInvite
+import bayern.kickner.ruinborn.server.admin.adminRevokeInvite
+import bayern.kickner.ruinborn.server.admin.adminServerCode
+import bayern.kickner.ruinborn.server.admin.adminView
 import bayern.kickner.ruinborn.server.db.SessionT
 import bayern.kickner.ruinborn.server.engine.Ctx
 import bayern.kickner.ruinborn.server.engine.HttpOut
@@ -20,26 +24,29 @@ import bayern.kickner.ruinborn.server.engine.allianceSettings
 import bayern.kickner.ruinborn.server.engine.answerRequest
 import bayern.kickner.ruinborn.server.engine.banText
 import bayern.kickner.ruinborn.server.engine.build
+import bayern.kickner.ruinborn.server.engine.buy
 import bayern.kickner.ruinborn.server.engine.cancelRally
 import bayern.kickner.ruinborn.server.engine.cancelTimer
 import bayern.kickner.ruinborn.server.engine.changePassword
 import bayern.kickner.ruinborn.server.engine.chatHistory
+import bayern.kickner.ruinborn.server.engine.checkInvite
 import bayern.kickner.ruinborn.server.engine.claimAchievement
 import bayern.kickner.ruinborn.server.engine.claimDaily
 import bayern.kickner.ruinborn.server.engine.claimGift
 import bayern.kickner.ruinborn.server.engine.createAlliance
 import bayern.kickner.ruinborn.server.engine.createRally
 import bayern.kickner.ruinborn.server.engine.deleteChat
+import bayern.kickner.ruinborn.server.engine.deleteOwnAccount
 import bayern.kickner.ruinborn.server.engine.deleteReport
 import bayern.kickner.ruinborn.server.engine.demolish
 import bayern.kickner.ruinborn.server.engine.disbandAlliance
+import bayern.kickner.ruinborn.server.engine.donate
+import bayern.kickner.ruinborn.server.engine.ensure
 import bayern.kickner.ruinborn.server.engine.equipCosmetics
 import bayern.kickner.ruinborn.server.engine.fail
 import bayern.kickner.ruinborn.server.engine.giftList
-import bayern.kickner.ruinborn.server.engine.heal
-import bayern.kickner.ruinborn.server.engine.buy
-import bayern.kickner.ruinborn.server.engine.donate
 import bayern.kickner.ruinborn.server.engine.giveUpOutpost
+import bayern.kickner.ruinborn.server.engine.heal
 import bayern.kickner.ruinborn.server.engine.helpAll
 import bayern.kickner.ruinborn.server.engine.helpRequests
 import bayern.kickner.ruinborn.server.engine.joinAlliance
@@ -51,55 +58,60 @@ import bayern.kickner.ruinborn.server.engine.manageMember
 import bayern.kickner.ruinborn.server.engine.mapSnapshot
 import bayern.kickner.ruinborn.server.engine.markActive
 import bayern.kickner.ruinborn.server.engine.markAllReportsRead
+import bayern.kickner.ruinborn.server.engine.markHqGiftsSeen
 import bayern.kickner.ruinborn.server.engine.ok
+import bayern.kickner.ruinborn.server.engine.openChests
 import bayern.kickner.ruinborn.server.engine.openReport
-import bayern.kickner.ruinborn.server.engine.outpostsView
 import bayern.kickner.ruinborn.server.engine.orReturn
+import bayern.kickner.ruinborn.server.engine.outpostsView
 import bayern.kickner.ruinborn.server.engine.playerState
 import bayern.kickner.ruinborn.server.engine.postChat
 import bayern.kickner.ruinborn.server.engine.profile
 import bayern.kickner.ruinborn.server.engine.ranking
 import bayern.kickner.ruinborn.server.engine.recall
-import bayern.kickner.ruinborn.server.engine.sendGarrisonHome
 import bayern.kickner.ruinborn.server.engine.register
 import bayern.kickner.ruinborn.server.engine.reportChat
 import bayern.kickner.ruinborn.server.engine.reportList
 import bayern.kickner.ruinborn.server.engine.requestHelp
 import bayern.kickner.ruinborn.server.engine.research
 import bayern.kickner.ruinborn.server.engine.searchAlliances
+import bayern.kickner.ruinborn.server.engine.sendGarrisonHome
 import bayern.kickner.ruinborn.server.engine.sendHome
 import bayern.kickner.ruinborn.server.engine.speedup
 import bayern.kickner.ruinborn.server.engine.startMarch
 import bayern.kickner.ruinborn.server.engine.train
 import bayern.kickner.ruinborn.server.engine.useItem
-import bayern.kickner.ruinborn.server.engine.openChests
-import bayern.kickner.ruinborn.shared.dto.OpenChestsRequest
 import bayern.kickner.ruinborn.server.respondError
 import bayern.kickner.ruinborn.shared.ApiJson
 import bayern.kickner.ruinborn.shared.Headers
+import bayern.kickner.ruinborn.shared.dto.AdminCommandRequest
+import bayern.kickner.ruinborn.shared.dto.AdminCommandResponse
+import bayern.kickner.ruinborn.shared.dto.AdminDto
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceDetailDto
 import bayern.kickner.ruinborn.shared.dto.AllianceRequestDto
 import bayern.kickner.ruinborn.shared.dto.AllianceSettingsRequest
-import bayern.kickner.ruinborn.shared.dto.DonateRequest
-import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceSummaryDto
 import bayern.kickner.ruinborn.shared.dto.BuildRequest
 import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
 import bayern.kickner.ruinborn.shared.dto.ChatPostRequest
 import bayern.kickner.ruinborn.shared.dto.ChatPostResponse
 import bayern.kickner.ruinborn.shared.dto.CosmeticEquipRequest
+import bayern.kickner.ruinborn.shared.dto.DeleteAccountRequest
 import bayern.kickner.ruinborn.shared.dto.DemolishRequest
+import bayern.kickner.ruinborn.shared.dto.DonateRequest
 import bayern.kickner.ruinborn.shared.dto.GiftDto
 import bayern.kickner.ruinborn.shared.dto.HealRequest
 import bayern.kickner.ruinborn.shared.dto.HelpRequestDto
+import bayern.kickner.ruinborn.shared.dto.InviteCreateRequest
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.LoginRequest
 import bayern.kickner.ruinborn.shared.dto.MapSnapshot
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
 import bayern.kickner.ruinborn.shared.dto.OkResponse
-import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
+import bayern.kickner.ruinborn.shared.dto.OpenChestsRequest
 import bayern.kickner.ruinborn.shared.dto.OutpostsDto
+import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
 import bayern.kickner.ruinborn.shared.dto.PlayerProfileDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.RallyDto
@@ -107,9 +119,11 @@ import bayern.kickner.ruinborn.shared.dto.RallyJoinRequest
 import bayern.kickner.ruinborn.shared.dto.RallyRequest
 import bayern.kickner.ruinborn.shared.dto.RankingDto
 import bayern.kickner.ruinborn.shared.dto.RegisterRequest
-import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.dto.ResearchRequest
+import bayern.kickner.ruinborn.shared.dto.RulesDto
+import bayern.kickner.ruinborn.shared.dto.ServerCodeRequest
+import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
 import bayern.kickner.ruinborn.shared.dto.TokenResponse
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
@@ -138,6 +152,7 @@ import io.ktor.server.routing.routing
 import io.ktor.server.websocket.webSocket
 import io.ktor.websocket.CloseReason
 import io.ktor.websocket.close
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -148,8 +163,6 @@ import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 import org.jetbrains.exposed.v1.jdbc.update
-import java.io.File
-import java.security.MessageDigest
 
 /** Authenticated caller. */
 data class Principal(val accountId: Long, val username: String, val role: Role, val tokenHash: String)
@@ -233,6 +246,29 @@ fun Application.apiRoutes(app: App) {
         }
     }
 
+    /** Hash for `/password`, computed here because hashing never runs in the engine. Responds itself if the password is invalid. */
+    suspend fun ApplicationCall.passwordHashFor(cmd: AdminCommand): Result<String?> {
+        if (cmd.name != "password") return Result.success(null)
+        val pw = cmd.args.getOrNull(1) ?: ""
+        Validation.password(pw)?.let {
+            respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it)
+            return Result.failure(IllegalArgumentException(it))
+        }
+        return Result.success(withContext(Dispatchers.Default) { app.hasher.hash(pw) })
+    }
+
+    /** Session of an admin. Responds itself for everyone else, before anything of the request is read (E-71). */
+    suspend fun ApplicationCall.admin(): Principal? {
+        val p = principal() ?: return null
+        if (p.role == Role.ADMIN) return p
+        respondError(HttpStatusCode.Forbidden, ErrorCode.FORBIDDEN, "Nur für Admins.")
+        return null
+    }
+
+    /** Command of the administration panel, responds with the new [AdminDto]. */
+    suspend fun ApplicationCall.adminCmd(p: Principal, block: Ctx.() -> Res<AdminDto>) =
+        respondOut(engine.http(p.accountId, requestId(), AdminDto.serializer()) { markActive(p.accountId); block() })
+
     fun ApplicationCall.longParam(name: String): Long? = parameters[name]?.toLongOrNull()
 
     routing {
@@ -243,7 +279,7 @@ fun Application.apiRoutes(app: App) {
         }
         get("/api/version") {
             call.respondText(
-                ApiJson.encodeToString(VersionInfo.serializer(), VersionInfo(config.minClientVersion, config.effectiveLatestClientVersion, config.apkUrl)),
+                ApiJson.encodeToString(VersionInfo.serializer(), VersionInfo(config.effectiveMinClientVersion, config.effectiveLatestClientVersion, config.apkUrl)),
                 ContentType.Application.Json,
             )
         }
@@ -262,12 +298,14 @@ fun Application.apiRoutes(app: App) {
             if (req.rulesAccepted.not()) return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Bitte akzeptiere die Serverregeln.")
             Validation.username(req.username)?.let { return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it) }
             Validation.password(req.password)?.let { return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it) }
-            val codeOk = MessageDigest.isEqual(req.inviteCode.toByteArray(), config.inviteCode.toByteArray())
-            if (codeOk.not()) return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.INVALID_INVITE, "Der Einladungscode ist falsch.")
+            // Checked once before the expensive password hashing and again in the engine, where the use is counted.
+            val invite = withContext(Dispatchers.IO) { transaction(app.db.read) { Ctx(app.game, app.clock.now()).checkInvite(req.inviteCode) } }
+            if (invite is ResultOf2.Failure) return@post call.respondError(HttpStatusCode.BadRequest, invite.value.code, invite.value.message)
             val hash = withContext(Dispatchers.Default) { app.hasher.hash(req.password) }
-            call.respondOut(engine.http(null, null, TokenResponse.serializer()) { register(req.username, hash).let { r ->
-                if (r is ResultOf2.Success) ok(TokenResponse(r.value)) else r as ResultOf2.Failure
-            } })
+            call.respondOut(engine.http(null, null, TokenResponse.serializer()) {
+                val code = checkInvite(req.inviteCode).orReturn { return@http it }
+                ok(TokenResponse(register(req.username, hash, code).orReturn { return@http it }))
+            })
         }
         post("/api/auth/login") {
             if (app.loginLimiter.tryAcquire("ip:" + call.clientIp(app)).not()) {
@@ -290,12 +328,27 @@ fun Application.apiRoutes(app: App) {
             Validation.password(req.newPassword)?.let { return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it) }
             val acc = withContext(Dispatchers.IO) { transaction(app.db.read) { accountById(p.accountId) } }!!
             val okOld = withContext(Dispatchers.Default) { app.hasher.verify(req.oldPassword, acc.pwHash) }
-            if (okOld.not()) return@post call.respondError(HttpStatusCode.Unauthorized, ErrorCode.UNAUTHORIZED, "Das alte Passwort ist falsch.")
             val hash = withContext(Dispatchers.Default) { app.hasher.hash(req.newPassword) }
             call.respondOut(engine.http(p.accountId, call.requestId(), OkResponse.serializer()) {
+                // Checked in here: if this is the repetition of a change that already worked, the old password is no longer the right one.
+                ensure(okOld, ErrorCode.VALIDATION) { "Das alte Passwort ist falsch." }?.let { return@http it }
                 changePassword(p.accountId, hash, p.tokenHash).orReturn { return@http it }
                 ok(OkResponse())
             })
+        }
+
+        post("/api/auth/delete") {
+            val p = call.principal() ?: return@post
+            // A stolen session must not be enough to guess the password.
+            if (app.loginLimiter.tryAcquire("delete:" + p.accountId).not()) {
+                return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
+            }
+            val req = call.receive<DeleteAccountRequest>()
+            val acc = withContext(Dispatchers.IO) { transaction(app.db.read) { accountById(p.accountId) } }!!
+            val valid = withContext(Dispatchers.Default) { app.hasher.verify(req.password, acc.pwHash) }
+            if (valid.not()) return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Das Passwort ist falsch.")
+            // Without a request id: the stored answer would belong to an account that no longer exists.
+            call.respondOut(engine.http(null, null, OkResponse.serializer()) { deleteOwnAccount(p.accountId, req.name).orReturn { return@http it }; ok(OkResponse()) })
         }
 
         // ------------------------------------------------ Game state and base
@@ -329,6 +382,8 @@ fun Application.apiRoutes(app: App) {
         }
         post("/api/items/open-chests") { val req = call.receive<OpenChestsRequest>(); stateCmd { openChests(it.accountId, req.resource) } }
         post("/api/items/use") { val req = call.receive<ItemUseRequest>(); stateCmd { useItem(it.accountId, req) } }
+
+        post("/api/hq-gift/seen") { stateCmd { markHqGiftsSeen(it.accountId) } }
 
         // ------------------------------------------------ Map and marches
         get("/api/map") { read(MapSnapshot.serializer()) { p -> ok(mapSnapshot(p.accountId)) } }
@@ -426,12 +481,7 @@ fun Application.apiRoutes(app: App) {
                 return@post
             }
             if (p.role != Role.ADMIN) return@post call.respondError(HttpStatusCode.Forbidden, ErrorCode.FORBIDDEN, "Befehle mit / sind Admins vorbehalten.")
-            // Password hashing never runs in the engine.
-            val hash = if (admin.name == "password") {
-                val pw = admin.args.getOrNull(1) ?: ""
-                Validation.password(pw)?.let { return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it) }
-                withContext(Dispatchers.Default) { app.hasher.hash(pw) }
-            } else null
+            val hash = call.passwordHashFor(admin).getOrElse { return@post }
             call.respondOut(engine.http(p.accountId, call.requestId(), ChatPostResponse.serializer()) {
                 adminCommand(p.accountId, admin, hash).let { r -> if (r is ResultOf2.Success) ok(ChatPostResponse(system = r.value)) else r as ResultOf2.Failure }
             })
@@ -447,6 +497,38 @@ fun Application.apiRoutes(app: App) {
                 deleteChat(id).orReturn { return@cmd it }
                 ok(OkResponse())
             }
+        }
+
+        // ------------------------------------------------ Administration (E-71)
+        get("/api/admin") {
+            call.admin() ?: return@get
+            read(AdminDto.serializer()) { ok(adminView()) }
+        }
+        post("/api/admin/invites") {
+            val p = call.admin() ?: return@post
+            val req = call.receive<InviteCreateRequest>()
+            call.adminCmd(p) { adminCreateInvite(accountById(p.accountId)!!, req) }
+        }
+        post("/api/admin/invites/{code}/revoke") {
+            val p = call.admin() ?: return@post
+            val code = call.parameters["code"].orEmpty()
+            call.adminCmd(p) { adminRevokeInvite(p.accountId, code) }
+        }
+        post("/api/admin/server-code") {
+            val p = call.admin() ?: return@post
+            val req = call.receive<ServerCodeRequest>()
+            call.adminCmd(p) { adminServerCode(p.accountId, req.active) }
+        }
+        post("/api/admin/command") {
+            val p = call.admin() ?: return@post
+            val admin = AdminCommand.parse(call.receive<AdminCommandRequest>().text)
+                ?: return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Befehle beginnen mit /.")
+            val hash = call.passwordHashFor(admin).getOrElse { return@post }
+            call.respondOut(engine.http(p.accountId, call.requestId(), AdminCommandResponse.serializer()) {
+                markActive(p.accountId)
+                val text = adminCommand(p.accountId, admin, hash).orReturn { return@http it }
+                ok(AdminCommandResponse(text, adminView()))
+            })
         }
 
         // ------------------------------------------------ Reports, tasks, rankings, profile
@@ -494,7 +576,7 @@ fun Application.apiRoutes(app: App) {
             }
             val conn = WsHub.Conn(p.accountId, this)
             app.hub.register(conn)
-            val pump = app.hub.pump(this, conn)
+            val pump = launch { conn.pump() }
             runCatching { for (frame in incoming) { /* The client sends nothing. Ktor handles pings. */ } }
                 .onFailure { KLogger.debug("Ws") { "Verbindung ${p.username} beendet: ${it.message}" } }
             app.hub.unregister(conn)

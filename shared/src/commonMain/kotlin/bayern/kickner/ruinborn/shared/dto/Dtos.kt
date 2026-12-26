@@ -63,6 +63,10 @@ data class TokenResponse(val token: String)
 @Serializable
 data class PasswordChangeRequest(val oldPassword: String, val newPassword: String)
 
+/** Deletes the own account for good: password and the typed player name (E-70). */
+@Serializable
+data class DeleteAccountRequest(val password: String, val name: String)
+
 @Serializable
 data class OkResponse(val ok: Boolean = true)
 
@@ -208,6 +212,12 @@ data class PlayerState(
     val gameSpeed: Double = 1.0,
     /** Everything the alliance gives its members: progress (E-39) and outposts (E-55). */
     val allianceBonuses: Map<BonusKind, Double> = emptyMap(),
+    /** No relocation before this time because of an attack on a player (E-65). */
+    val relocationLockedUntil: Long = 0,
+    /** HQ levels whose gifts are in the inventory but whose window was not shown yet (E-67). */
+    val newHqGifts: List<Int> = emptyList(),
+    /** Only for admins: reported chat messages waiting for a decision (E-71). */
+    val openChatReports: Int = 0,
 )
 
 // ---------------------------------------------------------------- Map
@@ -492,3 +502,64 @@ data class PlayerProfileDto(
     val base: Pos? = null,
     val createdAt: Long = 0,
 )
+
+// ---------------------------------------------------------------- Administration (E-71)
+
+/** An invite code created in the app. Without [maxUses] or [expiresAt] there is no limit. */
+@Serializable
+data class InviteDto(
+    val code: String,
+    val note: String = "",
+    val maxUses: Int? = null,
+    val uses: Int = 0,
+    val expiresAt: Long? = null,
+    val revoked: Boolean = false,
+    val createdAt: Long = 0,
+    val createdBy: String? = null,
+    /** Players who registered with it and still exist. */
+    val players: List<String> = emptyList(),
+    /** Can still be used right now. */
+    val active: Boolean = true,
+)
+
+@Serializable
+data class InviteCreateRequest(val note: String = "", val maxUses: Int? = null, val days: Int? = null)
+
+/** Switches the code from `config.json` on or off. */
+@Serializable
+data class ServerCodeRequest(val active: Boolean)
+
+@Serializable
+data class AdminPlayerDto(
+    val id: Long,
+    val name: String,
+    val role: Role = Role.PLAYER,
+    val hqLevel: Int = 0,
+    val power: Long = 0,
+    val allianceTag: String? = null,
+    val createdAt: Long = 0,
+    val lastActiveAt: Long = 0,
+    val bannedUntil: Long = 0,
+    val banReason: String? = null,
+    val mutedUntil: Long = 0,
+)
+
+/** Everything the administration panel shows. */
+@Serializable
+data class AdminDto(
+    val serverUrl: String,
+    /** The code from `config.json`, valid until an admin switches it off. */
+    val serverCode: String,
+    val serverCodeActive: Boolean,
+    val invites: List<InviteDto> = emptyList(),
+    val players: List<AdminPlayerDto> = emptyList(),
+    val reports: List<ChatReportDto> = emptyList(),
+    val maxPlayers: Int = 0,
+)
+
+/** The same commands as in the chat, e.g. `/ban Max 7d`. */
+@Serializable
+data class AdminCommandRequest(val text: String)
+
+@Serializable
+data class AdminCommandResponse(val text: String, val admin: AdminDto)

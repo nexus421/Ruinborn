@@ -105,13 +105,13 @@ ruinborn.example.com {
 | `balancePath` | file with your own balance values. If it is missing, an empty one is created | required |
 | `backupDir`, `backupKeep` | backup directory, number of daily backups kept | required, `14` |
 | `apkPath` | current app | required |
-| `inviteCode` | invite code for registration | required |
-| `admins` | user names with the admin role | `[]` |
+| `inviteCode` | first invite code for registration. It has no limit and is valid until an admin switches it off in the app | required |
+| `admins` | user names with the admin role, also for accounts that already exist | `[]` |
 | `maxPlayers` | maximum number of accounts | `50` |
 | `gameSpeed` | divides all durations, multiplies rates (protection, reset and jobs excluded) | `1.0` |
 | `timezone`, `dailyResetTime` | day boundary | `Europe/Berlin`, `04:00` |
 | `backupTime`, `cleanupTime` | daily jobs | `03:30`, `03:45` |
-| `minClientVersion` | older apps get 426 and must update | `1` |
+| `minClientVersion` | older apps get 426 and must update. The server also has a built-in minimum (0.2.0 for this version), the higher one counts | `1` |
 | `latestClientVersion` | newer app available hint. Leave it out: it then is the version of the running server | server's `versionCode` |
 | `logLevel` | `DEBUG`, `INFO`, `WARN`, `ERROR` | `INFO` |
 | `devMode` | enables `/give`, `/res`, `/finish` | `false` |
@@ -235,6 +235,18 @@ Local builds: `./gradlew :server:buildFatJar` (`server/build/libs/ruinborn-serve
 `./gradlew :android:assembleRelease` (signed with `ruinborn.storeFile` etc. from `~/.gradle/gradle.properties`,
 otherwise unsigned), `./gradlew :desktop:packageDistributionForCurrentOS` (package for the current OS under
 `desktop/build/compose/binaries/main/`).
+
+## Administration in the app
+
+Admins find "Verwaltung" under "Mehr". No login to the server is needed for:
+
+- **Invite codes:** copy or share the server's code, switch it off, create own codes with a number of uses, an end and a note. The
+  list shows who joined with which code.
+- **Players:** last visit, mute, ban, rename, new password. Reported chat messages are on the same page.
+- **Gift:** items for all accounts, never for single players (E-41).
+- **Announcement:** a message to everybody.
+
+The panel runs the commands below, so everything is in the audit log.
 
 ## Admin commands (in chat, starting with `/`)
 

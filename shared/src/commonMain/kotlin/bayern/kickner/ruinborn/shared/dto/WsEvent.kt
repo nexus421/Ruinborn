@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.shared.dto
 
+import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.ReportKind
 import kotlinx.serialization.SerialName
@@ -36,6 +37,22 @@ sealed class WsEvent {
     @Serializable
     @SerialName("incoming")
     data class Incoming(val marchId: Long, val attacker: String, val kind: MarchKind, val arriveAt: Long) : WsEvent()
+
+    /** A battle that was just decided, so open maps can show it for a moment (E-73). */
+    @Serializable
+    @SerialName("battle")
+    data class Battle(
+        val x: Int,
+        val y: Int,
+        val targetKind: MapObjectKind,
+        val targetLevel: Int = 0,
+        /** `null` for a horde. */
+        val attackerId: Long? = null,
+        /** Owner of the base or the gathering march, `null` for monsters and outposts. */
+        val defenderId: Long? = null,
+        val marchIds: List<Long> = emptyList(),
+        val attackerWon: Boolean,
+    ) : WsEvent()
 
     @Serializable
     @SerialName("alliance_changed")

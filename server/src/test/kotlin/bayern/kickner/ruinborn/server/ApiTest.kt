@@ -131,7 +131,7 @@ class ApiTest {
         assertEquals(HttpStatusCode.OK, ok.status)
         val s = ApiJson.decodeFromString(PlayerState.serializer(), ok.bodyAsText())
         assertEquals("max", s.name)
-        val old = client.get("/api/state") {
+        val old = client.get("/api/map") {
             header(HttpHeaders.Authorization, "Bearer $token")
             header(Headers.CLIENT_VERSION, "0")
         }

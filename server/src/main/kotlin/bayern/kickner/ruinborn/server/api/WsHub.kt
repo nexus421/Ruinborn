@@ -7,10 +7,8 @@ import io.ktor.websocket.CloseReason
 import io.ktor.websocket.DefaultWebSocketSession
 import io.ktor.websocket.Frame
 import io.ktor.websocket.close
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -20,7 +18,26 @@ import java.util.concurrent.CopyOnWriteArraySet
  */
 class WsHub : Notifier {
     class Conn(val playerId: Long, val session: DefaultWebSocketSession) {
-        val out = Channel<String>(capacity = 512, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+        private val out = Channel<String>(capacity = 512)
+
+        /**
+         * Queues a message. A client that has not taken anything for so long gets cut off: it reconnects and reloads. Leaving out
+         * messages instead would leave it with a wrong map (E-76).
+         */
+        fun offer(text: String) {
+            if (out.trySend(text).isFailure) session.cancel()
+        }
+
+        /** Forwards the messages to the connection until it ends. */
+        suspend fun pump() {
+            for (text in out) {
+                if (text === CLOSE) {
+                    runCatching { session.close(CloseReason(CloseReason.Codes.NORMAL, "Sitzung beendet")) }
+                    return
+                }
+                runCatching { session.send(Frame.Text(text)) }.onFailure { return }
+            }
+        }
     }
 
     private val conns = ConcurrentHashMap<Long, CopyOnWriteArraySet<Conn>>()
@@ -31,18 +48,6 @@ class WsHub : Notifier {
 
     fun unregister(c: Conn) {
         conns[c.playerId]?.remove(c)
-        c.out.close()
-    }
-
-    /** Forwards the outgoing buffer to the connection (runs in the connection's coroutine). */
-    fun pump(scope: CoroutineScope, c: Conn) = scope.launch {
-        for (text in c.out) {
-            if (text === CLOSE) {
-                runCatching { c.session.close(CloseReason(CloseReason.Codes.NORMAL, "Sitzung beendet")) }
-                return@launch
-            }
-            runCatching { c.session.send(Frame.Text(text)) }.onFailure { return@launch }
-        }
     }
 
     val connectedPlayers: Set<Long> get() = conns.filterValues { it.isNotEmpty() }.keys
@@ -51,19 +56,19 @@ class WsHub : Notifier {
         val set = conns[playerId] ?: return
         if (set.isEmpty()) return
         val text = ApiJson.encodeToString(WsEvent.serializer(), event)
-        set.forEach { it.out.trySend(text) }
+        set.forEach { it.offer(text) }
     }
 
     override fun broadcast(event: WsEvent) {
         val text = ApiJson.encodeToString(WsEvent.serializer(), event)
-        conns.values.forEach { set -> set.forEach { it.out.trySend(text) } }
+        conns.values.forEach { set -> set.forEach { it.offer(text) } }
     }
 
     override fun endSessions(playerId: Long, reason: String) {
         val text = ApiJson.encodeToString(WsEvent.serializer(), WsEvent.SessionEnded(reason))
         conns[playerId]?.forEach {
-            it.out.trySend(text)
-            it.out.trySend(CLOSE)
+            it.offer(text)
+            it.offer(CLOSE)
         }
     }
 

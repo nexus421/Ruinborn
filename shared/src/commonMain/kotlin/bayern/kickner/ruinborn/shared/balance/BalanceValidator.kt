@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.shared.balance
 
 import bayern.kickner.ruinborn.shared.model.AchievementId
+import bayern.kickner.ruinborn.shared.model.AchievementKind
 import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.DailyTask
@@ -167,6 +168,7 @@ fun Balance.validate(): List<String> {
         }
     }
 
+    timers.extraBuildQueueHq.forEach { pos("timers.extraBuildQueueHq", it) }
     pos("timers.buildQueues", timers.buildQueues); share("timers.cancelRefundShare", timers.cancelRefundShare)
 
     // research
@@ -213,7 +215,17 @@ fun Balance.validate(): List<String> {
             .forEach { pos("nests.wert", it) }
         pos("nests.speedupsPerLevel", speedupsPerLevel); pos("nests.potMaxShares", potMaxShares)
     }
-    (zombies.drops + nests.drops).forEach { share("drops.${it.item}.chance", it.chance) }
+    (zombies.drops + nests.drops).forEach { share("drops.${it.item}.chance", it.chance); pos("drops.${it.item}.minHq", it.minHq) }
+    fun items(name: String, list: List<ItemCount>) {
+        if (list.isEmpty()) p += "$name ohne Items"
+        list.forEach { pos("$name.${it.item}.count", it.count) }
+    }
+    fun ascending(name: String, limits: List<Int>, last: Int) {
+        limits.forEach { pos(name, it) }
+        if (limits != limits.sorted().distinct() || (limits.lastOrNull() ?: 0) < last) p += "$name muss aufsteigend sein und bis Stufe $last reichen"
+    }
+    ascending("zombies.firstWin.maxLevel", zombies.firstWin.map { it.maxLevel }, zombies.maxLevel)
+    zombies.firstWin.forEach { items("zombies.firstWin.${it.maxLevel}", it.items) }
     listOf("zombies" to zombies.late, "nests" to nests.late).forEach { (name, l) ->
         pos("$name.late.from", l.from)
         listOf(l.countPerLevel, l.statPerLevel, l.rewardPerLevel, l.xpPerLevel).forEach { nonNeg("$name.late.wert", it) }
@@ -244,11 +256,17 @@ fun Balance.validate(): List<String> {
     complete("relocation.minHqByZone", relocation.minHqByZone.keys, listOf(1, 2, 3))
     relocation.minHqByZone.forEach { (zone, hq) -> pos("relocation.minHqByZone.$zone", hq) }
 
+    nonNeg("relocation.lockAfterAttackMin", relocation.lockAfterAttackMin)
+
     pos("marches.maxScouts", marches.maxScouts); pos("marches.minUnits", marches.minUnits)
 
     // combat
     pos("combat.maxRounds", combat.maxRounds); pos("combat.counterMultiplier", combat.counterMultiplier)
     pos("combat.defenseConstant", combat.defenseConstant)
+    // With more luck than this the weaker army would often win (E-63).
+    if (combat.luck.isNaN() || combat.luck !in 0.0..0.5) p += "combat.luck muss zwischen 0 und 0,5 liegen (ist ${combat.luck})"
+    share("combat.rating.hopelessKillShare", combat.rating.hopelessKillShare)
+    share("combat.rating.superiorLossShare", combat.rating.superiorLossShare)
     complete("combat.counters", combat.counters.keys, UnitType.entries)
     if (combat.hospitalOrder.toSet() != UnitType.entries.toSet()) p += "combat.hospitalOrder muss jeden Truppentyp genau einmal enthalten"
 
@@ -298,10 +316,22 @@ fun Balance.validate(): List<String> {
     // achievements
     complete("achievements", achievements.map { it.id }.toSet(), AchievementId.entries)
     if (achievements.map { it.id }.toSet().size != achievements.size) p += "achievements enthält doppelte IDs"
-    achievements.forEach { a -> pos("achievements.${a.id}.target", a.target); if (a.rewards.isEmpty()) p += "achievements.${a.id} ohne Belohnung" }
+    achievements.forEach { a ->
+        pos("achievements.${a.id}.target", a.target)
+        // The gift of an HQ level is in `hqGifts` (E-67).
+        if (a.rewards.isEmpty() && a.kind != AchievementKind.HQ_LEVEL) p += "achievements.${a.id} ohne Belohnung"
+    }
+
+    // HQ gifts
+    ascending("hqGifts.byLevel.maxHq", hqGifts.byLevel.map { it.maxHq }, buildings[BuildingType.HQ]?.maxLevel ?: 0)
+    hqGifts.byLevel.forEach { pos("hqGifts.byLevel.${it.maxHq}.chestAmount", it.chestAmount); items("hqGifts.byLevel.${it.maxHq}", it.items) }
+    hqGifts.milestones.forEach { (level, rewards) ->
+        pos("hqGifts.milestones", level)
+        if (rewards.isEmpty()) p += "hqGifts.milestones.$level ohne Belohnung"
+    }
 
     // rewards
-    (daily.tasks.values.flatMap { it.rewards } + achievements.flatMap { it.rewards }).forEach { r ->
+    (daily.tasks.values.flatMap { it.rewards } + achievements.flatMap { it.rewards } + hqGifts.milestones.values.flatten()).forEach { r ->
         val kinds = listOfNotNull(r.item, r.chest, r.cosmetic).size
         if (kinds != 1) p += "Belohnung $r muss genau eines von item, chest, cosmetic haben"
         r.chestAmount?.let { pos("Belohnung.chestAmount", it) }

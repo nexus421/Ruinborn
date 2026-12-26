@@ -112,10 +112,28 @@ fun Ctx.achievementValue(pid: Long, kind: AchievementKind, value: Long, at: Long
             it[playerId] = pid
             it[achievement] = a.id
             it[completedAt] = at
-            it[claimedAt] = 0
+            // Without a reward there is nothing to claim: the gifts of an HQ level are in the inventory already (E-67).
+            it[claimedAt] = if (a.rewards.isEmpty()) at else 0
         }
         dirty(pid)
     }
+}
+
+/**
+ * Before version 0.2.0 HQ levels were achievements with a reward to claim. Whoever has not claimed one yet gets the
+ * matching gift at the first start of a newer server (E-67). Nothing is left to do after that.
+ */
+fun Ctx.payOldHqRewards() {
+    val goals = balance.achievements.filter { it.rewards.isEmpty() }.associate { it.id to it.target.toInt() }
+    AchievementT.selectAll().where { AchievementT.claimedAt eq 0L }.filter { it[AchievementT.achievement] in goals }
+        .groupBy({ it[AchievementT.playerId] }, { it[AchievementT.achievement] }).forEach { (pid, ids) ->
+            ids.forEach { id ->
+                grantRewards(pid, balance.hqGifts.milestones[goals.getValue(id)] ?: emptyList())
+                AchievementT.update({ (AchievementT.playerId eq pid) and (AchievementT.achievement eq id) }) { it[claimedAt] = now }
+            }
+            addReport(pid, SystemReport("Belohnungen im Inventar", "Geschenke für HQ-Stufen musst du nicht mehr abholen. Deine offenen Belohnungen liegen schon im Inventar."), "Belohnungen im Inventar")
+            dirty(pid)
+        }
 }
 
 /** One-time events (e.g. "first research") count like a value. */
@@ -182,7 +200,7 @@ fun Ctx.insertAchievement(pid: Long, id: AchievementId) {
 
 /** Rolls each drop on its own with the injected randomness and adds the items (E-38). */
 fun Ctx.rollDrops(pid: Long, drops: List<Drop>): List<ItemCount> =
-    drops.filter { random.nextDouble() < it.chance }.map { d ->
+    drops.filter { hqOf(pid) >= it.minHq && random.nextDouble() < it.chance }.map { d ->
         addItem(pid, d.item, 1)
         ItemCount(d.item, 1)
     }
@@ -203,7 +221,7 @@ fun Ctx.giveYearGift() {
     if (last == null) return
     allPlayerIds().forEach { pid ->
         balance.yearStart.forEach { addItem(pid, it.item, it.count) }
-        addReport(pid, SystemReport("Neujahrsgeschenk", "Frohes neues Jahr! Zum Jahresanfang liegen Schilde für dich im Inventar."), "Neujahrsgeschenk")
+        addReport(pid, SystemReport("Neujahrsgeschenk", "Frohes neues Jahr! Zum Jahresanfang liegen Schilde und Umzugsgutscheine für dich im Inventar."), "Neujahrsgeschenk")
         dirty(pid)
     }
 }

@@ -51,6 +51,7 @@ data class Balance(
     val gifts: GiftsBalance,
     val items: ItemsBalance,
     val daily: DailyBalance,
+    val hqGifts: HqGiftsBalance,
     val achievements: List<AchievementBalance>,
     val cosmetics: CosmeticsBalance,
     val chat: ChatBalance,
@@ -166,6 +167,8 @@ data class LateBalance(
 @Serializable
 data class TimersBalance(
     val buildQueues: Int,
+    /** One more build queue from each of these HQ levels on (E-66). */
+    val extraBuildQueueHq: List<Int>,
     val cancelRefundShare: Double,
 )
 
@@ -179,6 +182,8 @@ data class ResearchBalance(
     val lateFrom: Int,
     val maxLevel: Int,
     val unlockHq: Int,
+    /** Technologies that keep their full effect above [lateFrom] (E-62). */
+    val fullLateEffect: List<Tech>,
     /** Effect per research level. */
     val techs: Map<Tech, Map<BonusKind, Double>>,
 )
@@ -263,10 +268,16 @@ data class ZombiesBalance(
     val luckyFactor: Double,
     /** Each entry is rolled on its own after a win (E-38, E-48). */
     val drops: List<Drop>,
+    /** Extra reward for the first win over a level: the first entry with level ≤ maxLevel applies (E-65). */
+    val firstWin: List<FirstWinReward>,
 )
 
+/** [minHq]: only players with at least this HQ level can get the item. */
 @Serializable
-data class Drop(val item: ItemId, val chance: Double)
+data class Drop(val item: ItemId, val chance: Double, val minHq: Int = 1)
+
+@Serializable
+data class FirstWinReward(val maxLevel: Int, val items: List<ItemCount>)
 
 @Serializable
 data class ItemCount(val item: ItemId, val count: Int = 1)
@@ -334,6 +345,8 @@ data class SpawnRange(val minLevel: Int, val maxLevel: Int, val count: Int)
 data class RelocationBalance(
     /** Minimum HQ level per zone (zone 1 is always allowed). */
     val minHqByZone: Map<Int, Int>,
+    /** No relocation for this many minutes after attacking a player (E-65). */
+    val lockAfterAttackMin: Double,
 )
 
 @Serializable
@@ -347,10 +360,22 @@ data class CombatBalance(
     val maxRounds: Int,
     val counterMultiplier: Double,
     val defenseConstant: Double,
+    /** Each side rolls a damage factor between 1 − luck and 1 + luck once per battle (E-63). */
+    val luck: Double,
+    val rating: RatingBalance,
     /** Who counters whom: key beats value. */
     val counters: Map<UnitType, UnitType>,
     /** Order in which losses of the same tier go to the hospital. */
     val hospitalOrder: List<UnitType>,
+)
+
+/** Limits of the rating shown before an attack on zombies (E-64). */
+@Serializable
+data class RatingBalance(
+    /** Hopeless if not even this share of the zombies falls. */
+    val hopelessKillShare: Double,
+    /** Superior if at most this share of the own troops is lost with bad luck. */
+    val superiorLossShare: Double,
 )
 
 @Serializable
@@ -450,6 +475,19 @@ data class DailyTaskBalance(val target: Long, val rewards: List<Reward>)
 
 @Serializable
 data class ChestAmountByHq(val maxHq: Int, val amount: Long)
+
+/** Gifts for every new HQ level, straight into the inventory (E-67). */
+@Serializable
+data class HqGiftsBalance(
+    /** The first entry with level ≤ maxHq applies. */
+    val byLevel: List<HqGiftStep>,
+    /** Extra gifts at certain levels. */
+    val milestones: Map<Int, List<Reward>>,
+)
+
+/** [chestAmount] of every resource as supply chests plus [items]. */
+@Serializable
+data class HqGiftStep(val maxHq: Int, val chestAmount: Long, val items: List<ItemCount>)
 
 @Serializable
 data class AchievementBalance(

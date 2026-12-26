@@ -33,12 +33,17 @@ class Bonuses private constructor(private val values: Map<BonusKind, Double>) {
         fun of(map: Map<BonusKind, Double>) = Bonuses(map.filterValues { it != 0.0 })
         fun of(vararg pairs: Pair<BonusKind, Double>) = of(pairs.toMap())
 
+        /** Levels of a technology that count for its effect: late levels only in part, except for `fullLateEffect` (E-62). */
+        fun researchLevels(balance: Balance, tech: Tech, level: Int): Double =
+            if (tech in balance.research.fullLateEffect) level.toDouble() else bonusLevels(level, balance.research.lateFrom, balance.late.bonusShare)
+
         /** Bonuses from a player's research levels. */
         fun research(balance: Balance, levels: Map<Tech, Int>): Bonuses {
             val m = mutableMapOf<BonusKind, Double>()
             levels.forEach { (tech, level) ->
                 if (level <= 0) return@forEach
-                balance.research.techs[tech]?.forEach { (k, perLevel) -> m[k] = (m[k] ?: 0.0) + perLevel * bonusLevels(level, balance.research.lateFrom, balance.late.bonusShare) }
+                val counted = researchLevels(balance, tech, level)
+                balance.research.techs[tech]?.forEach { (k, perLevel) -> m[k] = (m[k] ?: 0.0) + perLevel * counted }
             }
             return of(m)
         }

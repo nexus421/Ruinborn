@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.server
 
 import bayern.kickner.ruinborn.server.db.Db
 import bayern.kickner.ruinborn.server.db.Migrations
+import bayern.kickner.ruinborn.server.engine.SERVER_CODE_OFF_KEY
 import java.io.File
 
 /**
@@ -14,7 +15,9 @@ object NewWorld {
     /** Tables holding game progress or world data. Deleting from `player` removes all dependent rows via ON DELETE CASCADE. */
     private val tables = listOf(
         "rally", "march", "map_object", "alliance_request", "alliance_member", "alliance", "chat_report", "chat_message",
-        "scheduled_event", "processed_request", "player", "session", "server_meta",
+        "scheduled_event", "processed_request", "player", "session",
+        // Accounts stay, so an invite code that was switched off must stay off as well.
+        "server_meta WHERE key <> '$SERVER_CODE_OFF_KEY'",
     )
 
     fun run(config: ServerConfig, input: () -> String?, out: (String) -> Unit): Boolean {

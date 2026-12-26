@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.server.engine
 
 import bayern.kickner.ruinborn.server.db.AccountT
+import bayern.kickner.ruinborn.server.db.AuditLogT
 import bayern.kickner.ruinborn.server.db.BuildingT
 import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.PlayerT
@@ -11,6 +12,9 @@ import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.rules.MS_PER_DAY
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
 import kotnexlib.crypto.HashAlgorithm
 import kotnexlib.crypto.hash
 import kotnexlib.crypto.hashIter
@@ -21,9 +25,6 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
-import java.security.MessageDigest
-import java.security.SecureRandom
-import java.util.Base64
 
 /** Validity of a session after last use (concept section 13). */
 const val SESSION_VALID_MS = 30 * MS_PER_DAY
@@ -76,8 +77,8 @@ fun Ctx.createSession(accountId: Long): String {
     return token
 }
 
-/** Registration: the handler checks the code and creates the password hash beforehand. */
-fun Ctx.register(username: String, pwHash: String): Res<String> {
+/** Registration: the handler checks the input and creates the password hash beforehand. [invite] is a code created in the app. */
+fun Ctx.register(username: String, pwHash: String, invite: String? = null): Res<String> {
     val count = AccountT.selectAll().count()
     ensure(count < config.maxPlayers, ErrorCode.SERVER_FULL) { "Der Server ist voll." }?.let { return it }
     ensure(accountByName(username) == null, ErrorCode.NAME_TAKEN) { "Der Name ist bereits vergeben." }?.let { return it }
@@ -90,7 +91,9 @@ fun Ctx.register(username: String, pwHash: String): Res<String> {
         it[bannedUntil] = 0
         it[banReason] = null
         it[mutedUntil] = 0
+        it[inviteCode] = invite
     }[AccountT.id]
+    invite?.let { useInvite(it) }
     createPlayer(id)
     return ok(createSession(id))
 }
@@ -133,6 +136,21 @@ fun Ctx.logout(tokenHash: String): Res<Unit> {
     return OK
 }
 
+/** Accounts whose name is listed in `config.json` become admins, also if they existed before (E-71). */
+fun Ctx.promoteAdmins() {
+    AccountT.selectAll().filter { config.isAdmin(it[AccountT.username]) && it[AccountT.role] != Role.ADMIN }.forEach { row ->
+        AccountT.update({ AccountT.id eq row[AccountT.id] }) { it[role] = Role.ADMIN }
+        AuditLogT.insert {
+            it[adminId] = null
+            it[action] = "admin"
+            it[target] = row[AccountT.username]
+            it[details] = "steht in config.json"
+            it[createdAt] = now
+        }
+        dirty(row[AccountT.id])
+    }
+}
+
 // ---------------------------------------------------------------- Starting state
 
 /** Creates the game progress with the starting state from section 2. */
@@ -153,6 +171,8 @@ fun Ctx.createPlayer(id: Long) {
         it[skin] = balance.cosmetics.defaultSkin
         it[frame] = balance.cosmetics.defaultFrame
         it[allianceBlockUntil] = 0
+        it[lastAttackAt] = 0
+        it[hqGiftSeen] = s.buildings[Plot.HQ] ?: 1
     }
     s.buildings.forEach { (plot, level) -> setBuilding(id, plot, plot.fixedType!!, level) }
     s.resourceBuildings.forEach { (plot, type) -> setBuilding(id, plot, type, 1) }

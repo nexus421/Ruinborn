@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """
-Generates all placeholder sprites as single frames (assets-raw/sprites/), metadata (tools/sprites/sprites.json)
-and the Kotlin catalog (core/.../render/gfx/SpriteCatalog.kt).
+Generates all placeholder sprites as single frames (assets-raw/sprites/), the buildings of the base as one strip
+per look (assets/building/), metadata (tools/sprites/sprites.json) and the Kotlin catalog
+(core/.../render/gfx/SpriteCatalog.kt).
 
   python3 tools/sprites/generate.py    # regenerate everything
 Then pack with the libGDX TexturePacker (./gradlew :tools:packTextures).
@@ -12,6 +13,8 @@ Conventions
     (no whitespace stripping), so animations cannot "wobble".
   * Anchor (anchorX/anchorY) = ground center of the object in pixels,
     measured from the BOTTOM left (libGDX coordinates).
+  * scale = pixels per unit. Phones show about 1.5 to 2 pixels per unit, so most sprites have 2.
+  * Buildings grow: "<name>-<step>", every step is valid from a level on (stages.py, world.py).
 """
 import json
 import shutil
@@ -21,13 +24,16 @@ from pathlib import Path
 
 import iso3d
 from iso3d import alpha_bbox, render
-from models import (BUILDINGS, DECOS, FX, ICONS, TILES, UNITS, deco_scene, deco_shadow, explosion_frames,
-                    icon_scene, tile_image, unit_scene, unit_shadow)
+import stages
+import world
+from models import (DECOS, FX, ICONS, TILES, UNITS, deco_scene, deco_shadow, explosion_frames, icon_scene, tile_image,
+                    unit_scene, unit_shadow)
 from PIL import Image
 
 # Project root: tools/sprites/ -> ../..
 ROOT = Path(__file__).resolve().parent.parent.parent
 RAW = ROOT / "assets-raw" / "sprites"
+BASE = ROOT / "assets" / "building"
 HERE = Path(__file__).resolve().parent
 KOTLIN_PACKAGE = "bayern.kickner.ruinborn.client.render.gfx"
 KOTLIN_OUT = ROOT / "core" / "src" / "main" / "kotlin" / "bayern" / "kickner" / "ruinborn" / "client" / "render" / "gfx" / "SpriteCatalog.kt"
@@ -37,24 +43,46 @@ KOTLIN_OUT = ROOT / "core" / "src" / "main" / "kotlin" / "bayern" / "kickner" / 
 DIRS = [("se", 0, (1, 0)), ("sw", 90, (0, 1)), ("nw", 180, (-1, 0)), ("ne", 270, (0, -1))]
 
 
+UNIT_PX = 2          # pixels per unit: units and decoration
+BASE_PX = 2          # buildings in the base, only the 20 own ones are loaded
+ICON_SIZE = 128
+
+
 def save(img, rel):
     p = RAW / rel
     p.parent.mkdir(parents=True, exist_ok=True)
     img.save(p, optimize=True)
 
 
+ON_MAP = {"mapbase"}   # looks from stages.py that belong to the world map
+
+
+def _px(base, name):
+    return BASE_PX if base and name not in ON_MAP or name.startswith("field_") else 1
+
+
 # ---------------------------------------------------------------- Workers (parallel)
 def _render_building(args):
-    name, N, frames = args
-    fn = next(b for b in BUILDINGS if b[0] == name)[4]
-    W, Hf = N * 128, N * 64 + 320
-    return [render(fn(f, frames), W, Hf, W / 2, Hf - N * 64) for f in range(frames)]
+    base, name, step, frame, px = args
+    _, N, _, frames, _, fn = next(b for b in (stages if base else world).BUILDINGS if b[0] == name)
+    W, H = N * 128 + 64, N * 64 + 360
+    return render(fn(step, frame, frames), W, H, W / 2, H - N * 64 - 8, catch=True, px=px)
+
+
+def _crop(imgs, N, px, key):
+    """Same size for all frames, the anchor in the middle. Returns the frames and the anchor from the bottom."""
+    W, H = imgs[0].size
+    x0, y0, x1, y1 = alpha_bbox(imgs)
+    assert x0 > 0 and y0 > 0 and x1 < W and y1 < H, f"{key}: Canvas zu klein {x0, y0, x1, y1}"
+    half = max(W // 2 - x0, x1 - W // 2) + 1
+    top, bottom = y0 - 1, y1 + 1
+    return [im.crop((W // 2 - half, top, W // 2 + half, bottom)) for im in imgs], bottom - (H - (N * 32 + 8) * px)
 
 
 def _render_unit(args):
     name, kind, scale, action, n, yaw = args
     return [render(unit_scene(kind, scale, action, f, n, yaw), 160, 160, 80, 110,
-                   under=unit_shadow(kind, scale, yaw)) for f in range(n)]
+                   under=unit_shadow(kind, scale, yaw), px=UNIT_PX) for f in range(n)]
 
 
 def main():
@@ -62,43 +90,55 @@ def main():
         shutil.rmtree(RAW)
     RAW.mkdir(parents=True)
     catalog = dict(tile=dict(w=128, h=64), dirs=[[k, dx, dy] for k, _, (dx, dy) in DIRS],
-                   buildings=[], units=[], tiles=[], decos=[], icons=[], fx=[])
+                   buildings=[], base=[], units=[], tiles=[], decos=[], icons=[], fx=[])
     pool = ProcessPoolExecutor()
 
-    # ---- Buildings: width = footprint*128, anchor = center of the footprint
-    jobs = {b[0]: pool.submit(_render_building, (b[0], b[1], b[2])) for b in BUILDINGS}
-    for name, N, frames, dur, _ in BUILDINGS:
-        imgs = jobs[name].result()
-        W, Hf = imgs[0].size
-        box = alpha_bbox(imgs)
-        assert box[0] >= 0 and box[2] <= W, f"{name}: Gebaeude ragt seitlich aus dem Bild"
-        assert box[1] > 0, f"{name}: Canvas zu niedrig"
-        top = max(0, box[1] - 2)
-        H = Hf - top
-        for i, im in enumerate(imgs):
-            save(im.crop((0, top, W, Hf)), f"building/{name}_{i}.png")
-        catalog["buildings"].append(dict(name=name, region=f"building/{name}", footprint=N, frames=frames,
-                                         duration=dur, loop=frames > 1, w=W, h=H, ax=W // 2, ay=N * 32))
-        print(f"building/{name:18s} {frames}f {W}x{H}")
+    # ---- Buildings: one look per step, anchor = center of the footprint
+    if BASE.exists():
+        shutil.rmtree(BASE)
+    BASE.mkdir(parents=True)
+    todo = [(True, *b) for b in stages.BUILDINGS] + [(False, *b) for b in world.BUILDINGS]
+    jobs = {(b[1], i, f): pool.submit(_render_building, (b[0], b[1], i + 1, f, _px(b[0], b[1])))
+            for b in todo for i in range(len(b[3])) for f in range(b[4])}
+    unit_jobs = {(u[0], a, d): pool.submit(_render_unit, (*u[:3], a, n, yaw))
+                 for u in UNITS for a, n, _, _ in u[3] for d, yaw, _ in DIRS}
+    for base, name, N, steps, frames, dur, _ in todo:
+        looks = []
+        for i, level in enumerate(steps):
+            key = f"{name}-{i + 1}"
+            imgs, ay = _crop([jobs[name, i, f].result() for f in range(frames)], N, _px(base, name), key)
+            W, H = imgs[0].size
+            own = base and name not in ON_MAP
+            if own:                                              # frames next to each other in one file
+                strip = Image.new("RGBA", (W * frames, H))
+                for f, im in enumerate(imgs):
+                    strip.paste(im, (f * W, 0))
+                strip.save(BASE / f"{key}.png", optimize=True)
+            else:
+                for f, im in enumerate(imgs):
+                    save(im, f"building/{key}_{f}.png")
+            looks.append(dict(level=level, region=f"building/{key}", frames=frames, duration=dur, loop=frames > 1,
+                              w=W, h=H, ax=W // 2, ay=ay, scale=_px(base, name)))
+        catalog["base" if base and name not in ON_MAP else "buildings"].append(dict(name=name, footprint=N, looks=looks))
+        print(f"building/{name:18s} {len(steps)} looks {frames}f")
 
     # ---- Units: all actions + directions share one frame size
-    for name, kind, scale, actions in UNITS:
-        futs = {(a, d): pool.submit(_render_unit, (name, kind, scale, a, n, yaw))
-                for a, n, _, _ in actions for d, yaw, _ in DIRS}
-        rendered = {k: f.result() for k, f in futs.items()}
+    for name, _, _, actions in UNITS:
+        rendered = {(a, d): unit_jobs[name, a, d].result() for a, _, _, _ in actions for d, _, _ in DIRS}
         allimgs = [im for v in rendered.values() for im in v]
         x0, y0, x1, y1 = alpha_bbox(allimgs)
-        assert x0 > 0 and y0 > 0 and x1 < 160 and y1 < 160, f"{name}: Canvas zu klein {x0, y0, x1, y1}"
-        half = max(80 - x0, x1 - 80) + 1
-        cx0, cx1, cy0, cy1 = 80 - half, 80 + half, y0 - 1, y1 + 1
+        assert x0 > 0 and y0 > 0 and x1 < 160 * UNIT_PX and y1 < 160 * UNIT_PX, f"{name}: Canvas zu klein {x0, y0, x1, y1}"
+        mid = 80 * UNIT_PX
+        half = max(mid - x0, x1 - mid) + 1
+        cx0, cx1, cy0, cy1 = mid - half, mid + half, y0 - 1, y1 + 1
         W, H = cx1 - cx0, cy1 - cy0
         for (a, d), imgs in rendered.items():
             for i, im in enumerate(imgs):
                 save(im.crop((cx0, cy0, cx1, cy1)), f"unit/{name}/{a}_{d}_{i}.png")
-        catalog["units"].append(dict(name=name, w=W, h=H, ax=W // 2, ay=cy1 - 110,
+        catalog["units"].append(dict(name=name, w=W, h=H, ax=W // 2, ay=cy1 - 110 * UNIT_PX, scale=UNIT_PX,
                                      actions=[dict(action=a, frames=n, duration=dur, loop=loop)
                                               for a, n, dur, loop in actions]))
-        print(f"unit/{name:22s} {len(allimgs)}f {W}x{H} anchor=({W // 2},{cy1 - 110})")
+        print(f"unit/{name:22s} {len(allimgs)}f {W}x{H} anchor=({W // 2},{cy1 - 110 * UNIT_PX})")
 
     # ---- Tiles: 128x64, anchor = diamond center
     for name, variants in TILES:
@@ -110,29 +150,31 @@ def main():
 
     # ---- Decoration: anchor = center on the ground
     for name in DECOS:
-        im = render(deco_scene(name), 128, 128, 64, 96, under=deco_shadow(name))
+        im = render(deco_scene(name), 128, 128, 64, 96, under=deco_shadow(name), px=UNIT_PX)
         x0, y0, x1, y1 = alpha_bbox([im])
-        half = max(64 - x0, x1 - 64) + 1
+        mid = 64 * UNIT_PX
+        half = max(mid - x0, x1 - mid) + 1
         cy0, cy1 = y0 - 1, y1 + 1
         W, H = 2 * half, cy1 - cy0
-        save(im.crop((64 - half, cy0, 64 + half, cy1)), f"deco/{name}_0.png")
+        save(im.crop((mid - half, cy0, mid + half, cy1)), f"deco/{name}_0.png")
         catalog["decos"].append(dict(name=name, region=f"deco/{name}", frames=1, duration=1.0, loop=False,
-                                     w=W, h=H, ax=half, ay=cy1 - 96))
+                                     w=W, h=H, ax=half, ay=cy1 - 96 * UNIT_PX, scale=UNIT_PX))
     print(f"deco/*  {len(DECOS)} Sprites")
 
-    # ---- Icons: 64x64, centered
+    # ---- Icons: square, centered
+    k = ICON_SIZE // 64
     for name in ICONS:
         probe = alpha_bbox([render(icon_scene(name), 128, 128, 64, 90)])
-        scale = 54.0 / max(probe[2] - probe[0], probe[3] - probe[1])      # icon fills ~54 of 64 px
-        im = render(icon_scene(name, scale), 128, 128, 64, 90)
+        scale = 54.0 / max(probe[2] - probe[0], probe[3] - probe[1])      # icon fills ~54 of 64 units
+        im = render(icon_scene(name, scale), 128, 128, 64, 90, px=k)
         x0, y0, x1, y1 = alpha_bbox([im])
-        assert x0 > 0 and y0 > 0 and x1 < 128 and y1 < 128, f"icon {name}: Canvas zu klein"
-        assert x1 - x0 <= 62 and y1 - y0 <= 62, f"icon {name} zu gross"
-        out = Image.new("RGBA", (64, 64), (0, 0, 0, 0))
-        out.alpha_composite(im.crop((x0, y0, x1, y1)), ((64 - (x1 - x0)) // 2, (64 - (y1 - y0)) // 2))
+        assert x0 > 0 and y0 > 0 and x1 < 128 * k and y1 < 128 * k, f"icon {name}: Canvas zu klein"
+        assert x1 - x0 <= 62 * k and y1 - y0 <= 62 * k, f"icon {name} zu gross"
+        out = Image.new("RGBA", (ICON_SIZE, ICON_SIZE), (0, 0, 0, 0))
+        out.alpha_composite(im.crop((x0, y0, x1, y1)), ((ICON_SIZE - (x1 - x0)) // 2, (ICON_SIZE - (y1 - y0)) // 2))
         save(out, f"icon/{name}_0.png")
         catalog["icons"].append(dict(name=name, region=f"icon/{name}", frames=1, duration=1.0, loop=False,
-                                     w=64, h=64, ax=32, ay=32))
+                                     w=ICON_SIZE, h=ICON_SIZE, ax=ICON_SIZE // 2, ay=ICON_SIZE // 2, scale=k))
     print(f"icon/*  {len(ICONS)} Sprites")
 
     # ---- Effects
@@ -145,15 +187,6 @@ def main():
     print(f"fx/*    {len(FX)} Sprites")
     pool.shutdown()
 
-    # ---- TexturePacker settings
-    pack = dict(pot=True, paddingX=4, paddingY=4, edgePadding=True, duplicatePadding=False, rotation=False,
-                minWidth=16, minHeight=16, maxWidth=2048, maxHeight=2048, square=False,
-                stripWhitespaceX=False, stripWhitespaceY=False, alphaThreshold=0,
-                filterMin="MipMapLinearNearest", filterMag="Linear", wrapX="ClampToEdge", wrapY="ClampToEdge",
-                format="RGBA8888", alias=True, outputFormat="png", ignoreBlankImages=False, fast=False,
-                combineSubdirectories=True, flattenPaths=False, premultiplyAlpha=False, useIndexes=True,
-                bleed=True, bleedIterations=2, limitMemory=True)
-    (RAW / "pack.json").write_text(json.dumps(pack, indent=2))
     (HERE / "sprites.json").write_text(json.dumps(catalog, indent=2))
     write_kotlin(catalog)
     n = len(list(RAW.rglob("*.png")))
@@ -171,7 +204,7 @@ def _f(v):
 
 def _def(e):
     return (f'SpriteDef("{e["region"]}", {e["frames"]}, {_f(e["duration"])}, {str(e["loop"]).lower()}, '
-            f'{e["w"]}, {e["h"]}, {e["ax"]}, {e["ay"]})')
+            f'{e["w"]}, {e["h"]}, {e["ax"]}, {e["ay"]}' + (f', {_f(e["scale"])}' if e.get("scale", 1) != 1 else "") + ")")
 
 
 def write_kotlin(c):
@@ -185,6 +218,7 @@ def write_kotlin(c):
     a("/**")
     a(" * A sprite in the atlas: region name, number of frames (animation or variants), frame duration,")
     a(" * pixel size and anchor. The anchor is the ground center of the object, measured from the BOTTOM left.")
+    a(" * [scale] = pixels per unit: a sprite with scale 2 is drawn at half its pixel size.")
     a(" */")
     a("data class SpriteDef(")
     a("    val region: String,")
@@ -195,7 +229,11 @@ def write_kotlin(c):
     a("    val height: Int,")
     a("    val anchorX: Int,")
     a("    val anchorY: Int,")
+    a("    val scale: Float = 1f,")
     a(")")
+    a("")
+    a("/** Look of a building from [level] on. */")
+    a("data class Look(val level: Int, val def: SpriteDef)")
     a("")
     a("data class AnimSpec(val frames: Int, val frameDuration: Float, val loop: Boolean)")
     a("")
@@ -229,24 +267,39 @@ def write_kotlin(c):
     a("    val height: Int,")
     a("    val anchorX: Int,")
     a("    val anchorY: Int,")
+    a("    val scale: Float,")
     a("    val actions: Map<UnitAction, AnimSpec>,")
     a(") {")
     for u in c["units"]:
         acts = ", ".join(f"UnitAction.{x['action'].upper()} to AnimSpec({x['frames']}, {_f(x['duration'])}, "
                          f"{str(x['loop']).lower()})" for x in u["actions"])
-        a(f'    {_const(u["name"])}("{u["name"]}", {u["w"]}, {u["h"]}, {u["ax"]}, {u["ay"]}, mapOf({acts})),')
+        a(f'    {_const(u["name"])}("{u["name"]}", {u["w"]}, {u["h"]}, {u["ax"]}, {u["ay"]}, {_f(u["scale"])}, mapOf({acts})),')
     a("    ;")
     a("")
     a('    fun region(action: UnitAction, dir: Dir): String = "unit/$key/${action.key}_${dir.key}"')
     a("}")
     a("")
-    a("/** Building. footprint = edge length of the footprint in tiles (1, 2 or 3). */")
-    a("enum class BuildingSprite(val footprint: Int, val def: SpriteDef) {")
-    for b in c["buildings"]:
-        a(f'    {_const(b["name"])}({b["footprint"]}, {_def(b)}),')
-    a("}")
-    a("")
-    a("/** Ground tiles and overlays. For tiles the frames are variants (e.g. GRASS 0..2), not an animation. */")
+    for enum, key, doc in (
+        ("BuildingSprite", "buildings", "Object of the world map, in the atlas. footprint = edge length in tiles at full size."),
+        ("BaseSprite", "base", "Building of the base, one file per look: assets/<region>.png with the frames next to each other."),
+    ):
+        a(f"/** {doc} */")
+        a(f"enum class {enum}(val footprint: Int, val looks: List<Look>) {{")
+        for b in c[key]:
+            a(f'    {_const(b["name"])}({b["footprint"]}, listOf(')
+            for e in b["looks"]:
+                a(f'        Look({e["level"]}, {_def(e)}),')
+            a("    )),")
+        a("    ;")
+        a("")
+        a("    /** First look, e.g. for things that never change. */")
+        a("    val def: SpriteDef get() = looks.first().def")
+        a("")
+        a("    /** Look at [level]: the last one that has already begun. */")
+        a("    fun at(level: Int): SpriteDef = (looks.lastOrNull { it.level <= level } ?: looks.first()).def")
+        a("}")
+        a("")
+    a("/** Overlays for one tile. */")
     a("enum class TileSprite(val def: SpriteDef) {")
     for e in c["tiles"]:
         a(f"    {_const(e['name'])}({_def(e)}),")

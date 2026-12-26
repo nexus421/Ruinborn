@@ -116,7 +116,7 @@ class BaseFlowTest {
     }
 
     @Test
-    fun firstHqUpgradeAndAchievement() {
+    fun firstHqUpgradeBringsItsGiftAtOnce() {
         val pid = w.register("max")
         expectError(ErrorCode.REQUIREMENT_NOT_MET, w.tryExec { build(pid, BuildRequest(Plot.LAGER)) })
         w.exec { build(pid, BuildRequest(Plot.HQ)) }
@@ -127,7 +127,7 @@ class BaseFlowTest {
         assertEquals(2, s.buildings.single { it.plot == Plot.HQ }.level)
         assertEquals(BuildingType.FARM, s.buildings.single { it.plot == Plot.R4 }.type)
         assertTrue(s.achievements.single { it.id == AchievementId.HQ_2 }.completed)
-        w.exec { claimAchievement(pid, AchievementId.HQ_2) }
+        // 5 at the start and 2 as the gift for level 2, nothing to claim (E-67).
         assertEquals(7, w.state(pid).items.single { it.item == ItemId.SPEED_5M }.count)
         expectError(ErrorCode.VALIDATION, w.tryExec { claimAchievement(pid, AchievementId.HQ_2) })
     }
@@ -165,7 +165,7 @@ class BaseFlowTest {
         val s = w.state(pid)
         assertTrue(s.timers.isEmpty(), "5 min > 156 s: Timer sofort fertig")
         assertEquals(2, s.buildings.single { it.plot == Plot.HQ }.level)
-        assertEquals(4, s.items.single { it.item == ItemId.SPEED_5M }.count)
+        assertEquals(5 - 1 + 2, s.items.single { it.item == ItemId.SPEED_5M }.count, "einer verbraucht, 2 als Geschenk für HQ 2")
         expectError(ErrorCode.NOT_FOUND, w.tryExec { speedup(pid, 999, ItemId.SPEED_5M, 1) })
         expectError(ErrorCode.VALIDATION, w.tryExec { speedup(pid, 999, ItemId.SHIELD_8H, 1) })
     }
@@ -338,7 +338,7 @@ class BaseFlowTest {
         }
         w.exec { useItem(pid, ItemUseRequest(ItemId.RELOCATE, x = x, y = y)) }
         assertEquals(x to y, w.state(pid).base.let { it.x to it.y })
-        assertEquals(listOf(1, 2, 1, 2, 1), items.map { count(pid, it) })
+        assertEquals(listOf(1, 2, 1, w.balance.start.items.getValue(ItemId.RELOCATE) + 2, 1), items.map { count(pid, it) })
         // 2 books of 500 XP: 100 + 125 + 156 + 195 + 244 → level 6, 180 left
         assertEquals(6 to 180L, w.state(pid).heroes.single { it.hero == HeroId.RHEA }.let { it.level to it.xp })
     }
@@ -514,11 +514,13 @@ class BaseFlowTest {
             { w.tryExec { train(pid, TrainRequest(BuildingType.FACTORY, 1, 10)) } },
             { w.tryExec { heal(pid, HealRequest(listOf(TroopCount(UnitType.INFANTRY, 1, 10)))) } },
             { w.tryExec { build(pid, BuildRequest(Plot.R2)) } },
+            // The third queue is there from HQ 10 on.
+            { w.tryExec { build(pid, BuildRequest(Plot.R4, BuildingType.FARM)) } },
         )
         // In both directions, so that each order meets all the others already running.
         listOf(orders, orders.reversed()).forEach { round ->
             round.forEachIndexed { i, order -> assertIs<ResultOf2.Success<*>>(order(), "Auftrag $i") }
-            assertEquals(6, w.state(pid).timers.size)
+            assertEquals(7, w.state(pid).timers.size)
             expectError(ErrorCode.QUEUE_FULL, w.tryExec { build(pid, BuildRequest(Plot.R3)) })
             expectError(ErrorCode.QUEUE_FULL, w.tryExec { research(pid, Tech.DRILL) })
             expectError(ErrorCode.QUEUE_FULL, w.tryExec { train(pid, TrainRequest(BuildingType.FACTORY, 1, 1)) })
@@ -549,7 +551,9 @@ class BaseFlowTest {
         val (never, always) = win(0.0) to win(1.0)
         assertTrue(never.lucky.not() && never.drops.isEmpty())
         assertTrue(always.lucky)
-        assertEquals(z.drops.map { it.item }, always.drops.map { it.item })
+        // Relocation vouchers only drop from HQ 20 on (E-65).
+        assertEquals(z.drops.filter { it.minHq == 1 }.map { it.item }, always.drops.map { it.item })
+        assertTrue(z.drops.single { it.item == ItemId.RELOCATE }.minHq == 20)
         assertTrue(always.rewards.total > 2 * never.rewards.total, "${always.rewards} statt ${never.rewards}")
     }
 }

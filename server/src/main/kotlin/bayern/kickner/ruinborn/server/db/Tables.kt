@@ -22,7 +22,7 @@ import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.UnitType
 import org.jetbrains.exposed.v1.core.Table
 
-// Table objects mirror the SQL migrations (db/V001__init.sql). SchemaUtils.create is not used.
+// Table objects mirror the SQL migrations (db/V001__init.sql and later). SchemaUtils.create is not used.
 
 private const val ENUM_LEN = 32
 
@@ -47,7 +47,20 @@ object AccountT : Table("account") {
     val bannedAt = long("banned_at")
     val banReason = text("ban_reason").nullable()
     val mutedUntil = long("muted_until")
+    val inviteCode = text("invite_code").nullable()
     override val primaryKey = PrimaryKey(id)
+}
+
+object InviteCodeT : Table("invite_code") {
+    val code = text("code")
+    val note = text("note")
+    val maxUses = integer("max_uses").nullable()
+    val uses = integer("uses")
+    val expiresAt = long("expires_at").nullable()
+    val revoked = bool("revoked")
+    val createdAt = long("created_at")
+    val createdBy = text("created_by").nullable()
+    override val primaryKey = PrimaryKey(code)
 }
 
 object SessionT : Table("session") {
@@ -79,6 +92,8 @@ object PlayerT : Table("player") {
     val donations = integer("donations")
     val badgeDay = text("badge_day")
     val combatBadges = long("combat_badges")
+    val lastAttackAt = long("last_attack_at").default(0)
+    val hqGiftSeen = integer("hq_gift_seen").default(1)
     override val primaryKey = PrimaryKey(id)
 }
 

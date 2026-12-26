@@ -19,6 +19,7 @@ import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.Resource
+import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.model.Tech
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.rules.Bonuses
@@ -33,9 +34,9 @@ fun Ctx.powerOf(pid: Long): Long {
     return rules.playerPower(home + marching, bLevels, rLevels, hLevels)
 }
 
-/** March size of a player: rally point + march formation. */
-fun Ctx.marchSizeOf(pid: Long): Long {
-    val bon = Bonuses.research(balance, researchLevels(pid))
+/** March size of a player: rally point + march formation + the hero who leads the march. */
+fun Ctx.marchSizeOf(pid: Long, hero: HeroId? = null): Long {
+    val bon = Bonuses.research(balance, researchLevels(pid)) + heroBonus(pid, hero)
     return rules.marchSize(buildings(pid).levelOf(BuildingType.RALLY_POINT), bon[BonusKind.MARCH_SIZE])
 }
 
@@ -126,7 +127,7 @@ fun Ctx.playerState(pid: Long): PlayerState {
         openAllianceHelps = openHelpCount(pid),
         openGifts = openGiftCount(pid),
         limits = LimitsDto(
-            buildQueues = balance.timers.buildQueues,
+            buildQueues = rules.buildQueues(hq),
             marchSize = marchSizeOf(pid),
             hospitalCapacity = hospitalCapacityOf(pid),
             reinforceCapacity = rules.reinforceCapacity(b.levelOf(BuildingType.ALLIANCE_CENTER)),
@@ -138,5 +139,8 @@ fun Ctx.playerState(pid: Long): PlayerState {
         devMode = config.devMode,
         gameSpeed = rules.gameSpeed,
         allianceBonuses = allianceBonuses(pid).toMap(),
+        relocationLockedUntil = rules.relocationLockedUntil(p.lastAttackAt),
+        newHqGifts = (p.hqGiftSeen + 1..hq).toList(),
+        openChatReports = if (acc.role == Role.ADMIN) openChatReports().size else 0,
     )
 }

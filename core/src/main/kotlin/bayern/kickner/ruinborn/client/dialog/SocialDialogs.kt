@@ -10,6 +10,7 @@ import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.label
+import bayern.kickner.ruinborn.client.ui.tiles
 import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.balance.Reward
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
@@ -25,6 +26,7 @@ import bayern.kickner.ruinborn.shared.dto.CosmeticEquipRequest
 import bayern.kickner.ruinborn.shared.dto.GatherReport
 import bayern.kickner.ruinborn.shared.dto.GiftDto
 import bayern.kickner.ruinborn.shared.dto.HelpRequestDto
+import bayern.kickner.ruinborn.shared.dto.ItemCount
 import bayern.kickner.ruinborn.shared.dto.OutpostsDto
 import bayern.kickner.ruinborn.shared.dto.PlayerProfileDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
@@ -41,40 +43,13 @@ import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.rules.Validation
 import com.badlogic.gdx.scenes.scene2d.Touchable
-import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup
 import com.badlogic.gdx.scenes.scene2d.ui.Table
-import com.badlogic.gdx.scenes.scene2d.ui.TextButton
-import com.badlogic.gdx.scenes.scene2d.ui.TextField
 import kotlinx.coroutines.launch
-import ktx.actors.onChange
 import ktx.actors.onClick
-
-/** Tab bar. [onSelect] is called when the tab changes. */
-fun GameDialog.tabs(options: List<Pair<String, String>>, selected: String, onSelect: (String) -> Unit): Table {
-    val t = Table()
-    val group = ButtonGroup<TextButton>().apply { setMaxCheckCount(1); setMinCheckCount(1) }
-    // Two rows from four tabs on, three rows from seven, so everything fits on the portrait screen.
-    val rows = when {
-        options.size > 6 -> 3
-        options.size > 3 -> 2
-        else -> 1
-    }
-    val perRow = (options.size + rows - 1) / rows
-    options.forEachIndexed { i, (key, text) ->
-        val b = TextButton(text, ui.skin, "tab")
-        group.add(b)
-        b.isChecked = key == selected
-        b.onChange { if (isChecked && key != selected) onSelect(key) }
-        // Equal shares of the width, whatever the texts want: a counter like "(1)" must not push the row out of the dialog.
-        t.add(b).minWidth(0f).prefWidth(0f).growX().uniformX().height(60f).padRight(4f).padBottom(4f)
-        if ((i + 1) % perRow == 0) t.row()
-    }
-    return t
-}
 
 /** [dailyAmount]: chest size of daily tasks, which grows with the HQ. */
 fun rewardText(r: Reward, dailyAmount: Long? = null): String = when {
-    r.item != null -> (if (r.count > 1) "${r.count} × " else "") + r.item!!.label()
+    r.item != null -> (if (r.count > 1) "${r.count}× " else "") + r.item!!.label()
     r.chest != null -> (r.chestAmount ?: dailyAmount)?.let { tr("reward.chestAmount", Fmt.num(it * r.count), r.chest!!.label()) } ?: tr("reward.chest", r.chest!!.label())
     r.cosmetic != null -> r.cosmetic!!.label()
     else -> ""
@@ -105,15 +80,15 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
     private fun reload() {
         val a = state.player?.alliance
         if (a == null) {
-            game.client.load({ alliances(query) }) { r -> search = r.valueOrNull ?: emptyList(); refresh() }
+            fetch({ alliances(query) }) { search = it; refresh() }
             return
         }
-        game.client.load({ alliance(a.id) }) { r -> detail = r.valueOrNull; refresh() }
-        if (a.rank != AllianceRank.MEMBER) game.client.load({ allianceRequests() }) { r -> requests = r.valueOrNull ?: emptyList(); refresh() }
-        game.client.load({ helpList() }) { r -> helps = r.valueOrNull ?: emptyList(); refresh() }
-        game.client.load({ rallies() }) { r -> rallies = r.valueOrNull ?: emptyList(); refresh() }
-        game.client.load({ gifts() }) { r -> gifts = r.valueOrNull ?: emptyList(); refresh() }
-        game.client.load({ outposts() }) { r -> outposts = r.valueOrNull ?: outposts; refresh() }
+        fetch({ alliance(a.id) }) { detail = it; refresh() }
+        if (a.rank != AllianceRank.MEMBER) fetch({ allianceRequests() }) { requests = it; refresh() }
+        fetch({ helpList() }) { helps = it; refresh() }
+        fetch({ rallies() }) { rallies = it; refresh() }
+        fetch({ gifts() }) { gifts = it; refresh() }
+        fetch({ outposts() }) { outposts = it; refresh() }
     }
 
     override fun build() {
@@ -133,7 +108,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
             "rallies" to tr("alliance.tab.rallies") + if (rallies.isNotEmpty()) " (${rallies.size})" else "",
             "gifts" to tr("alliance.tab.gifts") + if (gifts.isNotEmpty()) " (${gifts.size})" else "")
         if (a.rank != AllianceRank.MEMBER) opts.add(2, "requests" to tr("alliance.tab.requests") + if (requests.isNotEmpty()) " (${requests.size})" else "")
-        content.add(tabs(opts, tab) { tab = it; refresh() }).row()
+        content.add(ui.segments(opts, tab) { tab = it; refresh() }).row()
         when (tab) {
             "overview" -> overview(a.rank)
             "members" -> members(p.playerId, a.rank)
@@ -158,7 +133,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
             val site = rules.outpostSite(o.site) ?: return@forEach
             val r = ui.row()
             val info = Table()
-            info.add(ui.label(tr("alliance.territoryRow", site.name, site.level, Fmt.num(rules.distance(p.base.x, p.base.y, o.x, o.y).toLong())), "bold", wrap = true)).growX().left().row()
+            info.add(ui.label(tr("alliance.territoryRow", site.name, site.level, tiles(rules.distance(p.base.x, p.base.y, o.x, o.y))), "bold", wrap = true)).growX().left().row()
             info.add(ui.label(bonusText(site.bonus), "small", wrap = true)).growX().left().row()
             val holder = o.allianceTag?.let { tr("alliance.territoryHeld", it, o.garrisonMarches, rules.balance.outposts.maxGarrison, o.threat) } ?: tr("outpost.zombies", o.threat)
             info.add(ui.label(holder, "small", wrap = true).apply { color = if (o.allianceId == null) Palette.muted else outpostRelation(o.allianceId, mine).color() }).growX().left()
@@ -188,14 +163,15 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
             info.add(ui.label(tr("alliance.techEffect.${t.tech.name}"), "small", wrap = true)).growX().left().row()
             val cost = t.nextCost
             if (cost != null) {
+                info.add(ui.bar({ t.progress.toFloat() / t.needed.coerceAtLeast(1) }, Palette.barInfo)).growX().padTop(8f).row()
                 info.add(ui.label(tr("alliance.techProgress", t.progress, t.needed), "small")).left().row()
                 info.add(ui.cost(cost, available)).left()
             } else info.add(ui.label(tr("alliance.techMax"), "small")).left()
-            r.add(info).growX()
+            r.add(info).growX().row()
             val canDonate = cost != null && p.donationsLeft > 0
             r.add(ui.button(tr("alliance.donate"), enabled = canDonate) {
                 game.client.command({ donate(DonateRequest(t.tech)) }) { reload() }
-            }).width(150f).height(62f)
+            }).growX().padTop(10f)
             content.add(r).row()
         }
     }
@@ -204,13 +180,13 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
         val rules = state.rules ?: return
         hint(tr("alliance.none"))
         if (p.allianceBlockUntil > game.client.api.serverTime.now()) hint(tr("alliance.blocked", Fmt.dateTime(p.allianceBlockUntil)))
-        val field = TextField(query, ui.skin).apply { messageText = tr("alliance.search") }
+        val field = ui.field(tr("alliance.search"), query)
         val row = Table()
-        row.add(field).growX().height(64f).padRight(8f)
+        row.add(field).growX().padRight(8f)
         row.add(ui.button(tr("alliance.searchButton"), "secondary") {
             query = field.text.trim()
-            game.client.load({ alliances(query) }) { r -> search = r.valueOrNull ?: emptyList(); refresh() }
-        }).height(64f)
+            fetch({ alliances(query) }) { search = it; refresh() }
+        })
         content.add(row).row()
         if (search.isEmpty()) empty(tr("alliance.noneFound"))
         search.forEach { s ->
@@ -220,28 +196,28 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
             info.add(ui.label(tr("alliance.summary", s.members, s.memberLimit, Fmt.short(s.power), s.leaderName, s.joinMode.label()), "small", wrap = true)).growX().left()
             r.add(info).growX()
             val text = if (s.requested) tr("alliance.requested") else if (s.joinMode == JoinMode.OPEN) tr("alliance.join") else tr("alliance.request")
-            r.add(ui.button(text, enabled = s.requested.not()) { game.client.command({ joinAlliance(s.id) }) { reload() } }).width(170f).height(62f)
+            r.add(ui.button(text, enabled = s.requested.not()) { game.client.command({ joinAlliance(s.id) }) { reload() } }).minWidth(170f)
             content.add(r).row()
         }
         section(tr("alliance.create"))
         if (p.hq() < rules.balance.alliance.foundMinHq) {
             hint(tr("alliance.createNeedHq", rules.balance.alliance.foundMinHq)); return
         }
-        val name = TextField("", ui.skin).apply { messageText = tr("alliance.name"); maxLength = rules.balance.alliance.nameMaxLength }
-        val tag = TextField("", ui.skin).apply { messageText = tr("alliance.tag"); maxLength = rules.balance.alliance.tagLength }
-        val desc = TextField("", ui.skin).apply { messageText = tr("alliance.description"); maxLength = rules.balance.alliance.descriptionMaxLength }
+        val name = ui.field(tr("alliance.name"), max = rules.balance.alliance.nameMaxLength)
+        val tag = ui.field(tr("alliance.tag"), max = rules.balance.alliance.tagLength)
+        val desc = ui.field(tr("alliance.description"), max = rules.balance.alliance.descriptionMaxLength)
         var mode = JoinMode.OPEN
-        content.add(name).height(64f).row()
-        content.add(tag).height(64f).row()
-        content.add(desc).height(64f).row()
-        content.add(tabs(JoinMode.entries.map { it.name to it.label() }, mode.name) { mode = JoinMode.valueOf(it) }).row()
+        content.add(name).row()
+        content.add(tag).row()
+        content.add(desc).row()
+        content.add(ui.segments(JoinMode.entries.map { it to it.label() }, mode) { mode = it }).row()
         content.add(ui.button(tr("alliance.createButton")) {
             val n = name.text.trim()
             val t = tag.text.trim().uppercase()
             val err = Validation.allianceName(rules.balance, n) ?: Validation.allianceTag(rules.balance, t)
             if (err != null) game.client.onToast(err)
             else game.client.command({ createAlliance(AllianceCreateRequest(n, t, mode, desc.text.trim())) })
-        }).height(74f).row()
+        }).row()
     }
 
     private fun overview(rank: AllianceRank) {
@@ -250,21 +226,21 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
         hint(tr("alliance.info", d.summary.members, Fmt.num(d.summary.power), d.summary.joinMode.label(), d.summary.leaderName))
         if (rank != AllianceRank.MEMBER) {
             section(tr("alliance.settings"))
-            val desc = TextField(d.description, ui.skin).apply { maxLength = 500 }
+            val desc = ui.field(tr("alliance.description"), d.description, state.rules?.balance?.alliance?.descriptionMaxLength ?: 0)
             var mode = d.summary.joinMode
-            content.add(desc).height(64f).row()
-            content.add(tabs(JoinMode.entries.map { it.name to it.label() }, mode.name) { mode = JoinMode.valueOf(it) }).row()
-            content.add(ui.button(tr("common.save"), "secondary") { game.client.command({ allianceSettings(AllianceSettingsRequest(mode, desc.text)) }) }).height(64f).row()
+            content.add(desc).row()
+            content.add(ui.segments(JoinMode.entries.map { it to it.label() }, mode) { mode = it }).row()
+            content.add(ui.button(tr("common.save"), "secondary") { game.client.command({ allianceSettings(AllianceSettingsRequest(mode, desc.text)) }) }).row()
         }
         val alone = d.members.size <= 1
         if (rank == AllianceRank.LEADER && alone) {
             content.add(ui.button(tr("alliance.disband"), "danger") {
-                ConfirmDialog(game, tr("alliance.disband"), tr("alliance.disbandConfirm")) { game.client.command({ disband() }) }.show(stage)
-            }).height(64f).padTop(20f).row()
+                ConfirmDialog(game, tr("alliance.disband"), tr("alliance.disbandConfirm"), danger = true) { game.client.command({ disband() }) }.show(stage)
+            }).padTop(20f).row()
         } else if (rank != AllianceRank.LEADER || alone) {
             content.add(ui.button(tr("alliance.leave"), "danger") {
-                ConfirmDialog(game, tr("alliance.leave"), tr("alliance.leaveConfirm")) { game.client.command({ leaveAlliance() }) }.show(stage)
-            }).height(64f).padTop(20f).row()
+                ConfirmDialog(game, tr("alliance.leave"), tr("alliance.leaveConfirm"), danger = true) { game.client.command({ leaveAlliance() }) }.show(stage)
+            }).padTop(20f).row()
         } else hint(tr("alliance.leaderLeave"))
     }
 
@@ -272,8 +248,8 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
         val d = detail ?: return hint(tr("common.loading"))
         d.members.forEach { m ->
             val r = ui.row()
-            r.add(ui.label("${m.name}", "bold").apply { color = SpriteMap.frameColor(m.frame) }).width(200f).left()
-            r.add(ui.label(tr("alliance.member", m.rank.label(), m.hqLevel, Fmt.short(m.power)), "small", wrap = true)).growX().left()
+            r.add(ui.label(m.name, "bold", wrap = true).apply { color = SpriteMap.frameColor(m.frame) }).growX().left().row()
+            r.add(ui.label(tr("alliance.member", m.rank.label(), m.hqLevel, Fmt.short(m.power)), "small", wrap = true)).growX().left().row()
             if (m.playerId != me) {
                 val actions = mutableListOf<Pair<String, String>>()
                 if (rank == AllianceRank.LEADER) {
@@ -282,13 +258,14 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
                     actions += "make-leader" to tr("alliance.makeLeader")
                 }
                 if (rank == AllianceRank.LEADER || (rank == AllianceRank.OFFICER && m.rank == AllianceRank.MEMBER)) actions += "kick" to tr("alliance.kick")
-                val col = Table()
-                actions.forEach { (a, text) ->
-                    col.add(ui.button(text, if (a == "kick") "danger" else "secondary") {
-                        ConfirmDialog(game, text, tr("alliance.memberConfirm", text, m.name)) { game.client.command({ manageMember(m.playerId, a) }) { reload() } }.show(stage)
-                    }).height(50f).growX().row()
+                val buttons = Table()
+                actions.forEachIndexed { i, (a, text) ->
+                    buttons.add(ui.button(text, if (a == "kick") "danger" else "secondary") {
+                        ConfirmDialog(game, text, tr("alliance.memberConfirm", text, m.name), danger = a == "kick") { game.client.command({ manageMember(m.playerId, a) }) { reload() } }.show(stage)
+                    }).growX().uniformX().pad(4f)
+                    if (i % 2 == 1) buttons.row()
                 }
-                if (actions.isNotEmpty()) r.add(col).width(190f)
+                if (actions.isNotEmpty()) r.add(buttons).growX().padTop(8f)
             }
             content.add(r).row()
         }
@@ -299,15 +276,15 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
         requests.forEach { q ->
             val r = ui.row()
             r.add(ui.label(tr("alliance.requestRow", q.name, q.hqLevel, Fmt.short(q.power)), "small", wrap = true)).growX().left()
-            r.add(ui.button(tr("alliance.accept")) { game.client.command({ answerRequest(q.playerId, true) }) { reload() } }).height(56f).padRight(6f)
-            r.add(ui.button(tr("alliance.reject"), "secondary") { game.client.command({ answerRequest(q.playerId, false) }) { reload() } }).height(56f)
+            r.add(ui.button(tr("alliance.accept")) { game.client.command({ answerRequest(q.playerId, true) }) { reload() } }).padRight(6f)
+            r.add(ui.button(tr("alliance.reject"), "secondary") { game.client.command({ answerRequest(q.playerId, false) }) { reload() } })
             content.add(r).row()
         }
     }
 
     private fun help() {
         if (helps.isEmpty()) empty(tr("alliance.noHelp"))
-        else content.add(ui.button(tr("alliance.helpAll", helps.size)) { game.client.command({ helpAll() }) { reload() } }).height(74f).row()
+        else content.add(ui.button(tr("alliance.helpAll", helps.size)) { game.client.command({ helpAll() }) { reload() } }).row()
         helps.forEach { h ->
             val r = ui.row()
             r.add(ui.label(tr("alliance.helpRow", h.playerName, h.kind.label(), h.helpCount, h.helpMax), "small", wrap = true)).growX().left()
@@ -328,14 +305,14 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
             val mine = r.participants.any { it.playerId == me }
             when {
                 r.leaderId == me && r.state == RallyState.WAITING ->
-                    row.add(ui.button(tr("rally.cancel"), "danger") { game.client.command({ cancelRally(r.id) }) { reload() } }).height(56f)
+                    row.add(ui.button(tr("rally.cancel"), "danger") { game.client.command({ cancelRally(r.id) }) { reload() } })
                 mine.not() && r.state == RallyState.WAITING -> {
                     row.add(ui.button(tr("rally.join")) {
                         game.client.load({ profile(r.leaderId) }) { pr ->
                             val base = (pr as? ApiResult.Ok)?.value?.base ?: return@load
                             MarchDialog(game, MarchMode.RallyJoin(r.id, base.x, base.y), r.x, r.y).show(stage)
                         }
-                    }).height(56f)
+                    })
                 }
                 else -> {}
             }
@@ -347,9 +324,9 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
         if (gifts.isEmpty()) return empty(tr("alliance.noGifts"))
         gifts.forEach { g ->
             val r = ui.row()
-            r.add(ui.icon(IconSprite.GIFT, 44f)).size(44f).padRight(10f)
+            r.add(ui.icon(IconSprite.GIFT, 60f)).size(60f).padRight(10f)
             r.add(ui.label(tr("alliance.gift", g.level, Fmt.dateTime(g.expiresAt)), "small", wrap = true)).growX().left()
-            r.add(ui.button(tr("common.claim")) { game.client.command({ claimGift(g.id) }) { reload() } }).height(56f)
+            r.add(ui.button(tr("common.claim")) { game.client.command({ claimGift(g.id) }) { reload() } })
             content.add(r).row()
         }
     }
@@ -359,36 +336,37 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
 
 class ChatDialog(game: RuinbornGame) : GameDialog(game, tr("chat.title")) {
     private var channel = "world"
-    private val input = TextField("", ui.skin).apply { messageText = tr("chat.placeholder"); maxLength = 300 }
+    private val input = ui.field(tr("chat.placeholder"), max = 300)
     private val systemLines = mutableListOf<String>()
-    private var lastCount = -1
+    private var newest: Long? = null
 
     override fun build() {
         val p = state.player ?: return
-        val opts = mutableListOf("world" to tr("chat.world"))
-        if (p.alliance != null) opts += "alliance" to tr("chat.alliance")
         if (channel == "alliance" && p.alliance == null) channel = "world"
-        content.add(tabs(opts, channel) { channel = it; lastCount = -1; refresh() }).row()
+        if (p.alliance != null) content.add(ui.segments(listOf("world" to tr("chat.world"), "alliance" to tr("chat.alliance")), channel) { channel = it; newest = null; refresh() }).row()
         val messages = state.chat[channel].orEmpty()
-        content.add(ui.button(tr("chat.older"), "link") { game.io.launch { game.client.loadOlderChat(channel) } }).left().row()
         if (messages.isEmpty()) empty(tr("chat.empty"))
-        messages.forEach { m -> content.add(message(m, p.role)).row() }
-        systemLines.forEach { content.add(ui.label(it, "accent", wrap = true)).row() }
+        else content.add(ui.button(tr("chat.older"), "link") { game.io.launch { game.client.loadOlderChat(channel) } }).row()
+        messages.forEach { m -> content.add(message(m, p)).padBottom(8f).row() }
+        systemLines.forEach { content.add(ui.entry(ui.icon(IconSprite.GEAR), "", it, background = ui.theme.cardBlue, textStyle = "small")).row() }
+        // The input line stays visible while the messages scroll.
         val row = Table()
-        row.add(input).growX().height(66f).padRight(8f)
-        row.add(ui.button(tr("chat.send")) { send() }).height(66f)
-        content.add(row).row()
+        row.add(input).growX().padRight(10f)
+        row.add(ui.button(tr("chat.send")) { send() })
+        footer.add(row)
         input.setTextFieldListener { _, c -> if (c == '\r' || c == '\n') send() }
-        if (messages.size != lastCount) {
-            lastCount = messages.size
-            // Scroll to the newest message
+        val last = messages.lastOrNull()?.id ?: 0
+        if (last != newest) {
+            newest = last
             com.badlogic.gdx.Gdx.app.postRunnable { scrollToEnd() }
         }
         stage?.keyboardFocus = input
     }
 
-    private fun message(m: ChatMessageDto, role: Role): Table {
-        val t = ui.row(8f)
+    private fun message(m: ChatMessageDto, p: PlayerState): Table {
+        val own = m.senderId == p.playerId
+        val t = ui.row(12f)
+        if (own) t.background = ui.theme.cardBlue
         val head = Table()
         head.add(ui.label(m.senderName, "small").apply { color = if (m.system) Palette.accent else SpriteMap.frameColor(m.frame) }).left()
         head.add(ui.label(Fmt.time(m.createdAt), "muted")).expandX().right()
@@ -396,7 +374,7 @@ class ChatDialog(game: RuinbornGame) : GameDialog(game, tr("chat.title")) {
         t.add(ui.label(m.text, if (m.deleted) "muted" else "default", wrap = true)).growX().left()
         if (m.system.not() && m.deleted.not()) {
             t.touchable = Touchable.enabled
-            t.onClick { ChatMessageMenu(game, m, role).show(stage) }
+            t.onClick { ChatMessageMenu(game, m, p.role).show(stage) }
         }
         return t
     }
@@ -406,14 +384,13 @@ class ChatDialog(game: RuinbornGame) : GameDialog(game, tr("chat.title")) {
         if (text.isEmpty()) return
         input.text = ""
         game.client.command({ postChat(channel, text) }) { r ->
-            (r as? ApiResult.Ok)?.value?.system?.let { systemLines += it; refresh() }
+            (r as? ApiResult.Ok)?.value?.system?.let { systemLines += it; refresh(); scrollToEnd() }
+            // Nobody wants to type it again, unless there is already something new in the field.
+            if (r is ApiResult.Fail && input.text.isEmpty()) {
+                input.text = text
+                input.cursorPosition = text.length
+            }
         }
-    }
-
-    private fun scrollToEnd() {
-        val sp = content.parent as? com.badlogic.gdx.scenes.scene2d.ui.ScrollPane ?: return
-        sp.layout()
-        sp.scrollPercentY = 1f
     }
 }
 
@@ -422,9 +399,9 @@ class ChatMessageMenu(game: RuinbornGame, private val m: ChatMessageDto, private
     override val rebuildOnState = false
     override fun build() {
         content.add(ui.label(m.text, wrap = true)).row()
-        content.add(ui.button(tr("chat.report"), "secondary") { game.client.command({ reportMessage(m.id) }) { close(); game.client.onToast(tr("chat.reported")) } }).height(64f).row()
-        if (role == Role.ADMIN) content.add(ui.button(tr("chat.delete"), "danger") { game.client.command({ deleteMessage(m.id) }) { close() } }).height(64f).row()
-        m.senderId?.let { id -> content.add(ui.button(tr("tile.profile"), "secondary") { val s = stage; close(); ProfileDialog(game, id).show(s) }).height(64f).row() }
+        content.add(ui.button(tr("chat.report"), "secondary") { game.client.command({ reportMessage(m.id) }) { close(); game.client.onToast(tr("chat.reported")) } }).row()
+        if (role == Role.ADMIN) content.add(ui.button(tr("chat.delete"), "danger") { game.client.command({ deleteMessage(m.id) }) { close() } }).row()
+        m.senderId?.let { id -> content.add(ui.button(tr("tile.profile"), "secondary") { replaceBy(ProfileDialog(game, id)) }).row() }
     }
 }
 
@@ -442,7 +419,7 @@ class ReportsDialog(game: RuinbornGame) : GameDialog(game, tr("reports.title")) 
         super.onState(s)
     }
 
-    private fun load() = game.client.load({ reports() }) { r -> list = r.valueOrNull ?: list; refresh() }
+    private fun load() = fetch({ reports() }) { list = it; refresh() }
 
     override fun build() {
         if (version < 0) {
@@ -453,10 +430,10 @@ class ReportsDialog(game: RuinbornGame) : GameDialog(game, tr("reports.title")) 
         if (l.isEmpty()) return empty(tr("reports.empty"))
         if (l.any { it.read.not() }) content.add(ui.button(tr("reports.readAll"), "secondary") {
             game.client.command({ readAllReports() }) { load() }
-        }).height(56f).row()
+        }).row()
         l.forEach { r ->
             val row = ui.row()
-            row.add(ui.icon(reportIcon(r), 40f)).size(40f).padRight(10f)
+            row.add(ui.icon(reportIcon(r), 56f)).size(56f).padRight(16f)
             val info = Table()
             info.add(ui.label(r.title, if (r.read) "small" else "bold", wrap = true)).growX().left().row()
             info.add(ui.label(Fmt.dateTime(r.createdAt), "muted")).left()
@@ -479,17 +456,19 @@ class ReportsDialog(game: RuinbornGame) : GameDialog(game, tr("reports.title")) 
     }
 }
 
-class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val onChanged: () -> Unit) : GameDialog(game, tr("reports.title")) {
+class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val onChanged: () -> Unit) : GameDialog(game, tr("report.title")) {
     override val rebuildOnState = false
     private var report: ReportDto? = null
 
     override fun build() {
         if (report == null) {
-            game.client.load({ report(id) }) { r -> report = r.valueOrNull; if (report != null) { refresh(); onChanged() } }
-            return hint(tr("common.loading"))
+            fetch({ report(id) }, key = id) { report = it; refresh(); onChanged() }
+            return waiting()
         }
         val r = report!!
-        titleLabel.setText(r.title)
+        // The title can be longer than the line beside the close button.
+        val outcome = (r.payload as? BattleReport)?.let { if (it.won) Palette.good else Palette.bad }
+        content.add(ui.label(r.title, "title", wrap = true).apply { if (outcome != null) color = outcome }).row()
         hint(Fmt.dateTime(r.createdAt))
         when (val pl = r.payload) {
             is BattleReport -> battle(pl)
@@ -509,15 +488,16 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
             game.openDialogs.toList().forEach { it.close() }
             game.showMap()
             game.mapScreen().focus(coords.first, coords.second)
-        }).growX().height(62f).padRight(8f)
-        buttons.add(ui.button(tr("reports.delete"), "danger") { game.client.command({ deleteReport(id) }) { close(); onChanged() } }).growX().height(62f)
-        content.add(buttons).row()
+        }).growX().padRight(8f)
+        buttons.add(ui.button(tr("reports.delete"), "danger") { game.client.command({ deleteReport(id) }) { close(); onChanged() } }).growX()
+        footer.add(buttons)
     }
 
     private fun battle(b: BattleReport) {
-        content.add(ui.label(if (b.won) tr("report.won") else tr("report.lost"), "title").apply { color = if (b.won) Palette.good else Palette.bad }).row()
-        b.targetName?.let { section(it) }
-        hint(tr("report.battleInfo", b.x, b.y, b.rounds, if (b.fought) "" else tr("report.noFight")))
+        b.targetName?.let { content.add(ui.label(it, "bold", wrap = true)).row() }
+        hint(tr("report.battleInfo", b.x, b.y, if (b.fought) tr("report.rounds", b.rounds) else tr("report.noFight")))
+        // Luck decides little, but whoever loses narrowly wants to know (E-64).
+        if (b.fought) hint(tr("report.luck", luck(b.attackerLuck), luck(b.defenderLuck)))
         section(tr("report.attackers"))
         b.attackers.forEach { participant(it) }
         section(tr("report.defenders"))
@@ -530,11 +510,16 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
             if (b.lucky) content.add(ui.label(tr("report.lucky"), "accent", wrap = true)).row()
             hint(tr("report.chests"))
         }
-        if (b.drops.isNotEmpty()) hint(tr("report.drops", b.drops.joinToString { "${it.count} × ${it.item.label()}" }))
+        if (b.firstWin.isNotEmpty()) content.add(ui.entry(ui.icon(IconSprite.GIFT), tr("report.firstWin", b.targetLevel), itemList(b.firstWin), background = ui.theme.cardGold, titleStyle = "accent", textStyle = "small")).row()
+        if (b.drops.isNotEmpty()) hint(tr("report.drops", itemList(b.drops)))
     }
 
+    private fun itemList(items: List<ItemCount>) = items.joinToString(", ") { tr("item.count", it.item.label(), it.count) }
+
+    private fun luck(factor: Double): String = (if (factor >= 1) "+" else "–") + Fmt.percent(kotlin.math.abs(factor - 1))
+
     private fun participant(p: BattleParticipant) {
-        val t = ui.row(8f)
+        val t = ui.row(14f)
         t.add(ui.label(p.name + (p.hero?.let { " · ${it.label()} ${p.heroLevel}" } ?: "") + if (p.reinforcement) " (${tr("report.reinforcement")})" else "", "bold", wrap = true)).colspan(5).growX().left().row()
         if (p.stacks.isEmpty()) t.add(ui.label(tr("report.noTroops"), "muted")).colspan(5).left().row()
         else {
@@ -558,11 +543,12 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
         content.add(ui.label(tr("report.scoutOf", s.targetName, s.x, s.y), "bold", wrap = true)).row()
         s.resources.forEach { r ->
             val row = Table()
-            row.add(ui.resourceIcon(r.resource, 28f)).size(28f).padRight(8f)
+            row.add(ui.resourceIcon(r.resource, 40f)).size(40f).padRight(8f)
             row.add(ui.label(tr("report.scoutResource", Fmt.num(r.amount), Fmt.num(r.plunderable)), "small")).left()
             content.add(row).left().row()
         }
         section(tr("report.troopsHome"))
+        if (s.troopsHome.isNotEmpty()) state.rules?.let { content.add(ui.label(tr("tile.power", Fmt.num(it.power(s.troopsHome))), "bold")).row() }
         if (s.troopsHome.isEmpty()) hint(tr("report.noTroops"))
         s.troopsHome.forEach { t -> content.add(ui.label("${Fmt.num(t.count)} ${t.type.label()} T${t.tier}", "small")).left().row() }
         hint(tr("report.scoutMisc", s.wallLevel, Fmt.num(s.reinforcementsTotal), s.defenseHero?.let { "${it.label()} ${s.defenseHeroLevel}" } ?: "–"))
@@ -571,44 +557,47 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
 
 // ---------------------------------------------------------------- Tasks and achievements
 
-class TasksDialog(game: RuinbornGame) : GameDialog(game, tr("tasks.title")) {
-    private var tab = "daily"
-
+class TasksDialog(game: RuinbornGame, private var tab: String = "daily") : GameDialog(game, tr("tasks.title")) {
     override fun build() {
         val p = state.player ?: return
         val rules = state.rules ?: return
-        content.add(tabs(listOf("daily" to tr("tasks.daily"), "achievements" to tr("tasks.achievements")), tab) { tab = it; refresh() }).row()
+        fun name(key: String, open: Int) = tr("tasks.$key") + if (open > 0) " ($open)" else ""
+        val tabs = listOf(
+            "daily" to name("daily", p.daily.count { it.claimed.not() && it.progress >= it.target }),
+            "achievements" to name("achievements", p.achievements.count { it.completed && it.claimed.not() }),
+        )
+        content.add(ui.segments(tabs, tab) { tab = it; refresh() }).row()
         if (tab == "daily") {
             hint(tr("tasks.reset", Fmt.dateTime(p.nextDailyResetAt)))
             p.daily.forEach { d ->
-                val row = ui.row()
-                val info = Table()
-                info.add(ui.label(tr("daily.${d.task.name}"), "bold")).left().row()
-                info.add(ui.label(tr("daily.desc.${d.task.name}", Fmt.num(d.target)), "small", wrap = true)).growX().left().row()
-                info.add(ui.bar({ d.progress.toFloat() / d.target.coerceAtLeast(1) })).growX().height(10f).row()
-                info.add(ui.label("${Fmt.num(d.progress)} / ${Fmt.num(d.target)} · " + rules.balance.daily.tasks.getValue(d.task).rewards.joinToString { rewardText(it, rules.dailyChestAmount(p.hq())) }, "muted", wrap = true)).growX().left()
-                row.add(info).growX()
-                val ready = d.claimed.not() && d.progress >= d.target
-                row.add(ui.button(if (d.claimed) tr("common.claimed") else tr("common.claim"), enabled = ready) {
-                    game.client.command({ claimDaily(d.task) })
-                }).width(160f).height(60f)
-                content.add(row).row()
+                val rewards = rules.balance.daily.tasks.getValue(d.task).rewards.joinToString { rewardText(it, rules.dailyChestAmount(p.hq())) }
+                task(tr("daily.${d.task.name}"), tr("daily.desc.${d.task.name}", Fmt.num(d.target)), rewards, d.progress, d.target, d.claimed) { game.client.command({ claimDaily(d.task) }) }
             }
-        } else {
-            p.achievements.forEach { a ->
-                val cfg = rules.balance.achievements.first { it.id == a.id }
-                val row = ui.row()
-                val info = Table()
-                info.add(ui.label(tr("achievement.${a.id.name}"), if (a.completed) "bold" else "default", wrap = true)).growX().left().row()
-                info.add(ui.label(cfg.rewards.joinToString { rewardText(it) }, "muted", wrap = true)).growX().left().row()
-                if (a.completed.not()) info.add(ui.bar({ a.progress.toFloat() / a.target.coerceAtLeast(1) }, Palette.info)).growX().height(8f).row()
-                row.add(info).growX()
-                row.add(ui.button(if (a.claimed) tr("common.claimed") else tr("common.claim"), enabled = a.completed && a.claimed.not()) {
-                    game.client.command({ claimAchievement(a.id) })
-                }).width(160f).height(60f)
-                content.add(row).row()
-            }
+            return
         }
+        // Rewards to pick up first, then what is still open. Everything done moves to the end.
+        p.achievements.sortedBy { if (it.completed && it.claimed.not()) 0 else if (it.completed.not()) 1 else 2 }.forEach { a ->
+            val cfg = rules.balance.achievements.first { it.id == a.id }
+            val rewards = if (cfg.rewards.isEmpty()) tr("tasks.hqGift") else cfg.rewards.joinToString { rewardText(it) }
+            task(tr("achievement.${a.id.name}"), null, rewards, a.progress, a.target, a.claimed || (a.completed && cfg.rewards.isEmpty())) { game.client.command({ claimAchievement(a.id) }) }
+        }
+    }
+
+    private fun task(title: String, text: String?, rewards: String, progress: Long, target: Long, done: Boolean, claim: () -> Unit) {
+        val row = ui.row()
+        val info = Table()
+        info.add(ui.label(title, "bold", wrap = true)).growX().left().row()
+        if (text != null) info.add(ui.label(text, "small", wrap = true)).growX().left().row()
+        info.add(ui.label(rewards, "muted", wrap = true)).growX().left().row()
+        val ready = done.not() && progress >= target
+        if (progress < target) {
+            info.add(ui.bar({ progress.toFloat() / target.coerceAtLeast(1) }, Palette.barInfo)).growX().padTop(6f).row()
+            info.add(ui.label(tr("march.count", Fmt.num(progress), Fmt.num(target)), "muted")).left()
+        }
+        row.add(info).growX()
+        if (ready) row.add(ui.button(tr("common.claim")) { claim() }).padLeft(12f)
+        else if (done) row.add(ui.label(tr("common.claimed"), "good")).padLeft(12f)
+        content.add(row).row()
     }
 }
 
@@ -620,17 +609,18 @@ class RankingsDialog(game: RuinbornGame) : GameDialog(game, tr("rankings.title")
     private var data: RankingDto? = null
 
     override fun build() {
-        content.add(tabs(listOf("player-power" to tr("rankings.player"), "alliance-power" to tr("rankings.alliance"), "zombies" to tr("rankings.zombies")), kind) {
+        content.add(ui.segments(listOf("player-power" to tr("rankings.player"), "alliance-power" to tr("rankings.alliance"), "zombies" to tr("rankings.zombies")), kind) {
             kind = it; data = null; refresh()
         }).row()
         val d = data
         if (d == null || d.kind != kind) {
-            game.client.load({ ranking(kind) }) { r -> data = r.valueOrNull; refresh() }
-            return hint(tr("common.loading"))
+            val wanted = kind
+            fetch({ ranking(wanted) }, key = wanted) { data = it; refresh() }
+            return waiting()
         }
         d.own?.let { content.add(ui.label(tr("rankings.own", it.rank, Fmt.num(it.value)), "accent")).row() }
         d.entries.forEach { e ->
-            val row = ui.row(8f)
+            val row = ui.row(14f)
             row.add(ui.label("${e.rank}.", "bold")).width(70f).left()
             row.add(ui.label((e.allianceTag?.takeIf { kind != "alliance-power" }?.let { "[$it] " } ?: "") + e.name, wrap = true).apply {
                 e.frame?.let { color = SpriteMap.frameColor(it) }
@@ -654,7 +644,7 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
         val p = state.player ?: return
         val id = playerId ?: p.playerId
         if (profile?.id != id) {
-            game.client.load({ profile(id) }) { r -> profile = r.valueOrNull; refresh() }
+            fetch({ profile(id) }, key = id) { profile = it; refresh() }
         }
         val pr = profile
         if (pr != null) {
@@ -669,9 +659,9 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
                 content.add(ui.button(tr("march.showOnMap"), "secondary") {
                     game.openDialogs.toList().forEach { it.close() }
                     game.showMap(); game.mapScreen().focus(b.x, b.y)
-                }).height(60f).row()
+                }).row()
             }
-        } else hint(tr("common.loading"))
+        } else waiting()
         if (id != p.playerId) return
         val unlocked = p.cosmetics.unlocked.toSet()
         section(tr("profile.skins"))
@@ -683,14 +673,16 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
     private fun cosmeticList(list: List<Cosmetic>, unlocked: Set<Cosmetic>, current: Cosmetic, req: (Cosmetic) -> CosmeticEquipRequest) {
         val rules = state.rules ?: return
         list.forEach { c ->
-            val row = ui.row(8f)
-            row.add(ui.label(c.label(), "bold").apply { if (c.isSkin.not()) color = SpriteMap.frameColor(c) }).width(250f).left()
+            val row = ui.row(14f)
+            row.add(ui.swatch(if (c.isSkin) SpriteMap.skinTint(c) else SpriteMap.frameColor(c))).size(36f).padRight(14f)
+            row.add(ui.label(c.label(), "bold")).width(210f).left()
             when {
                 c == current -> row.add(ui.label(tr("profile.equipped"), "good")).expandX().right()
-                c in unlocked -> row.add(ui.button(tr("profile.equip"), "secondary") { game.client.command({ equip(req(c)) }) }).expandX().right().height(54f)
+                c in unlocked -> row.add(ui.button(tr("profile.equip"), "secondary") { game.client.command({ equip(req(c)) }) }).expandX().right()
                 else -> {
                     val source = rules.balance.achievements.firstOrNull { a -> a.rewards.any { it.cosmetic == c } }
-                    row.add(ui.label(source?.let { tr("profile.unlockBy", tr("achievement.${it.id.name}")) } ?: tr("profile.locked"), "muted", wrap = true)).growX()
+                    val level = rules.balance.hqGifts.milestones.entries.firstOrNull { (_, gifts) -> gifts.any { it.cosmetic == c } }?.key
+                    row.add(ui.label(level?.let { tr("profile.unlockAt", it) } ?: source?.let { tr("profile.unlockBy", tr("achievement.${it.id.name}")) } ?: tr("profile.locked"), "muted", wrap = true)).growX()
                 }
             }
             content.add(row).row()

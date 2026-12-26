@@ -211,10 +211,10 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
     }
 
     private fun buildStep(b: Bot) {
-        repeat(balance.timers.buildQueues) {
+        repeat(app.game.rules.buildQueues(state(b).buildings.first { it.plot == Plot.HQ }.level)) {
             val s = state(b)
             val running = s.timers.filter { it.kind == TimerKind.BUILD }
-            if (running.size >= balance.timers.buildQueues) return
+            if (running.size >= s.limits.buildQueues) return
             val levels = s.buildings.associate { it.plot to it.level }
             val hq = levels[Plot.HQ] ?: 1
             val busy = running.mapNotNull { it.plot }.toSet()
@@ -336,7 +336,7 @@ class Simulation(private val balance: bayern.kickner.ruinborn.shared.balance.Bal
     }
 
     private fun marchStep(b: Bot) {
-        repeat(5) {
+        repeat(bayern.kickner.ruinborn.shared.model.HeroId.entries.size) {
             val s = state(b)
             val hero = s.heroes.firstOrNull { it.unlocked && it.marchId == null } ?: return
             val base = s.base

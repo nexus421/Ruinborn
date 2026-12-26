@@ -244,6 +244,7 @@ fun Ctx.battleOutpost(r: RallyRow, marches: List<MarchRow>, target: MapObjectRow
     setup.attackers += attackers
     setup.defenders += defenders
     val out = fight(setup)
+    announceBattle(marches, target, out)
     marches.zip(attackers).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     if (held) garrison.zip(defenders).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     if (out.result.fought) {
@@ -259,6 +260,7 @@ fun Ctx.battleOutpost(r: RallyRow, marches: List<MarchRow>, target: MapObjectRow
         at = now, x = target.x, y = target.y, marchKind = MarchKind.RALLY, targetKind = MapObjectKind.OUTPOST, targetLevel = if (held) 0 else threat,
         isAttacker = attacker, won = attacker == out.attackerWon, attackerWon = out.attackerWon, fought = out.result.fought, rounds = out.result.rounds,
         attackers = attackers.map { it.toReport() }, defenders = defenders.map { it.toReport() }, targetName = site.name,
+        attackerLuck = out.attackerLuck, defenderLuck = out.defenderLuck,
     )
     val enemy = o.allianceId?.let { "[${allianceTag(it)}]" } ?: "Zombies"
     val attackerTag = "[${allianceTag(r.allianceId)}]"
@@ -378,6 +380,7 @@ private fun Ctx.hordeAttack(o: OutpostRow, holder: Long) {
     setup.attackers += horde
     setup.defenders += defenders
     val out = fight(setup)
+    announceBattle(emptyList(), target, out)
     garrison.zip(defenders).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     garrison.forEach { addCombatBadges(it.playerId, balance.badges.perReinforcement) }
     val won = out.attackerWon.not()
@@ -386,6 +389,7 @@ private fun Ctx.hordeAttack(o: OutpostRow, holder: Long) {
         at = now, x = target.x, y = target.y, marchKind = MarchKind.GARRISON, targetKind = MapObjectKind.OUTPOST, targetLevel = level,
         isAttacker = false, won = won, attackerWon = out.attackerWon, fought = out.result.fought, rounds = out.result.rounds,
         attackers = listOf(horde.toReport()), defenders = defenders.map { it.toReport() }, targetName = site.name,
+        attackerLuck = out.attackerLuck, defenderLuck = out.defenderLuck,
     )
     val title = if (won) "Horde bei ${site.name} abgewehrt" else "${site.name} verloren an eine Horde"
     garrison.forEach { m -> addReport(m.playerId, report.copy(rewards = loot[m.playerId]?.value ?: Cost.ZERO, drops = loot[m.playerId]?.items ?: emptyList()), title) }

@@ -45,7 +45,7 @@ fun Ctx.validateArmy(pid: Long, heroId: HeroId?, troops: List<TroopCount>): Res<
     val army = troops.normalized()
     val total = army.sumOf { it.count }
     ensure(total >= balance.marches.minUnits, ErrorCode.MARCH_SIZE) { "Ein Marsch braucht mindestens eine Einheit." }?.let { return it }
-    val max = marchSizeOf(pid)
+    val max = marchSizeOf(pid, h)
     ensure(total <= max, ErrorCode.MARCH_SIZE) { "Die Marschgröße ist $max Einheiten." }?.let { return it }
     val home = homeTroops(pid)
     army.forEach { t ->
@@ -55,13 +55,13 @@ fun Ctx.validateArmy(pid: Long, heroId: HeroId?, troops: List<TroopCount>): Res<
     return ok(army)
 }
 
-/** March speed bonus of a player (logistics, airfield). */
-fun Ctx.marchSpeedBonus(pid: Long): Double = playerBonuses(pid)[BonusKind.MARCH_SPEED]
+/** March speed bonus of a player (logistics, airfield) and the hero who leads the march. */
+fun Ctx.marchSpeedBonus(pid: Long, hero: HeroId?): Double = (playerBonuses(pid) + heroBonus(pid, hero))[BonusKind.MARCH_SPEED]
 
-fun Ctx.travelMs(pid: Long, fromX: Double, fromY: Double, toX: Int, toY: Int, secPerTile: Double): Long {
+fun Ctx.travelMs(pid: Long, hero: HeroId?, fromX: Double, fromY: Double, toX: Int, toY: Int, secPerTile: Double): Long {
     val dx = fromX - toX
     val dy = fromY - toY
-    return rules.marchTimeMs(kotlin.math.sqrt(dx * dx + dy * dy), secPerTile, marchSpeedBonus(pid))
+    return rules.marchTimeMs(kotlin.math.sqrt(dx * dx + dy * dy), secPerTile, marchSpeedBonus(pid, hero))
 }
 
 fun Ctx.secPerTileOf(m: MarchRow): Double =
@@ -199,8 +199,8 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
     if (pvp) endOwnProtection(pid)
 
     val spt = if (req.kind == MarchKind.SCOUT) balance.scouting.secPerTile else rules.slowestSecPerTile(army)
-    val arrive = now + travelMs(pid, base.x.toDouble(), base.y.toDouble(), target.x, target.y, spt)
     val hero = if (req.kind == MarchKind.SCOUT) null else req.heroId
+    val arrive = now + travelMs(pid, hero, base.x.toDouble(), base.y.toDouble(), target.x, target.y, spt)
     val id = insertMarch(pid, req.kind, hero, army, base.x, base.y, target.x, target.y, target.id, MarchState.OUTBOUND, arrive, hostId = hostId)
     schedule(EventType.MARCH_ARRIVE, arrive, EventPayload(marchId = id))
     announceIncoming(id)
@@ -277,7 +277,7 @@ fun Ctx.startReturn(marchId: Long, fromX: Double, fromY: Double, durationMs: Lon
     // The host no longer has the reinforcement, the target is no longer threatened.
     listOfNotNull(m.hostId, victimOf(m)).forEach { dirty(it) }
     cancelMarchEvents(m.id)
-    val dur = durationMs ?: travelMs(m.playerId, fromX, fromY, base.x, base.y, secPerTileOf(m))
+    val dur = durationMs ?: travelMs(m.playerId, m.hero, fromX, fromY, base.x, base.y, secPerTileOf(m))
     val arrive = now + maxOf(1_000L, dur)
     MarchT.update({ MarchT.id eq marchId }) {
         it[state] = MarchState.RETURNING
@@ -520,6 +520,8 @@ fun Ctx.relocate(pid: Long, x: Int, y: Int): Res<Unit> {
     territoryAt(x, y)?.takeIf { it.allianceId != allianceIdOf(pid) }?.let { o ->
         return fail(ErrorCode.TARGET_INVALID, "Das Feld gehört zum Gebiet der Allianz ${o.allianceId?.let { allianceTag(it) }}.")
     }
+    val lockedUntil = rules.relocationLockedUntil(player(pid).lastAttackAt)
+    ensure(now >= lockedUntil, ErrorCode.REQUIREMENT_NOT_MET) { "Nach einem Angriff auf einen Spieler kannst du erst ab ${formatTime(lockedUntil)} umziehen." }?.let { return it }
     // A garrison may stay where it is: it guards the land the base moves to.
     val away = marchesOf(pid).filter { it.kind != MarchKind.GARRISON || it.state != MarchState.STATIONED }
     ensure(away.isEmpty(), ErrorCode.VALIDATION) { "Umzug nur, wenn kein eigener Marsch unterwegs ist." }?.let { return it }

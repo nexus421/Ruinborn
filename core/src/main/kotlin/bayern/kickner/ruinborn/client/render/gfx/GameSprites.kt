@@ -1,9 +1,11 @@
 package bayern.kickner.ruinborn.client.render.gfx
 
+import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.Animation
 import com.badlogic.gdx.graphics.g2d.Animation.PlayMode
 import com.badlogic.gdx.graphics.g2d.Batch
 import com.badlogic.gdx.graphics.g2d.TextureAtlas
+import com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion
 import com.badlogic.gdx.graphics.g2d.TextureRegion
 
 /**
@@ -26,116 +28,100 @@ object Iso {
 
     /** Draw order: smaller value = further back = drawn first. */
     fun depth(wx: Float, wy: Float): Float = wx + wy
-
-    /** Stable "random" tile variant so grass does not look patterned. */
-    fun variant(tx: Int, ty: Int, variants: Int): Int = Math.floorMod(tx * 73856093 xor ty * 19349663, variants)
 }
 
 /**
- * Access to all sprites from `atlas/game.atlas`.
+ * Access to all sprites from the atlases `game` (everything on the map) and `ui` (icons and shapes).
  * Animations are built and cached on first access. They are stateless and can be shared by
  * any number of units (each unit only keeps its own stateTime).
  */
-class GameSprites(private val atlas: TextureAtlas) {
-    private val cache = HashMap<String, Animation<TextureRegion>>()
+class GameSprites(private val atlases: List<TextureAtlas>) {
+    private val cache = HashMap<String, Animation<AtlasRegion>>()
+    private val units = HashMap<UnitSprite, Array<Animation<AtlasRegion>?>>()
 
-    fun anim(def: SpriteDef): Animation<TextureRegion> = load(def.region, def.frames, def.frameDuration, def.loop)
+    fun anim(def: SpriteDef): Animation<AtlasRegion> = load(def.region, def.frames, def.frameDuration, def.loop)
 
-    fun anim(unit: UnitSprite, action: UnitAction, dir: Dir): Animation<TextureRegion> {
-        val spec = requireNotNull(unit.actions[action]) { "${unit.name} hat keine Aktion ${action.name}" }
-        return load(unit.region(action, dir), spec.frames, spec.frameDuration, spec.loop)
+    fun anim(unit: UnitSprite, action: UnitAction, dir: Dir): Animation<AtlasRegion> {
+        val slots = units.getOrPut(unit) { arrayOfNulls(UnitAction.entries.size * Dir.entries.size) }
+        val i = action.ordinal * Dir.entries.size + dir.ordinal
+        return slots[i] ?: run {
+            val spec = requireNotNull(unit.actions[action]) { "${unit.name} hat keine Aktion ${action.name}" }
+            load(unit.region(action, dir), spec.frames, spec.frameDuration, spec.loop).also { slots[i] = it }
+        }
     }
 
-    /** Single frame, e.g. tile variant or icon (Scene2D: `TextureRegionDrawable(sprites.frame(IconSprite.FOOD.def))`). */
-    fun frame(def: SpriteDef, index: Int = 0): TextureRegion = anim(def).keyFrames[Math.floorMod(index, def.frames)]
+    /** Single frame, e.g. an icon (Scene2D: `TextureRegionDrawable(sprites.frame(IconSprite.FOOD.def))`). */
+    fun frame(def: SpriteDef, index: Int = 0): AtlasRegion = anim(def).keyFrames[Math.floorMod(index, def.frames)]
 
-    /**
-     * Loads everything once and checks frame count and size against the catalog.
-     * Throws an exception listing all mismatches. Useful at startup (debug) or in a test.
-     */
-    fun validateAll() {
-        val problems = mutableListOf<String>()
-        fun verify(region: String, w: Int, h: Int, block: () -> Animation<TextureRegion>) {
-            val anim = try {
-                block()
-            } catch (e: IllegalStateException) {
-                problems += e.message ?: region
-                return
-            }
-            anim.keyFrames.forEachIndexed { i, f ->
-                if (f.regionWidth != w || f.regionHeight != h) {
-                    problems += "$region[$i]: ${f.regionWidth}x${f.regionHeight}, erwartet ${w}x$h"
-                }
-            }
-        }
-        val defs = BuildingSprite.entries.map { it.def } + TileSprite.entries.map { it.def } +
-            DecoSprite.entries.map { it.def } + IconSprite.entries.map { it.def } + FxSprite.entries.map { it.def }
-        defs.forEach { d -> verify(d.region, d.width, d.height) { anim(d) } }
-        UnitSprite.entries.forEach { u ->
-            u.actions.keys.forEach { a ->
-                Dir.entries.forEach { d -> verify(u.region(a, d), u.width, u.height) { anim(u, a, d) } }
-            }
-        }
-        check(problems.isEmpty()) { "Sprite-Atlas passt nicht zum Katalog:\n" + problems.joinToString("\n") }
-    }
+    /** Shape of the `ui` atlas by name, see `uiShapes` in the tools. */
+    fun shape(name: String, frames: Int = 1): Animation<AtlasRegion> = load(name, frames, SHAPE_FRAME, loop = true)
 
-    private fun load(region: String, frames: Int, duration: Float, loop: Boolean): Animation<TextureRegion> =
+    /** White area for bars, lines and tints, without the soft edge of the picture. */
+    val white: TextureRegion by lazy { shape("white").keyFrames[0].let { TextureRegion(it, 2, 2, it.regionWidth - 4, it.regionHeight - 4) } }
+
+    private fun load(region: String, frames: Int, duration: Float, loop: Boolean): Animation<AtlasRegion> =
         cache.getOrPut(region) {
-            val regions = atlas.findRegions(region) // libGDX returns them sorted by index
-            check(regions.size == frames) { "Atlas-Region '$region': erwartet $frames Frame(s), gefunden ${regions.size}" }
-            Animation<TextureRegion>(duration, regions, if (loop) PlayMode.LOOP else PlayMode.NORMAL)
+            val regions = atlases.firstNotNullOfOrNull { a -> a.findRegions(region).takeIf { it.size > 0 } } // sorted by index
+            check(regions?.size == frames) { "Atlas-Region '$region': erwartet $frames Frame(s), gefunden ${regions?.size ?: 0}" }
+            Animation<AtlasRegion>(duration, regions, if (loop) PlayMode.LOOP else PlayMode.NORMAL)
         }
+
+    private companion object {
+        const val SHAPE_FRAME = 0.11f
+    }
 }
 
-/** Draws [region] so that its anchor sits on the screen point (sx, sy). */
-fun Batch.drawAnchored(region: TextureRegion, sx: Float, sy: Float, anchorX: Int, anchorY: Int, scale: Float = 1f) {
-    draw(region, sx - anchorX * scale, sy - anchorY * scale, region.regionWidth * scale, region.regionHeight * scale)
+/**
+ * Draws [region] so that its anchor sits on the screen point (sx, sy). The anchor is measured in the uncut picture, the atlas
+ * has cut off empty borders. [scale] = units per pixel.
+ */
+fun Batch.drawAnchored(region: AtlasRegion, sx: Float, sy: Float, anchorX: Int, anchorY: Int, scale: Float = 1f) {
+    draw(region, sx + (region.offsetX - anchorX) * scale, sy + (region.offsetY - anchorY) * scale, region.regionWidth * scale, region.regionHeight * scale)
+}
+
+/** Draws [region] with the center of its uncut picture on (sx, sy). */
+fun Batch.drawCentered(region: AtlasRegion, sx: Float, sy: Float, scale: Float = 1f) =
+    drawAnchored(region, sx, sy, region.originalWidth / 2, region.originalHeight / 2, scale)
+
+/** Draws a sprite with its anchor on the screen point (sx, sy). [size] enlarges it. */
+fun Batch.drawAt(sprites: GameSprites, def: SpriteDef, sx: Float, sy: Float, stateTime: Float = 0f, size: Float = 1f) {
+    drawAnchored(sprites.anim(def).getKeyFrame(stateTime), sx, sy, def.anchorX, def.anchorY, size / def.scale)
 }
 
 /** Draws a sprite at the world point (wx, wy) = ground center of the object. */
-fun Batch.drawSprite(sprites: GameSprites, def: SpriteDef, wx: Float, wy: Float, stateTime: Float = 0f) {
-    drawAnchored(sprites.anim(def).getKeyFrame(stateTime), Iso.screenX(wx, wy), Iso.screenY(wx, wy), def.anchorX, def.anchorY)
+fun Batch.drawSprite(sprites: GameSprites, def: SpriteDef, wx: Float, wy: Float, stateTime: Float = 0f, size: Float = 1f) =
+    drawAt(sprites, def, Iso.screenX(wx, wy), Iso.screenY(wx, wy), stateTime, size)
+
+/** Draws a picture that has its own texture with the frames next to each other (buildings of the base). */
+fun Batch.drawStrip(texture: Texture, def: SpriteDef, sx: Float, sy: Float, stateTime: Float = 0f, size: Float = 1f) {
+    val frame = if (def.frames == 1) 0 else (stateTime / def.frameDuration).toInt() % def.frames
+    val k = size / def.scale
+    draw(texture, sx - def.anchorX * k, sy - def.anchorY * k, def.width * k, def.height * k, frame * def.width, 0, def.width, def.height, false, false)
 }
 
-/** Building whose footprint starts at tile (tx, ty) (smallest x/y corner). */
-fun Batch.drawBuilding(sprites: GameSprites, b: BuildingSprite, tx: Int, ty: Int, stateTime: Float = 0f) {
-    val half = b.footprint / 2f
-    drawSprite(sprites, b.def, tx + half, ty + half, stateTime)
-}
+private val quad = FloatArray(20)
 
-/** Ground tile or overlay on tile (tx, ty). */
-fun Batch.drawTile(sprites: GameSprites, tile: TileSprite, tx: Int, ty: Int, variant: Int = 0) {
-    val cx = tx + 0.5f
-    val cy = ty + 0.5f
-    drawAnchored(sprites.frame(tile.def, variant), Iso.screenX(cx, cy), Iso.screenY(cx, cy), tile.def.anchorX, tile.def.anchorY)
-}
-
-/** Fills a ground tile with a plain color. [white] is a region of white pixels. */
-fun Batch.fillTile(white: TextureRegion, tx: Int, ty: Int, color: Float) {
+/** Fills a rectangle of the ground given in tiles with a plain color. [white] is a region of white pixels. */
+fun Batch.fillGround(white: TextureRegion, x0: Float, y0: Float, x1: Float, y1: Float, color: Float) {
     val u = (white.u + white.u2) / 2
     val v = (white.v + white.v2) / 2
-    val corners = listOf(tx to ty, tx + 1 to ty, tx + 1 to ty + 1, tx to ty + 1)
-    val vertices = FloatArray(20)
-    corners.forEachIndexed { i, (x, y) ->
-        vertices[i * 5] = Iso.screenX(x.toFloat(), y.toFloat())
-        vertices[i * 5 + 1] = Iso.screenY(x.toFloat(), y.toFloat())
-        vertices[i * 5 + 2] = color
-        vertices[i * 5 + 3] = u
-        vertices[i * 5 + 4] = v
-    }
-    draw(white.texture, vertices, 0, vertices.size)
+    corner(0, x0, y0, color, u, v)
+    corner(1, x1, y0, color, u, v)
+    corner(2, x1, y1, color, u, v)
+    corner(3, x0, y1, color, u, v)
+    draw(white.texture, quad, 0, quad.size)
+}
+
+private fun corner(i: Int, x: Float, y: Float, color: Float, u: Float, v: Float) {
+    quad[i * 5] = Iso.screenX(x, y)
+    quad[i * 5 + 1] = Iso.screenY(x, y)
+    quad[i * 5 + 2] = color
+    quad[i * 5 + 3] = u
+    quad[i * 5 + 4] = v
 }
 
 /** Unit at the world point (wx, wy), e.g. (tx + 0.5, ty + 0.5) for the tile center. */
-fun Batch.drawUnit(
-    sprites: GameSprites,
-    unit: UnitSprite,
-    action: UnitAction,
-    dir: Dir,
-    wx: Float,
-    wy: Float,
-    stateTime: Float,
-) {
+fun Batch.drawUnit(sprites: GameSprites, unit: UnitSprite, action: UnitAction, dir: Dir, wx: Float, wy: Float, stateTime: Float, size: Float = 1f, z: Float = 0f) {
     val frame = sprites.anim(unit, action, dir).getKeyFrame(stateTime)
-    drawAnchored(frame, Iso.screenX(wx, wy), Iso.screenY(wx, wy), unit.anchorX, unit.anchorY)
+    drawAnchored(frame, Iso.screenX(wx, wy), Iso.screenY(wx, wy) + z, unit.anchorX, unit.anchorY, size / unit.scale)
 }

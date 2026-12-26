@@ -2,59 +2,84 @@ package bayern.kickner.ruinborn.client.screen
 
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.dialog.BuildingDialog
+import bayern.kickner.ruinborn.client.dialog.buildProblem
 import bayern.kickner.ruinborn.client.dialog.openStartDialog
-import bayern.kickner.ruinborn.client.render.BaseRenderer
+import bayern.kickner.ruinborn.client.render.BaseContent
+import bayern.kickner.ruinborn.client.render.BaseLook
 import bayern.kickner.ruinborn.client.render.gfx.Iso
+import bayern.kickner.ruinborn.shared.dto.PlayerState
+import bayern.kickner.ruinborn.shared.model.MapObjectKind
+import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.Plot
+import com.badlogic.gdx.Gdx
 
-/** Base view with 20 building slots, scrollable by swiping, no zoom (concept section 12). */
+/** Base view with 20 building plots: swiping pans, two fingers or the mouse wheel zoom (concept section 12). */
 class BaseScreen(game: RuinbornGame) : WorldScreen(game, onMap = false) {
-    private val renderer = BaseRenderer(game.assets)
+    private val renderer get() = game.baseRenderer
+    private var content: BaseContent? = null
     private var selected: Plot? = null
-    private var centered = false
     private var startDialogShown = false
+    private var startScreenDone = false
+    private var shown: PlayerState? = null
+    override val minZoom = 0.5f
+    override val maxZoom = 1.6f
+
+    init {
+        camera.position.set(Iso.screenX(9.7f, 10.3f), Iso.screenY(9.7f, 10.3f), 0f)
+    }
 
     override fun show() {
         super.show()
-        if (centered.not()) {
-            val (cx, cy) = renderer.centerOf(Plot.HQ)
-            camera.position.set(Iso.screenX(cx + 3f, cy + 3f), Iso.screenY(cx + 3f, cy + 3f), 0f)
-            centered = true
-        }
         if (startDialogShown.not() && game.options.startDialog != null) {
             startDialogShown = true
             openStartDialog(game, stage, game.options.startDialog)
         }
     }
 
-    private var startScreenDone = false
+    private fun look(): BaseLook? {
+        val s = game.client.state
+        val p = s.player ?: return null
+        val rules = s.rules ?: return null
+        if (p !== shown) {
+            shown = p
+            content = BaseContent.of(
+                p, game.assets.layout,
+                requiredHq = { plot -> if (plot.isResourcePlot) rules.balance.resourcePlots.getValue(plot) else rules.building(plot.fixedType!!).unlockHq },
+                upgradable = { plot, type, level -> buildProblem(p, rules, plot, type, level) == null },
+            )
+        }
+        content?.let(renderer::show)
+        val now = game.client.api.serverTime.now()
+        return BaseLook(
+            time, now, night(), p.cosmetics.skin, game.settings.badges, lively = game.settings.saver.not(), selected = selected,
+            battle = s.battles.any { it.event.targetKind == MapObjectKind.BASE && it.event.defenderId == p.playerId && now < it.until },
+            alarm = p.incoming.any { it.target == null && it.kind != MarchKind.SCOUT },
+        )
+    }
+
+    private var current: BaseLook? = null
+
+    override fun prepareWorld() {
+        current = look()?.also { renderer.prepare(batch, camera, it) }
+    }
 
     override fun renderWorld() {
-        val s = game.client.state
-        val p = s.player ?: return
-        if (startScreenDone.not() && game.options.startScreen == "map" && s.map.objects.isNotEmpty()) {
+        if (startScreenDone.not() && game.options.startScreen == "map" && game.client.state.map.objects.isNotEmpty()) {
             startScreenDone = true
-            com.badlogic.gdx.Gdx.app.postRunnable { game.showMap() }
+            Gdx.app.postRunnable { game.showMap() }
         }
-        val b = s.balance ?: return
-        renderer.render(batch, p, b, game.client.api.serverTime.now(), time, selected)
+        current?.let { renderer.render(batch, camera, it) }
     }
 
     override fun onTap(sx: Float, sy: Float) {
-        val plot = renderer.plotAt(Iso.worldX(sx, sy), Iso.worldY(sx, sy)) ?: return
         if (game.client.state.player == null) return
+        val plot = renderer.plotAt(sx, sy) ?: return
         selected = plot
         BuildingDialog(game, plot).apply { onClosed = { selected = null } }.show(stage)
     }
 
     override fun clampCamera() {
-        val w = renderer.width.toFloat()
-        val h = renderer.height.toFloat()
-        val minX = Iso.screenX(0f, h)
-        val maxX = Iso.screenX(w, 0f)
-        val minY = Iso.screenY(w, h) - 200f
-        val maxY = Iso.screenY(0f, 0f) + 200f
-        camera.position.x = camera.position.x.coerceIn(minX, maxX)
-        camera.position.y = camera.position.y.coerceIn(minY, maxY)
+        camera.position.x = camera.position.x.coerceIn(-850f, 850f)
+        camera.position.y = camera.position.y.coerceIn(-1250f, -20f)
     }
 }

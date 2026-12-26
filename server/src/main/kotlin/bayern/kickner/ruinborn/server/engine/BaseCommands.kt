@@ -77,7 +77,7 @@ fun Ctx.build(pid: Long, req: BuildRequest): Res<Unit> {
     }
     val running = timers(pid).filter { it.kind == TimerKind.BUILD }
     ensure(running.none { it.payload.plot == req.plot }, ErrorCode.QUEUE_FULL) { "Dieses Gebäude wird bereits gebaut." }?.let { return it }
-    ensure(running.size < balance.timers.buildQueues, ErrorCode.QUEUE_FULL) { "Beide Bauwarteschlangen sind belegt." }?.let { return it }
+    ensure(running.size < rules.buildQueues(hq), ErrorCode.QUEUE_FULL) { "Alle Bauwarteschlangen sind belegt." }?.let { return it }
     val cost = rules.buildingCost(type, level)
     pay(pid, cost).orReturn { return it }
     val duration = rules.buildingTimeMs(type, level, speedBonus(pid, BonusKind.BUILD_SPEED))

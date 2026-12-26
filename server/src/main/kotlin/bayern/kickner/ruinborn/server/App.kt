@@ -31,6 +31,7 @@ import io.ktor.server.request.path
 import io.ktor.server.response.header
 import io.ktor.server.response.respondText
 import io.ktor.server.websocket.WebSockets
+import io.ktor.websocket.ChannelOverflow
 import io.ktor.server.websocket.pingPeriod
 import io.ktor.server.websocket.timeout
 import kotlinx.coroutines.CoroutineScope
@@ -93,6 +94,8 @@ class App(
         install(WebSockets) {
             pingPeriod = 30.seconds
             timeout = 60.seconds
+            // Without a limit Ktor would collect everything for a client that takes nothing. This way WsHub notices it.
+            channels { outgoing = bounded(8, ChannelOverflow.SUSPEND) }
         }
         install(StatusPages) {
             exception<BadRequestException> { call, _ -> call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.") }
@@ -123,15 +126,21 @@ private fun ProxyGuardPlugin(app: App) = createApplicationPlugin("ProxyGuard") {
     }
 }
 
-/** Every response carries `X-Server-Time`. Outdated clients receive 426 (concept section 15, versioning). */
+/**
+ * Every response carries `X-Server-Time`. Outdated clients receive 426 (concept section 15, versioning).
+ *
+ * Apps before 0.2.0 only show their update dialog on the login screen. With a stored session they would stay on an
+ * empty base forever, so their state request gets 401, which takes them there (E-74).
+ */
 private fun ServerTimeAndVersionPlugin(app: App) = createApplicationPlugin("ServerTimeAndVersion") {
     onCall { call ->
         call.response.header(Headers.SERVER_TIME, app.clock.now().toString())
         val path = call.request.local.uri
         val exempt = path.startsWith("/api/health") || path.startsWith("/api/version") || path.startsWith("/api/rules") || path.startsWith("/download")
         val version = call.request.headers[Headers.CLIENT_VERSION]?.toIntOrNull()
-        if (exempt.not() && version != null && version < app.config.minClientVersion) {
-            call.respondError(HttpStatusCode.UpgradeRequired, ErrorCode.CLIENT_OUTDATED, "Bitte aktualisiere die App.")
+        if (exempt.not() && version != null && version < app.config.effectiveMinClientVersion) {
+            val toLogin = version < ServerConfig.FIRST_WITH_UPDATE_DIALOG_EVERYWHERE && path.startsWith("/api/state")
+            call.respondError(if (toLogin) HttpStatusCode.Unauthorized else HttpStatusCode.UpgradeRequired, ErrorCode.CLIENT_OUTDATED, "Bitte aktualisiere die App.")
         }
     }
 }

@@ -7,9 +7,10 @@ import bayern.kickner.ruinborn.client.render.MapRenderer
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
 import bayern.kickner.ruinborn.client.ui.SafeArea
-import bayern.kickner.ruinborn.client.ui.tr
+import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import kotlinx.coroutines.launch
+import ktx.actors.onClick
 
 /** World map: swiping pans, two fingers or the mouse wheel zoom. A button centers the own base. */
 class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
@@ -23,13 +24,16 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
     private val overlay = Table().apply { setFillParent(true); bottom().right() }
 
     init {
-        overlay.add(game.ui.iconButton(IconSprite.BASE, tr("map.center"), size = 48f) { centerOnBase() })
+        val home = Table().apply { background = game.ui.theme.bar; touchable = Touchable.enabled }
+        home.add(game.ui.icon(IconSprite.BASE, 56f)).size(56f).pad(12f)
+        home.onClick { centerOnBase() }
+        overlay.add(home)
         stage.addActor(overlay)
     }
 
     override fun onSafeArea(safe: SafeArea) {
         super.onSafeArea(safe)
-        overlay.padBottom(150f + safe.bottom).padRight(16f + safe.side).invalidate()
+        overlay.padBottom(270f + safe.bottom).padRight(12f + safe.side).invalidate()
     }
 
     override fun show() {
@@ -57,10 +61,15 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
         clampCamera()
     }
 
+    override fun prepareWorld() {
+        val s = game.client.state
+        s.rules?.let { renderer.prepare(batch, camera, s, it, time, night()) }
+    }
+
     override fun renderWorld() {
         val s = game.client.state
         val rules = s.rules ?: return
-        renderer.render(batch, camera, s, rules, game.client.api.serverTime.now(), time, selected)
+        renderer.render(batch, camera, s, rules, game.client.api.serverTime.now(), time, selected, lively = game.settings.saver.not())
     }
 
     override fun onTap(sx: Float, sy: Float) {
@@ -79,5 +88,10 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
         val maxY = Iso.screenY(0f, 0f)
         camera.position.x = camera.position.x.coerceIn(minX, maxX)
         camera.position.y = camera.position.y.coerceIn(minY, maxY)
+    }
+
+    override fun dispose() {
+        super.dispose()
+        renderer.dispose()
     }
 }

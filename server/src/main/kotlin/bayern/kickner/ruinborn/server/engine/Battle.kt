@@ -1,11 +1,15 @@
 package bayern.kickner.ruinborn.server.engine
 
+import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.shared.combat.CombatResult
 import bayern.kickner.ruinborn.shared.combat.CombatStack
+import bayern.kickner.ruinborn.shared.combat.monsterStack
 import bayern.kickner.ruinborn.shared.combat.simulateCombat
 import bayern.kickner.ruinborn.shared.combat.splitCasualties
+import bayern.kickner.ruinborn.shared.combat.troopStacks
 import bayern.kickner.ruinborn.shared.dto.BattleParticipant
 import bayern.kickner.ruinborn.shared.dto.StackReport
+import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.HeroId
@@ -13,6 +17,8 @@ import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.normalized
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.MonsterStats
+import org.jetbrains.exposed.v1.core.eq
+import org.jetbrains.exposed.v1.jdbc.update
 
 /**
  * A participant in a battle: troops of one owner from a march or from the base, or zombies.
@@ -45,23 +51,18 @@ class BattleSetup(val vsMonsters: Boolean, val wallBonus: Double) {
     val defenders = mutableListOf<Fighter>()
 
     fun stacksOf(side: List<Fighter>, ctx: Ctx, defending: Boolean): List<CombatStack> = side.flatMap { f ->
-        if (f.monster != null) {
-            val id = nextId++
-            f.stacks += id to null
-            listOf(CombatStack(id, 0, null, f.monsterLevel, f.monster.count, f.monster.atk, f.monster.def, f.monster.hp))
-        } else f.troops.normalized().map { t ->
-            val id = nextId++
-            f.stacks += id to t
-            val s = ctx.rules.unitStats(t.type, t.tier)
-            val atkBonus = f.bonuses[BonusKind.atk(t.type)] + if (vsMonsters) f.bonuses[BonusKind.ZOMBIE_ATK] else 0.0
-            val defBonus = f.bonuses[BonusKind.def(t.type)] + if (defending) wallBonus else 0.0
-            CombatStack(id, f.playerId ?: 0, t.type, t.tier, t.count, s.atk * (1 + atkBonus), s.def * (1 + defBonus), s.hp)
-        }
+        val stacks = if (f.monster != null) listOf(monsterStack(nextId, f.monsterLevel, f.monster))
+        else ctx.rules.troopStacks(f.troops, f.bonuses, vsMonsters, if (defending) wallBonus else 0.0, nextId, f.playerId ?: 0)
+        nextId += stacks.size
+        f.stacks += stacks.map { s -> s.id to s.unitType?.let { TroopCount(it, s.tier, s.count) } }
+        stacks
     }
 }
 
-/** Result including the applied losses. */
-class BattleOutcome(val result: CombatResult, val attackers: List<Fighter>, val defenders: List<Fighter>) {
+/** Result including the applied losses. [attackerLuck] and [defenderLuck]: damage factor each side rolled (E-63). */
+class BattleOutcome(
+    val result: CombatResult, val attackers: List<Fighter>, val defenders: List<Fighter>, val attackerLuck: Double, val defenderLuck: Double,
+) {
     val attackerWon: Boolean get() = result.attackerWon
 }
 
@@ -73,7 +74,11 @@ class BattleOutcome(val result: CombatResult, val attackers: List<Fighter>, val 
 fun Ctx.fight(setup: BattleSetup): BattleOutcome {
     val att = setup.stacksOf(setup.attackers, this, defending = false)
     val def = setup.stacksOf(setup.defenders, this, defending = true)
-    val result = simulateCombat(att, def, balance.combat)
+    // Without a real fight nobody needs luck.
+    fun roll() = if (att.any { it.count > 0 } && def.any { it.count > 0 }) 1 + balance.combat.luck * (2 * random.nextDouble() - 1) else 1.0
+    val attackerLuck = roll()
+    val defenderLuck = roll()
+    val result = simulateCombat(att, def, balance.combat, attackerLuck, defenderLuck)
     val all = setup.attackers + setup.defenders
     all.forEach { f -> f.stacks.forEach { (id, _) -> f.losses[id] = result.lossOf(id) } }
 
@@ -106,7 +111,23 @@ fun Ctx.fight(setup: BattleSetup): BattleOutcome {
         }
         dirty(pid)
     }
-    return BattleOutcome(result, setup.attackers, setup.defenders)
+    return BattleOutcome(result, setup.attackers, setup.defenders, attackerLuck, defenderLuck)
+}
+
+/** Tells every open map about a battle so it can show it for a moment (E-73). [marches] is empty for a horde. */
+fun Ctx.announceBattle(marches: List<MarchRow>, target: MapObjectRow, out: BattleOutcome, defender: Long? = null) {
+    broadcast(
+        WsEvent.Battle(
+            x = target.x, y = target.y, targetKind = target.kind, targetLevel = target.level, attackerId = marches.firstOrNull()?.playerId,
+            defenderId = defender, marchIds = marches.map { it.id }, attackerWon = out.attackerWon,
+        ),
+    )
+}
+
+/** Remembers an attack on a player: no relocation for a few minutes (E-65). */
+fun Ctx.lockRelocation(attackers: List<MarchRow>) = attackers.map { it.playerId }.distinct().forEach { pid ->
+    PlayerT.update({ PlayerT.id eq pid }) { it[lastAttackAt] = now }
+    dirty(pid)
 }
 
 /** Report participant from a fighter. */

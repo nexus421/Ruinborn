@@ -27,3 +27,6 @@ object Texts {
 
 fun tr(key: String, vararg args: Any) = Texts.tr(key, *args)
 fun Enum<*>.label(): String = Texts.enum(this)
+
+/** Distance on the map in whole tiles: "1 Feld", "12 Felder". */
+fun tiles(distance: Double): String = distance.toLong().let { if (it == 1L) tr("common.tile") else tr("common.tiles", Fmt.num(it)) }

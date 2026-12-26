@@ -8,6 +8,7 @@ import zlib
 
 from PIL import Image, ImageDraw
 
+import iso3d
 from iso3d import (SS, TILE, Rx, Ry, Rz, S, Scene, T, fwd, mix, project, shade, ss_canvas, ss_finish)
 
 # ---------------------------------------------------------------- Palette
@@ -134,47 +135,6 @@ def building_farm(frame, frames):
     return sc
 
 
-def building_oil_pump(frame, frames):
-    sc = Scene()
-    plate(sc, 2, P["concrete_dk"])
-    tx, ty = t(.55), t(.55)
-    sc.prism(tx, ty, 3, 44, 26, P["metal_lt"], n=14, top=P["white"])
-    sc.prism(tx, ty, 18, 24, 26.4, P["rust"], n=14)
-    sc.cone(tx, ty, 44, 51, 26, P["metal_lt"], n=14)
-    yc = t(1.35)
-    sc.box(t(.55), yc - 2, 3, t(1.7), yc + 2, 7, P["metal_dk"])
-    sc.box(t(.55) - 2, t(.55) + 22, 3, t(.55) + 2, yc - 2, 7, P["metal_dk"])
-    px, pz = t(1.25), 52.0
-    # Pump jack enlarged 1.3x (scaled around its base point) so it reads well
-    with sc.push(T(px, yc, 3) @ S(1.3) @ T(-px, -yc, -3)):
-        sc.box(t(.82), yc - 8, 3, t(1.75), yc + 8, 8, P["metal_dk"])
-        sc.beam((px - 12, yc - 7, 8), (px, yc - 2, pz - 2), 3, 3, P["yellow"])
-        sc.beam((px - 12, yc + 7, 8), (px, yc + 2, pz - 2), 3, 3, P["yellow"])
-        sc.beam((px + 12, yc, 8), (px, yc, pz - 2), 3, 3, P["yellow"])
-        ang = 11.0 * math.sin(2 * math.pi * frame / frames)
-        M = T(px, yc, pz) @ Ry(ang)
-        with sc.push(M):
-            sc.box(-34, -3, 0, 38, 3, 6, P["black"])
-            sc.box(35, -3.5, -15, 44, 3.5, 8, P["yellow"])
-            sc.box(-36, -4, -3, -30, 4, 3, P["black"])
-        head = (M @ [41.5, 0, -15, 1])[:3]
-        rear = (M @ [-33, 0, -2, 1])[:3]
-        ccx, ccz = t(.9), 18.0
-        phi = 360.0 * frame / frames
-        pin = (ccx + 9 * math.cos(math.radians(phi)), yc + 6, ccz - 9 * math.sin(math.radians(phi)))
-        sc.box(ccx - 3, yc - 5, 3, ccx + 3, yc + 5, ccz, P["metal_dk"])
-        with sc.push(T(ccx, yc + 5.5, ccz) @ Ry(-phi)):
-            sc.box(-4, -1.2, -4, 13, 1.2, 4, P["red"])
-        sc.beam(pin, rear, 2.5, 2.5, P["metal"])
-        wx = t(1.25) + 41.5
-        sc.box(wx - 4, yc - 4, 3, wx + 4, yc + 4, 11, P["metal"], top=P["metal_lt"])
-        sc.beam(head, (wx, yc, 11), 1.4, 1.4, P["metal_lt"])
-    barrel(sc, t(1.72), t(.38))
-    barrel(sc, t(1.58), t(.25))
-    barrel(sc, t(1.78), t(.6), color=P["blue"], band=P["white"])
-    return sc
-
-
 def building_steel_mill(frame, frames):
     sc = Scene()
     plate(sc, 2, P["concrete"])
@@ -201,6 +161,7 @@ def building_steel_mill(frame, frames):
         sc.box(t(1.65), t(.3), z, t(1.9), t(1.2), z + 4, P["metal"], top=P["metal_lt"])
 
     def smoke(draw, to_px):
+        SS = iso3d.SS * iso3d.K
         sx, sy = to_px((cx, cy, 117))
         for k in range(3):
             p = (k + frame / frames) / 3.0
@@ -379,28 +340,12 @@ def construction(N):
     return build
 
 
-BUILDINGS = [
-    # name, footprint, frames, frameDuration, builder
-    ("hq", 3, 4, 0.15, building_hq),
-    ("farm", 2, 1, 1.0, building_farm),
-    ("oil_pump", 2, 6, 0.15, building_oil_pump),
-    ("steel_mill", 2, 4, 0.2, building_steel_mill),
-    ("sawmill", 2, 1, 1.0, building_sawmill),
-    ("barracks", 2, 1, 1.0, building_barracks),
-    ("warehouse", 2, 1, 1.0, building_warehouse),
-    ("hospital", 2, 1, 1.0, building_hospital),
-    ("lab", 2, 1, 1.0, building_lab),
-    ("watchtower", 1, 1, 1.0, building_watchtower),
-    ("construction_1x1", 1, 1, 1.0, construction(1)),
-    ("construction_2x2", 2, 1, 1.0, construction(2)),
-    ("construction_3x3", 3, 1, 1.0, construction(3)),
-]
-
 
 # ================================================================ UNITS
 # Soldier-like figures (helmet/cap, rifle, normal eyes). Added for Ruinborn: shooters and heroes.
-SOLDIER_KINDS = {"soldier", "shooter", "hero_rhea", "hero_viktor", "hero_kaya", "hero_brock", "hero_nova"}
-HUMAN_KINDS = SOLDIER_KINDS | {"worker"}
+SOLDIER_KINDS = {"soldier", "shooter", "hero_rhea", "hero_viktor", "hero_kaya", "hero_brock", "hero_nova",
+                 "hero_hermes", "hero_zeus"}
+HUMAN_KINDS = SOLDIER_KINDS | {"worker", "settler", "settler_b"}
 
 HUMAN_COLORS = {
     "soldier": dict(pants=(74, 86, 48), boots=(58, 48, 38), shirt=(98, 114, 60), belt=(66, 56, 40),
@@ -419,6 +364,15 @@ HUMAN_COLORS = {
                        skin=(196, 150, 112), sleeve=(206, 120, 44), hat=(104, 118, 64), hat_top=(118, 132, 72)),
     "hero_nova": dict(pants=(52, 58, 92), boots=(40, 40, 50), shirt=(70, 110, 200), belt=(40, 44, 70),
                       skin=(236, 200, 170), sleeve=(70, 110, 200), hat=(210, 214, 226), hat_top=(230, 232, 240)),
+    "hero_hermes": dict(pants=(214, 208, 194), boots=(214, 164, 62), shirt=(236, 232, 220), belt=(214, 164, 62),
+                        skin=(226, 180, 142), sleeve=(226, 180, 142), hat=(214, 164, 62), hat_top=(238, 194, 92)),
+    "hero_zeus": dict(pants=(206, 200, 214), boots=(150, 112, 50), shirt=(246, 244, 250), belt=(120, 84, 190),
+                      skin=(224, 178, 146), sleeve=(120, 84, 190), hat=(238, 190, 70), hat_top=(255, 222, 120)),
+    # People of the base
+    "settler": dict(pants=(96, 70, 50), boots=(58, 48, 38), shirt=(92, 124, 150), belt=(66, 56, 40),
+                    skin=P["skin"], sleeve=(92, 124, 150), hat=None),
+    "settler_b": dict(pants=(78, 82, 70), boots=(58, 48, 38), shirt=(150, 92, 82), belt=(60, 48, 40),
+                      skin=(196, 150, 112), sleeve=(150, 92, 82), hat=None),
     "worker": dict(pants=(70, 98, 132), boots=(70, 54, 40), shirt=(232, 132, 40), belt=(70, 98, 132),
                    skin=P["skin"], sleeve=(70, 98, 132), hat=P["yellow"], hat_top=(246, 208, 80)),
     "zombie": dict(pants=(62, 72, 96), boots=(52, 46, 42), shirt=(118, 88, 74), belt=(84, 64, 54),
@@ -470,6 +424,14 @@ def humanoid(sc, kind, pose):
                 if kind in SOLDIER_KINDS:
                     sc.box(-3.9, -3.9, 4.8, 3.9, 3.9, 8.4, c["hat"], top=c["hat_top"])
                     sc.box(-4.4, -4.4, 4.8, 4.4, 4.4, 5.6, c["hat"])
+                    if kind == "hero_hermes":                 # winged helmet
+                        for side in (-1, 1):
+                            for i, z in enumerate((5.4, 7.6, 9.8)):
+                                sc.box(-3.6 - i * 1.6, side * 4.6 - 0.5, z, 2.2 - i * 1.4, side * 4.6 + 0.5, z + 2, P["white"])
+                    if kind == "hero_zeus":                   # crown and white beard
+                        for u, v in ((-3.4, -3.4), (3.4, -3.4), (3.4, 3.4), (-3.4, 3.4), (3.4, 0), (0, 3.4)):
+                            sc.box(u - 0.8, v - 0.8, 8.4, u + 0.8, v + 0.8, 11, c["hat_top"])
+                        sc.box(2.6, -2.9, -3.4, 4.2, 2.9, 2.6, P["white"])
                 elif kind == "worker":
                     sc.box(-3.7, -3.7, 5.2, 3.7, 3.7, 8.6, c["hat"], top=c["hat_top"])
                     sc.box(-4.0, -4.3, 5.2, 5.8, 4.3, 6.0, c["hat"])
@@ -500,6 +462,8 @@ def pose_default(kind):
         return dict(armL=78, armR=66, armL_side=4, armR_side=4, lean=9, head_roll=12)
     if kind in SOLDIER_KINDS:
         return dict(armL=38, armR=34, armL_side=-12, armR_side=-4, weapon="carry")
+    if kind.startswith("settler"):
+        return dict(armL=8, armR=10)
     return dict(armL=10, armR=12, tool="hammer")
 
 
@@ -611,6 +575,8 @@ UNITS = [
                                  ("die", 4, 0.14, False)]),
     ("worker", "worker", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("work", 4, 0.12, True),
                                ("die", 4, 0.14, False)]),
+    ("settler", "settler", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True)]),
+    ("settler_b", "settler_b", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True)]),
     ("zombie", "zombie", 1.0, [("idle", 2, 0.45, True), ("walk", 4, 0.2, True), ("attack", 3, 0.13, True),
                                ("die", 4, 0.14, False)]),
     ("brute", "brute", 1.35, [("idle", 2, 0.5, True), ("walk", 4, 0.24, True), ("attack", 3, 0.15, True),
@@ -822,8 +788,7 @@ def tile_image(name, variant=0):
     return ss_finish(_clip_to_diamond(im))
 
 
-TILES = [("grass", 3), ("dirt", 1), ("concrete", 1), ("road_x", 1), ("road_y", 1),
-         ("grid", 1), ("valid", 1), ("invalid", 1), ("select", 1)]
+TILES = [("select", 1), ("valid", 1)]
 
 
 # ================================================================ EFFECTS
@@ -880,37 +845,6 @@ FX = [("explosion", 0.07, False)]
 # ================================================================ RUINBORN ADDITIONS
 # Sprites added for Ruinborn in the style of the base set: wall, vehicle factory, shooting range, rally point,
 # alliance center, map objects (nest, resource fields), shooters and icons for items, UI and heroes.
-
-def building_wall(frame, frames):
-    """Wall: concrete rampart with gate, watchtower top and barbed wire."""
-    sc = Scene()
-    plate(sc, 2, P["dirt"])
-    c, c2 = P["concrete_dk"], P["concrete"]
-    # Rampart along the back edges (L shape) so the gate stays visible at the front
-    sc.box(t(.15), t(.15), 3, t(1.85), t(.45), 34, c, top=c2)
-    sc.box(t(.15), t(.45), 3, t(.45), t(1.85), 34, c, top=c2)
-    for k in range(7):
-        x = t(.2 + k * .24)
-        sc.box(x, t(.12), 34, x + 8, t(.48), 40, c2)
-    for k in range(6):
-        y = t(.5 + k * .22)
-        sc.box(t(.12), y, 34, t(.48), y + 8, 40, c2)
-    # Gate
-    sc.box(t(1.05), t(1.1), 3, t(1.85), t(1.35), 30, c, top=c2)
-    sc.decal_x(t(1.85), t(1.12), t(1.33), 3, 24, P["metal_dk"])
-    for k in range(4):
-        sc.decal_x(t(1.85), t(1.12), t(1.33), 5 + k * 5, 6.5 + k * 5, P["metal"], off=0.9)
-    # Corner tower
-    sc.box(t(.1), t(.1), 3, t(.6), t(.6), 58, P["wall2"])
-    sc.box(t(.05), t(.05), 58, t(.65), t(.65), 62, P["roof_dk"])
-    sc.decal_x(t(.6), t(.25), t(.45), 44, 52, P["window_lit"], emissive=True)
-    sandbags(sc, t(1.05), t(1.5), t(1.9), t(1.62), rows=2, along="x")
-    # Barbed wire on top of the wall
-    for k in range(9):
-        x = t(.55 + k * .15)
-        sc.beam((x, t(.3), 40), (x + 6, t(.3), 43), 0.6, 0.6, P["metal_lt"])
-    return sc
-
 
 def building_factory(frame, frames):
     """Vehicle factory: workshop hall with sawtooth roof, large gate and a jeep in front."""
@@ -998,64 +932,6 @@ def building_alliance_center(frame, frames):
     flag(sc, t(1.75), t(1.7), 3, 60, P["blue"], (frame + 1) % max(frames, 1), frames, length=20, height=12)
     return sc
 
-
-def map_nest(frame, frames):
-    """Zombie nest: organic mound with pulsing glowing spots."""
-    sc = Scene()
-    plate(sc, 1, (96, 84, 70))
-    flesh, dark = (122, 96, 88), (86, 64, 60)
-    sc.sphere(t(.5), t(.5), 8, 30, flesh, n=12, rings=6, z_scale=0.8)
-    sc.sphere(t(.28), t(.62), 6, 16, dark, n=10, rings=5, z_scale=0.8)
-    sc.sphere(t(.7), t(.3), 5, 14, dark, n=10, rings=5, z_scale=0.8)
-    glow = mix((150, 40, 30), (255, 90, 60), 0.5 + 0.5 * math.sin(2 * math.pi * frame / max(frames, 1)))
-    for (x, y, z) in ((.62, .62, 26), (.42, .66, 18), (.7, .45, 14), (.5, .38, 30)):
-        sc.sphere(t(x), t(y), z, 3.2, glow, n=8, rings=3, emissive=True)
-    for (x, y) in ((.12, .2), (.85, .8), (.2, .88)):
-        sc.beam((t(x), t(y), 3), (t(x) + 5, t(y) + 3, 12), 1.2, 1.2, (220, 214, 200))
-    return sc
-
-
-def map_field(kind):
-    def build(frame, frames):
-        sc = Scene()
-        if kind == "food":
-            plate(sc, 1, P["dirt_grass"])
-            for k in range(4):
-                y = t(.2 + k * .18)
-                sc.box(t(.15), y, 3, t(.85), y + 7, 8, P["crop"], top=P["crop_lt"])
-            sc.prism(t(.75), t(.8), 3, 16, 10, P["sand"], n=10, r_top=4)
-            sc.prism(t(.55), t(.85), 3, 12, 7, P["sand_dk"], n=10, r_top=3)
-        elif kind == "wood":
-            plate(sc, 1, P["dirt"])
-            with sc.push(T(t(.25), t(.62), 0) @ Rx(-90)):
-                for x, h in ((0, 6), (12, 6), (6, 16)):
-                    sc.prism(x, -h, 0, 34, 6, P["bark"], n=8, top=P["log_end"], bottom=P["log_end"])
-            sc.prism(t(.8), t(.3), 3, 14, 3, P["bark"], n=6)
-            sc.cone(t(.8), t(.3), 10, 40, 12, P["pine"], n=8)
-            sc.prism(t(.3), t(.22), 3, 8, 3.4, P["log_end"], n=8, top=P["log_end"])
-        else:
-            plate(sc, 1, P["concrete_dk"])
-            sc.box(t(.2), t(.2), 3, t(.55), t(.5), 14, P["rust"])
-            sc.box(t(.5), t(.45), 3, t(.8), t(.75), 10, P["metal"], top=P["metal_lt"])
-            sc.beam((t(.2), t(.75), 5), (t(.85), t(.6), 5), 4, 4, P["metal_dk"])
-            sc.beam((t(.3), t(.8), 9), (t(.75), t(.25), 14), 3, 3, P["steel_wall"])
-            for (x, y) in ((.7, .2), (.25, .6)):
-                barrel(sc, t(x), t(y), r=5, h=13, color=P["rust"], band=P["metal_dk"])
-        return sc
-    return build
-
-
-BUILDINGS += [
-    ("wall", 2, 1, 1.0, building_wall),
-    ("factory", 2, 1, 1.0, building_factory),
-    ("range", 2, 1, 1.0, building_range),
-    ("rally_point", 2, 4, 0.15, building_rally_point),
-    ("alliance_center", 2, 4, 0.2, building_alliance_center),
-    ("nest", 1, 4, 0.25, map_nest),
-    ("field_food", 1, 1, 1.0, map_field("food")),
-    ("field_wood", 1, 1, 1.0, map_field("wood")),
-    ("field_steel", 1, 1, 1.0, map_field("steel")),
-]
 
 UNITS += [
     ("shooter", "shooter", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("attack", 3, 0.09, True),
@@ -1200,4 +1076,4 @@ def _icon_body(sc, name):  # noqa: F811 (extends the base set with Ruinborn icon
 
 ICONS += ["shield", "crate", "book", "relocate", "sword", "clock", "scout", "chat", "report", "alliance", "gear",
           "lock", "research", "hospital", "gift", "star", "trophy", "task", "map", "base", "troops", "help", "power",
-          "hero_rhea", "hero_viktor", "hero_kaya", "hero_brock", "hero_nova"]
+          "hero_rhea", "hero_viktor", "hero_kaya", "hero_brock", "hero_nova", "hero_hermes", "hero_zeus"]

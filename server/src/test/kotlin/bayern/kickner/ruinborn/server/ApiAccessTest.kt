@@ -147,8 +147,12 @@ class ApiAccessTest {
         client.everyEndpoint("999999", max) { name, r -> assertTrue(r.status.value < 500, "$name: ${r.status} ${r.bodyAsText()}") }
         val anna = client.register("anna")
         client.everyEndpoint("kaputt", anna) { name, r ->
-            if ('{' in name) assertEquals(HttpStatusCode.NotFound, r.status, name) else assertTrue(r.status.value < 500, name)
+            // The administration does not even tell strangers which codes exist.
+            if ("/api/admin" in name) assertEquals(HttpStatusCode.Forbidden, r.status, name)
+            else if ('{' in name) assertEquals(HttpStatusCode.NotFound, r.status, name) else assertTrue(r.status.value < 500, name)
         }
+        val admin = client.register("admin")
+        client.everyEndpoint("kaputt", admin) { name, r -> if ('{' in name) assertEquals(HttpStatusCode.NotFound, r.status, name) else assertTrue(r.status.value < 500, name) }
     }
 
     @Test
@@ -175,7 +179,8 @@ class ApiAccessTest {
         val phone = client.register("max")
         val desktop = client.login("max", "geheim123").read(TokenResponse.serializer()).token
         suspend fun change(old: String, new: String) = client.post("/api/auth/password", phone, """{"oldPassword":"$old","newPassword":"$new"}""")
-        assertEquals(HttpStatusCode.Unauthorized, change("falsch123", "geheim456").status)
+        // Not 401: that would sign the app out.
+        assertEquals(ErrorCode.VALIDATION, change("falsch123", "geheim456").error().code)
         assertEquals(ErrorCode.VALIDATION, change("geheim123", "kurz").error().code)
         assertEquals(HttpStatusCode.OK, client.get("/api/state", desktop).status, "abgelehnte Änderung lässt alles beim Alten")
         assertEquals(HttpStatusCode.OK, change("geheim123", "geheim456").status)

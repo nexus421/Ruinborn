@@ -1,0 +1,412 @@
+
+ui.png
+size: 2048, 2048
+format: RGBA8888
+filter: MipMapLinearLinear, Linear
+repeat: none
+check
+  rotate: false
+  xy: 1976, 1956
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 0
+chevron
+  rotate: false
+  xy: 1832, 1708
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 0
+disc
+  rotate: false
+  xy: 1296, 464
+  size: 112, 112
+  orig: 112, 112
+  offset: 0, 0
+  index: 0
+disc-line
+  rotate: false
+  xy: 1296, 580
+  size: 112, 112
+  orig: 112, 112
+  offset: 0, 0
+  index: 0
+dome
+  rotate: false
+  xy: 1032, 1620
+  size: 400, 400
+  orig: 400, 400
+  offset: 0, 0
+  index: 0
+flame
+  rotate: false
+  xy: 4, 4
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 0
+flame
+  rotate: false
+  xy: 328, 328
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 1
+flame
+  rotate: false
+  xy: 1032, 1148
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 2
+flame
+  rotate: false
+  xy: 1696, 1876
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 3
+flame
+  rotate: false
+  xy: 152, 4
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 4
+flame
+  rotate: false
+  xy: 328, 180
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 5
+flame
+  rotate: false
+  xy: 476, 328
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 6
+flame
+  rotate: false
+  xy: 1032, 1000
+  size: 144, 144
+  orig: 144, 144
+  offset: 0, 0
+  index: 7
+font/noto-16
+  rotate: false
+  xy: 4, 1508
+  size: 1024, 512
+  orig: 1024, 512
+  offset: 0, 0
+  index: -1
+font/noto-20
+  rotate: false
+  xy: 4, 992
+  size: 1024, 512
+  orig: 1024, 512
+  offset: 0, 0
+  index: -1
+font/noto-bold-20
+  rotate: false
+  xy: 4, 476
+  size: 1024, 512
+  orig: 1024, 512
+  offset: 0, 0
+  index: -1
+glow
+  rotate: false
+  xy: 1436, 1764
+  size: 256, 256
+  orig: 256, 256
+  offset: 0, 0
+  index: 0
+hex
+  rotate: false
+  xy: 1796, 1776
+  size: 96, 96
+  orig: 96, 96
+  offset: 0, 0
+  index: 0
+hex-line
+  rotate: false
+  xy: 1696, 1776
+  size: 96, 96
+  orig: 96, 96
+  offset: 0, 0
+  index: 0
+icon/alliance
+  rotate: false
+  xy: 1436, 1632
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/base
+  rotate: false
+  xy: 1180, 1164
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/book
+  rotate: false
+  xy: 1844, 1892
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/chat
+  rotate: false
+  xy: 476, 196
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/clock
+  rotate: false
+  xy: 624, 344
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/crate
+  rotate: false
+  xy: 1032, 868
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/food
+  rotate: false
+  xy: 1180, 1032
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/gear
+  rotate: false
+  xy: 756, 344
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/gift
+  rotate: false
+  xy: 1032, 736
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/help
+  rotate: false
+  xy: 888, 344
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hero_brock
+  rotate: false
+  xy: 1032, 604
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hero_hermes
+  rotate: false
+  xy: 1568, 1632
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hero_kaya
+  rotate: false
+  xy: 1032, 472
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hero_nova
+  rotate: false
+  xy: 1020, 340
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hero_rhea
+  rotate: false
+  xy: 1356, 1488
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hero_viktor
+  rotate: false
+  xy: 1356, 1356
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hero_zeus
+  rotate: false
+  xy: 1488, 1500
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/hospital
+  rotate: false
+  xy: 1488, 1368
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/lock
+  rotate: false
+  xy: 1620, 1500
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/map
+  rotate: false
+  xy: 1620, 1368
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/oil
+  rotate: false
+  xy: 1700, 1644
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/power
+  rotate: false
+  xy: 1752, 1512
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/relocate
+  rotate: false
+  xy: 1752, 1380
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/report
+  rotate: false
+  xy: 1356, 1224
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/research
+  rotate: false
+  xy: 1488, 1236
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/scout
+  rotate: false
+  xy: 1620, 1236
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/shield
+  rotate: false
+  xy: 1752, 1248
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/speedup
+  rotate: false
+  xy: 1312, 1092
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/star
+  rotate: false
+  xy: 1312, 960
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/steel
+  rotate: false
+  xy: 1180, 900
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/sword
+  rotate: false
+  xy: 1164, 768
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/task
+  rotate: false
+  xy: 1164, 636
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/troops
+  rotate: false
+  xy: 1164, 504
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/trophy
+  rotate: false
+  xy: 1312, 828
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/wood
+  rotate: false
+  xy: 1296, 696
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+ring
+  rotate: false
+  xy: 4, 152
+  size: 320, 320
+  orig: 320, 320
+  offset: 0, 0
+  index: 0
+trample
+  rotate: false
+  xy: 1032, 1296
+  size: 320, 320
+  orig: 320, 320
+  offset: 0, 0
+  index: 0
+up
+  rotate: false
+  xy: 1976, 1888
+  size: 64, 64
+  orig: 64, 64
+  offset: 0, 0
+  index: 0
+white
+  rotate: false
+  xy: 1436, 1620
+  size: 8, 8
+  orig: 8, 8
+  offset: 0, 0
+  index: 0

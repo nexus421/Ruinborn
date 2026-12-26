@@ -37,7 +37,7 @@ data class CombatResult(
 }
 
 /**
- * Deterministic, round-based combat (concept section 7).
+ * Round-based combat (concept section 7).
  *
  * In each round (at most maxRounds) every stack X deals damage to every enemy stack Y, using the counts
  * from the start of the round: D = n_X · a_X · (n_Y · h_Y / Σ n_Z · h_Z) · k · 100 / (100 + v_Y).
@@ -47,8 +47,13 @@ data class CombatResult(
  * The attacker only wins if the defender has no units left and the attacker still has at least one.
  * Otherwise the defender wins (also after the round limit and on mutual destruction).
  * If the defender has no units from the start, the attacker wins without a battle.
+ *
+ * [attackerLuck] and [defenderLuck] multiply all damage of a side (E-63). The caller rolls them, so the calculation itself
+ * always gives the same result for the same input.
  */
-fun simulateCombat(attackers: List<CombatStack>, defenders: List<CombatStack>, cfg: CombatBalance): CombatResult {
+fun simulateCombat(
+    attackers: List<CombatStack>, defenders: List<CombatStack>, cfg: CombatBalance, attackerLuck: Double = 1.0, defenderLuck: Double = 1.0,
+): CombatResult {
     val att = attackers.filter { it.count > 0 }
     val def = defenders.filter { it.count > 0 }
     require((att + def).map { it.id }.toSet().size == att.size + def.size) { "Stapel-IDs müssen eindeutig sein" }
@@ -66,7 +71,7 @@ fun simulateCombat(attackers: List<CombatStack>, defenders: List<CombatStack>, c
     while (rounds < cfg.maxRounds && alive(att) > 0 && alive(def) > 0) {
         rounds++
         val damage = mutableMapOf<Int, Double>()
-        fun hit(from: List<CombatStack>, to: List<CombatStack>) {
+        fun hit(from: List<CombatStack>, to: List<CombatStack>, luck: Double) {
             val totalHp = to.sumOf { count.getValue(it.id) * it.hp }
             if (totalHp <= 0.0) return
             from.forEach { x ->
@@ -76,13 +81,13 @@ fun simulateCombat(attackers: List<CombatStack>, defenders: List<CombatStack>, c
                     val ny = count.getValue(y.id)
                     if (ny <= 0) return@forEach
                     val k = if (x.unitType != null && y.unitType != null && cfg.counters[x.unitType] == y.unitType) cfg.counterMultiplier else 1.0
-                    val s = nx * x.atk * (ny * y.hp / totalHp) * k * (cfg.defenseConstant / (cfg.defenseConstant + y.def))
+                    val s = nx * x.atk * (ny * y.hp / totalHp) * k * luck * (cfg.defenseConstant / (cfg.defenseConstant + y.def))
                     damage[y.id] = (damage[y.id] ?: 0.0) + s
                 }
             }
         }
-        hit(att, def)
-        hit(def, att)
+        hit(att, def, attackerLuck)
+        hit(def, att, defenderLuck)
         if (rounds == 1) firstRound.putAll(damage)
 
         val roundLosses = mutableMapOf<Int, Int>()

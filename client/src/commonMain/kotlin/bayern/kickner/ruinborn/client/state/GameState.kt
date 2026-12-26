@@ -46,6 +46,12 @@ fun MapData.territory(rules: Rules): Map<Pair<Int, Int>, TerritoryTile> = outpos
         .map { (x, y) -> (x to y) to TerritoryTile(o, listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).any { (nx, ny) -> inside(nx, ny).not() }) }
 }.toMap()
 
+/** How long the maps show a battle that is already decided. */
+const val BATTLE_SHOW_MS = 4_000L
+
+/** A battle to show on the map until [until] (server time). */
+data class BattleFlash(val event: WsEvent.Battle, val from: Long, val until: Long)
+
 /**
  * Immutable app state. Only replaced on the render thread (concept section 12).
  */
@@ -58,11 +64,16 @@ data class GameState(
     val rules: Rules? = null,
     val chat: Map<String, List<ChatMessageDto>> = emptyMap(),
     val version: VersionInfo? = null,
+    /** The server no longer accepts this app. */
     val outdated: Boolean = false,
+    /** The server is older than this app, its game rules cannot be read. */
+    val serverOutdated: Boolean = false,
     /** Counts alliance changes. Open alliance dialogs reload when it changes. */
     val allianceVersion: Int = 0,
     val reportVersion: Int = 0,
     val notices: List<String> = emptyList(),
+    /** Battles of the last seconds (E-73). */
+    val battles: List<BattleFlash> = emptyList(),
 ) {
     /** Own marches come completely from the game state, other players' marches from the map. */
     val allMarches: List<MarchDto>

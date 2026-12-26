@@ -83,7 +83,7 @@ class FormulasTest {
         assertEquals(Cost(48, 32, 8), inf2.cost)
         assertEquals(15.6, inf2.load, 1e-9)
         assertEquals(14.0, inf2.trainSec, 1e-9)
-        assertEquals(5.0, inf2.secPerTile, 1e-9)
+        assertEquals(12.0, inf2.secPerTile, 1e-9)
         assertEquals(6.5536, rules.unitStats(UnitType.SHOOTER, 5).atk / 14.0, 1e-9)
         assertEquals(1, rules.maxTierFor(1))
         assertEquals(2, rules.maxTierFor(5))
@@ -139,12 +139,16 @@ class FormulasTest {
         assertEquals(50_000L, rules.marchTimeMs(13.0, 5.0, 0.3))
     }
 
-    /** Guide value of the concept (E-61): no march needs more than 5 s per tile, scouts are the fastest. */
+    /** Pace per tile without research and with all of it (E-62). */
     @Test
-    fun marchesNeedAtMostFiveSecondsPerTile() {
-        val paces = rules.balance.units.values.map { it.secPerTile }
-        assertTrue(paces.all { it <= 5.0 }, "$paces")
-        assertTrue(rules.balance.scouting.secPerTile < paces.min())
+    fun marchTimesOfTheConcept() {
+        fun sec(pace: Double, logistics: Int) = pace / (1 + Bonuses.research(b, mapOf(Tech.LOGISTICS to logistics))[BonusKind.MARCH_SPEED])
+        val paces = listOf(UnitType.INFANTRY, UnitType.SHOOTER, UnitType.VEHICLE).map { b.units.getValue(it).secPerTile } + b.scouting.secPerTile
+        assertEquals(listOf(12.0, 10.0, 6.0, 4.0), paces.map { sec(it, 0) })
+        listOf(3.0, 2.5, 1.5, 1.0).zip(paces.map { sec(it, 50) }).forEach { (want, have) -> assertEquals(want, have, 1e-9) }
+        // The full effect also above level 10, other technologies only a fifth of it.
+        assertEquals(1.2, Bonuses.research(b, mapOf(Tech.LOGISTICS to 20))[BonusKind.MARCH_SPEED], 1e-9)
+        assertEquals(0.6, Bonuses.research(b, mapOf(Tech.AGRICULTURE to 20))[BonusKind.PROD_FOOD], 1e-9)
     }
 
     @Test

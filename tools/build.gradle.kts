@@ -24,16 +24,25 @@ dependencies {
 
 tasks.register<JavaExec>("packTextures") {
     group = "ruinborn"
-    description = "Packt assets-raw/sprites mit dem libGDX-TexturePacker nach assets/atlas/game.atlas."
+    description = "Packt assets-raw/sprites mit dem libGDX-TexturePacker nach assets/atlas/ (game und ui). Zuletzt ausführen."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = "bayern.kickner.ruinborn.tools.PackTexturesKt"
     workingDir = rootProject.projectDir
     jvmArgs("--enable-native-access=ALL-UNNAMED")
 }
 
+tasks.register<JavaExec>("paintScenery") {
+    group = "ruinborn"
+    description = "Malt Boden, Mauern und Kleinkram der Basis und die Weltkarte nach assets/."
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "bayern.kickner.ruinborn.tools.scenery.PaintSceneryKt"
+    workingDir = rootProject.projectDir
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djava.awt.headless=true", "-Xmx4g")
+}
+
 tasks.register<JavaExec>("generateFonts") {
     group = "ruinborn"
-    description = "Erzeugt die Bitmap-Schriften (Noto Sans 16/20/28 px, 1,5-fach) nach assets/fonts/."
+    description = "Erzeugt die Bitmap-Schriften (Noto Sans 16/20/28 px, in doppelter Größe) nach assets/fonts/ und assets-raw/fonts/. Danach packTextures ausführen."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = "bayern.kickner.ruinborn.tools.GenerateFontsKt"
     workingDir = rootProject.projectDir

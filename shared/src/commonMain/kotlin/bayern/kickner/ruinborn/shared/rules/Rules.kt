@@ -3,8 +3,10 @@ package bayern.kickner.ruinborn.shared.rules
 import bayern.kickner.ruinborn.shared.balance.Balance
 import bayern.kickner.ruinborn.shared.balance.BuildingBalance
 import bayern.kickner.ruinborn.shared.balance.Cost
+import bayern.kickner.ruinborn.shared.balance.ItemCount
 import bayern.kickner.ruinborn.shared.balance.OutpostLevel
 import bayern.kickner.ruinborn.shared.balance.OutpostSite
+import bayern.kickner.ruinborn.shared.balance.Reward
 import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
@@ -54,7 +56,10 @@ data class UnitStats(
     val power: Double get() = atk + def + hp / 10.0
 }
 
-data class MonsterStats(val count: Int, val atk: Double, val def: Double, val hp: Double)
+data class MonsterStats(val count: Int, val atk: Double, val def: Double, val hp: Double) {
+    /** Combat power of the whole group, the same formula as for troops. */
+    val power: Long get() = floorSafe((atk + def + hp / 10.0) * count)
+}
 
 /** [value] is handed out as supply chests ([Rules.packChests]). */
 data class ZombieReward(val value: Cost, val heroXp: Long)
@@ -201,6 +206,18 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     /** Highest unlocked troop tier for a given building level (0 = none). */
     fun maxTierFor(buildingLevel: Int): Int = balance.tiers.unlockLevels.count { buildingLevel >= it }
 
+    /** Parallel build orders at an HQ level (E-66). */
+    fun buildQueues(hqLevel: Int): Int = balance.timers.buildQueues + balance.timers.extraBuildQueueHq.count { hqLevel >= it }
+
+    /** Gifts for reaching an HQ level: chests of every resource, items, extras at milestones (E-67). */
+    fun hqGift(level: Int): List<Reward> {
+        val step = balance.hqGifts.byLevel.first { level <= it.maxHq }
+        val extra = balance.hqGifts.milestones[level] ?: emptyList()
+        val items = (step.items.map { Reward(item = it.item, count = it.count) } + extra.filter { it.item != null })
+            .groupBy { it.item }.map { (item, list) -> Reward(item = item, count = list.sumOf { it.count }) }
+        return extra.filter { it.item == null } + items + Resource.entries.map { Reward(chest = it, chestAmount = step.chestAmount) }
+    }
+
     // ---------------------------------------------------------------- Research
 
     fun researchCost(level: Int): Cost {
@@ -316,6 +333,10 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         }
     }
 
+    /** No relocation until this time after an attack on a player at [attackAt] (0 = never attacked). */
+    fun relocationLockedUntil(attackAt: Long): Long =
+        if (attackAt <= 0) 0 else attackAt + floorSafe(balance.relocation.lockAfterAttackMin * 60 * MS_PER_SEC)
+
     fun inBounds(x: Int, y: Int): Boolean = x in 0 until balance.map.width && y in 0 until balance.map.height
 
     /** Travel time T = ⌈d · s / ((1 + B) · g)⌉ seconds as ms. */
@@ -332,6 +353,9 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         val fw = floorSafe(reward)
         ZombieReward(Cost(fw, fw, floorSafe(reward * steelShare)), floorSafe(lateGrowth(xpBase, xpGrowth, level, late.from, late.xpPerLevel)))
     }
+
+    /** Extra reward for the first win over a zombie level (E-65). */
+    fun firstWinReward(level: Int): List<ItemCount> = balance.zombies.firstWin.firstOrNull { level <= it.maxLevel }?.items ?: emptyList()
 
     fun nest(level: Int): MonsterStats = with(balance.nests) {
         val s = lateGrowth(1.0, statGrowth, level, late.from, late.statPerLevel)

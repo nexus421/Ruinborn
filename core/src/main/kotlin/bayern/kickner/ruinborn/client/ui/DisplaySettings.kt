@@ -1,0 +1,54 @@
+package bayern.kickner.ruinborn.client.ui
+
+import bayern.kickner.ruinborn.client.KeyValueStore
+
+enum class LightMode { AUTO, DAY, NIGHT }
+
+/** What stands at the buildings of the base. */
+enum class LevelBadges { NUMBER, NAME, OFF }
+
+/** Display settings of this device, kept in the preferences (concept section 12). */
+class DisplaySettings(private val store: KeyValueStore) {
+    var light: LightMode = read("light", LightMode.AUTO)
+        set(v) {
+            field = v
+            store.put("light", v.name)
+        }
+    var badges: LevelBadges = read("badges", LevelBadges.NUMBER)
+        set(v) {
+            field = v
+            store.put("badges", v.name)
+        }
+
+    /** At most 30 frames per second and no movement in the landscape. */
+    var saver: Boolean = store.get("saver") == "true"
+        set(v) {
+            field = v
+            store.put("saver", v.toString())
+        }
+
+    /** 0 = day, 1 = night, at [hour] of the day on this device. */
+    fun night(hour: Float): Float = when (light) {
+        LightMode.DAY -> 0f
+        LightMode.NIGHT -> 1f
+        LightMode.AUTO -> nightAt(hour)
+    }
+
+    /** An unknown value, e.g. from a newer version, counts as the default. */
+    private inline fun <reified E : Enum<E>> read(key: String, default: E): E = enumValues<E>().firstOrNull { it.name == store.get(key) } ?: default
+
+    companion object {
+        const val DAY_FROM = 8f
+        const val NIGHT_FROM = 20f
+
+        /** Dusk and dawn end exactly at the full hour. */
+        const val TRANSITION = 0.5f
+
+        fun nightAt(hour: Float): Float = when {
+            hour >= NIGHT_FROM || hour < DAY_FROM - TRANSITION -> 1f
+            hour >= NIGHT_FROM - TRANSITION -> (hour - NIGHT_FROM + TRANSITION) / TRANSITION
+            hour < DAY_FROM -> (DAY_FROM - hour) / TRANSITION
+            else -> 0f
+        }
+    }
+}

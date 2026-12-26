@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.client.screen
 
 import bayern.kickner.ruinborn.client.RuinbornGame
+import bayern.kickner.ruinborn.client.dialog.UpdateDialog
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.SafeArea
 import com.badlogic.gdx.Gdx
@@ -23,7 +24,7 @@ abstract class UiScreen(val game: RuinbornGame) : KtxScreen {
         override fun keyDown(keycode: Int): Boolean {
             if (keycode != com.badlogic.gdx.Input.Keys.BACK && keycode != com.badlogic.gdx.Input.Keys.ESCAPE) return false
             val top = game.openDialogs.lastOrNull { it.stage == stage }
-            if (top != null) top.close() else onBack()
+            if (top == null) onBack() else if (top.closable) top.close()
             return true
         }
     }, stage)
@@ -64,6 +65,8 @@ abstract class UiScreen(val game: RuinbornGame) : KtxScreen {
             onSafeArea(safe)
             game.openDialogs.toList().filter { it.stage == stage }.forEach { it.layoutIn(stage) }
         }
+        // On every screen: with a stored session the login screen never shows.
+        if (UpdateDialog.needed(game.client.state) && stage.actors.none { it is UpdateDialog }) UpdateDialog(game).show(stage)
         stage.act(delta)
         stage.viewport.apply()
         stage.draw()

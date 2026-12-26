@@ -5,9 +5,11 @@ import bayern.kickner.ruinborn.server.db.ChatMessageT
 import bayern.kickner.ruinborn.server.db.ChatReportT
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
+import bayern.kickner.ruinborn.shared.dto.ChatReportDto
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.ErrorCode
+import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.rules.Validation
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.eq
@@ -86,8 +88,22 @@ fun Ctx.reportChat(pid: Long, messageId: Long): Res<Unit> {
         it[createdAt] = now
         it[resolved] = false
     }
+    refreshAdmins()
     return OK
 }
+
+/** Reports without a decision, oldest first. */
+fun openChatReports(): List<ChatReportDto> = ChatReportT.selectAll().where { ChatReportT.resolved eq false }.sortedBy { it[ChatReportT.id] }.map { r ->
+    val msg = ChatMessageT.selectAll().where { ChatMessageT.id eq r[ChatReportT.messageId] }.firstOrNull()
+    ChatReportDto(
+        id = r[ChatReportT.id], messageId = r[ChatReportT.messageId], text = msg?.get(ChatMessageT.text) ?: "–",
+        senderName = msg?.get(ChatMessageT.senderId)?.let { accountName(it) } ?: "?", reporterName = accountName(r[ChatReportT.reporterId]),
+        createdAt = r[ChatReportT.createdAt],
+    )
+}
+
+/** The badge at the administration tile follows the number of open reports. */
+fun Ctx.refreshAdmins() = AccountT.selectAll().where { AccountT.role eq Role.ADMIN }.forEach { dirty(it[AccountT.id]) }
 
 fun Ctx.deleteChat(messageId: Long): Res<Unit> {
     val row = ChatMessageT.selectAll().where { ChatMessageT.id eq messageId }.firstOrNull() ?: return fail(ErrorCode.NOT_FOUND, "Nachricht nicht gefunden.")

@@ -1,0 +1,56 @@
+package bayern.kickner.ruinborn.client.render
+
+import bayern.kickner.ruinborn.shared.combat.zombieForecast
+import bayern.kickner.ruinborn.shared.dto.PlayerState
+import bayern.kickner.ruinborn.shared.model.FightRating
+import bayern.kickner.ruinborn.shared.model.TroopCount
+import bayern.kickner.ruinborn.shared.model.normalized
+import bayern.kickner.ruinborn.shared.rules.Bonuses
+import bayern.kickner.ruinborn.shared.rules.Rules
+import com.badlogic.gdx.graphics.Color
+
+/** Fills a march of [size] units with the highest tiers first. */
+fun strongest(available: List<TroopCount>, size: Long): List<TroopCount> {
+    var left = size
+    return available.filter { it.count > 0 }.sortedByDescending { it.tier }.mapNotNull { t ->
+        val n = minOf(left, t.count.toLong()).toInt()
+        left -= n
+        t.copy(count = n).takeIf { n > 0 }
+    }
+}
+
+/** All healthy troops of the player, at home and on the way. */
+fun PlayerState.healthyTroops(): List<TroopCount> =
+    (troops.map { TroopCount(it.type, it.tier, it.home) } + marches.flatMap { it.troops.orEmpty() }).normalized()
+
+fun FightRating?.color(): Color = when (this) {
+    FightRating.SUPERIOR, FightRating.GOOD -> EASY
+    FightRating.CLOSE -> CLOSE
+    FightRating.BAD -> HARD
+    FightRating.HOPELESS, null -> HOPELESS
+}
+
+private val EASY = Color(0.44f, 0.79f, 0.38f, 1f)
+private val CLOSE = Color(0.91f, 0.78f, 0.29f, 1f)
+private val HARD = Color(0.91f, 0.56f, 0.29f, 1f)
+private val HOPELESS = Color(0.89f, 0.31f, 0.24f, 1f)
+
+/** How hard each zombie level is for the strongest march the player has (E-64). Remembered until troops or bonuses change. */
+class ThreatLevels {
+    private var key: Any? = null
+    private var march: List<TroopCount> = emptyList()
+    private var bonuses: Bonuses = Bonuses.NONE
+    private val ratings = HashMap<Int, FightRating?>()
+
+    fun update(p: PlayerState, rules: Rules, bonuses: Bonuses) {
+        val next = Triple(p.healthyTroops(), p.limits.marchSize, bonuses.toMap())
+        if (next == key) return
+        key = next
+        march = strongest(next.first, next.second)
+        this.bonuses = bonuses
+        ratings.clear()
+    }
+
+    /** `null` without any troops. */
+    fun of(level: Int, rules: Rules): FightRating? = ratings.getOrPut(level) { rules.zombieForecast(march, bonuses, level)?.rating }
+}

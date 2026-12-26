@@ -12,7 +12,7 @@ data class SafeArea(val top: Float = 0f, val bottom: Float = 0f, val side: Float
         /** Side margin on displays with rounded corners. Every unit here saves several at the top and bottom. */
         const val SIDE = 10f
 
-        /** Corner radius of the bars (`Theme.panel`). */
+        /** Corner radius of the bars (`Theme.bar`). */
         const val PANEL_RADIUS = 14f
 
         fun of(edges: DisplayEdges, unitsPerPixel: Float): SafeArea {
@@ -36,18 +36,22 @@ data class SafeArea(val top: Float = 0f, val bottom: Float = 0f, val side: Float
     }
 }
 
-/** Vertical space for a dialog in stage units: at most [maxHeight] high, centered around [centerY]. */
-data class DialogSpace(val maxHeight: Float, val centerY: Float) {
+/** Vertical space for a dialog in stage units: at most [maxHeight] high, with its lower edge at [bottom]. */
+data class DialogSpace(val maxHeight: Float, val bottom: Float, val padBottom: Float) {
     companion object {
         const val MIN_HEIGHT = 220f
-        private const val GAP = 10f
 
-        /** Without a keyboard the dialog stays between the bars, with one it uses all the space above it. */
+        /** A strip above the dialog stays free, tapping it closes the dialog. */
+        const val FREE_TOP = 90f
+        private const val PAD = 22f
+
+        /** Phones report the keyboard a little too low when it shows suggestions. */
+        private const val KEYBOARD_PAD = 55f
+
+        /** Dialogs stand on the lower edge of the screen, or on the keyboard while it is open. */
         fun of(stageHeight: Float, keyboardTop: Float, safe: SafeArea): DialogSpace {
-            val open = keyboardTop > 0f
-            val top = max(if (open) 35f else 140f, safe.top + GAP)
-            val bottom = if (open) keyboardTop + 55f else max(160f, safe.bottom + GAP)
-            return DialogSpace((stageHeight - top - bottom).coerceAtLeast(MIN_HEIGHT), (stageHeight - top + bottom) / 2)
+            val top = safe.top + if (keyboardTop > 0f) FREE_TOP / 3 else FREE_TOP
+            return DialogSpace((stageHeight - top - keyboardTop).coerceAtLeast(MIN_HEIGHT), keyboardTop, if (keyboardTop > 0f) KEYBOARD_PAD else PAD + safe.bottom)
         }
     }
 }

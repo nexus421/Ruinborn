@@ -5,12 +5,11 @@ import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.dialog.AllianceDialog
 import bayern.kickner.ruinborn.client.dialog.ChatDialog
 import bayern.kickner.ruinborn.client.dialog.HeroesDialog
-import bayern.kickner.ruinborn.client.dialog.MarchActionDialog
 import bayern.kickner.ruinborn.client.dialog.MoreDialog
 import bayern.kickner.ruinborn.client.dialog.ReportsDialog
 import bayern.kickner.ruinborn.client.dialog.TasksDialog
-import bayern.kickner.ruinborn.client.dialog.TimerActionDialog
-import bayern.kickner.ruinborn.client.render.SpriteMap
+import bayern.kickner.ruinborn.client.dialog.QueueDialog
+import bayern.kickner.ruinborn.client.dialog.ShieldDialog
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.shared.dto.MarchDto
@@ -18,13 +17,18 @@ import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.TimerDto
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
+import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.TimerKind
+import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Button
 import com.badlogic.gdx.scenes.scene2d.ui.Label
+import com.badlogic.gdx.scenes.scene2d.ui.Stack
 import com.badlogic.gdx.scenes.scene2d.ui.Table
+import com.badlogic.gdx.scenes.scene2d.utils.Drawable
+import com.badlogic.gdx.utils.TimeUtils
 import ktx.actors.onClick
 
 /** Text of a timer for the bar and dialogs. */
@@ -45,17 +49,33 @@ fun marchTitle(m: MarchDto): String = when (m.state) {
 
 private fun withTarget(m: MarchDto) = "${m.kind.label()} (${m.toX}, ${m.toY})"
 
+fun marchIcon(m: MarchDto): IconSprite = when (m.kind) {
+    MarchKind.GATHER -> IconSprite.CRATE
+    MarchKind.SCOUT -> IconSprite.SCOUT
+    MarchKind.REINFORCE, MarchKind.GARRISON -> IconSprite.SHIELD
+    MarchKind.ATTACK, MarchKind.RALLY -> IconSprite.SWORD
+}
+
+/** Why nobody can attack the base right now. The longest protection counts. */
+enum class Protection { NEWBIE, SHIELD, OFFLINE }
+
+/** Kind and end of the protection at [now], `null` without one. */
+fun PlayerState.protection(now: Long): Pair<Protection, Long>? =
+    listOf(Protection.NEWBIE to protectionUntil, Protection.OFFLINE to offlineUntil, Protection.SHIELD to shieldUntil).filter { it.second > now }.maxByOrNull { it.second }
+
 /**
- * Overlay above base and map (concept section 12): top bar with resources, power and shield.
- * Below it "next goal" and banners, the timer bar on the left, navigation at the bottom.
+ * Overlay above base and map (concept section 12): resources, power, shield, next goal and banners at the top, queues and
+ * navigation at the bottom.
  */
 class Hud(private val game: RuinbornGame, private val stage: Stage, private val onMap: Boolean) {
     private val ui = game.ui
     private val root = Table().apply { setFillParent(true); top() }
     private val topBar = Table()
+    private val chips = Table()
     private val banners = Table()
-    private val timersTable = Table().top().left()
+    private val queues = Table()
     private val bottomBar = Table()
+
     /** A running countdown: label, target time and text format for the remaining time. */
     private class Countdown(val label: Label, val endsAt: Long, val format: (Long) -> String)
 
@@ -63,10 +83,17 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     private val refreshedFor = mutableSetOf<Long>()
     private var last: GameState? = null
 
+    /** When the connection was lost. Short interruptions are not worth a message. */
+    private var offlineSince = 0L
+    private var offlineShown = false
+
     init {
-        root.add(topBar).growX().row()
-        root.add(banners).growX().padLeft(12f).padRight(12f).row()
-        root.add(timersTable).expand().top().left().padLeft(10f).padTop(6f).row()
+        banners.defaults().growX().padTop(8f)
+        root.add(topBar).growX().pad(8f, 10f, 0f, 10f).row()
+        root.add(chips).growX().pad(8f, 10f, 0f, 10f).row()
+        root.add(banners).growX().pad(0f, 10f, 0f, 10f).row()
+        root.add().expand().row()
+        root.add(queues).growX().pad(0f, 10f, 10f, 10f).row()
         root.add(bottomBar).growX().bottom()
         stage.addActor(root)
         game.client.store.listen { if (stage.root.stage != null) update(it) }
@@ -75,50 +102,78 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     fun update(s: GameState) {
         if (s == last) return
         last = s
-        val p = s.player ?: return
+        if (s.connected || s.loggedIn.not()) offlineSince = 0 else if (offlineSince == 0L) offlineSince = TimeUtils.millis()
+        val p = s.player ?: return buildEmpty()
         countdowns.clear()
-        buildTop(s, p)
+        buildTop(p)
+        buildChips(p)
         buildBanners(s, p)
-        buildTimers(p)
-        buildBottom(p)
+        buildQueues(p, s.rules)
+        buildBottom(p, s.rules)
     }
 
-    private fun buildTop(s: GameState, p: PlayerState) {
+    /** Nothing is loaded yet. Without a connection the app says so, otherwise the player would look at an empty base (E-76). */
+    private fun buildEmpty() {
+        banners.clearChildren()
+        offlineShown = offline()
+        if (offlineShown.not()) return
+        banners.add(banner(tr("hud.noConnection"), ui.theme.bannerYellow)).row()
+        banners.add(ui.button(tr("hud.toLogin"), "secondary") { game.client.logout() })
+    }
+
+    private fun offline() = offlineSince != 0L && TimeUtils.timeSinceMillis(offlineSince) > OFFLINE_SHOWN_AFTER_MS
+
+    private fun buildTop(p: PlayerState) {
         topBar.clearChildren()
-        topBar.background = ui.theme.panel
-        topBar.pad(10f, 12f, 10f, 12f)
-        val res = Table()
+        topBar.background = ui.theme.bar
+        topBar.pad(12f, 14f, 12f, 8f)
         p.resources.forEach { r ->
             val cell = Table()
-            cell.add(ui.resourceIcon(r.resource, 28f)).size(28f).padRight(4f)
+            cell.add(ui.resourceIcon(r.resource, 46f)).size(46f).padRight(8f)
             val col = Table()
             val full = r.amount >= r.capacity
             col.add(ui.label(Fmt.short(r.amount), if (full) "accent" else "bold")).left().row()
-            col.add(ui.label("+" + Fmt.short(r.perHour) + tr("hud.perHour"), "muted")).left()
-            cell.add(col)
-            res.add(cell).expandX().left().padRight(6f)
+            col.add(ui.label(if (full) tr("hud.full") else "+" + Fmt.short(r.perHour) + tr("hud.perHour"), "muted")).left().padTop(-3f)
+            cell.add(col).left().expandX()
+            topBar.add(cell).growX().uniformX()
         }
-        topBar.add(res).growX()
-        // The shield sits below the power: with late-game amounts in the millions one line is too narrow.
-        val right = Table()
-        val power = Table()
-        power.add(ui.icon(IconSprite.POWER, 26f)).size(26f).padRight(4f)
-        power.add(ui.label(Fmt.short(p.power), "bold"))
-        right.add(power).right().row()
-        val now = game.client.api.serverTime.now()
-        val protectedUntil = maxOf(p.protectionUntil, p.shieldUntil)
-        if (protectedUntil > now) {
-            right.add(ui.icon(IconSprite.SHIELD, 30f).apply { onClick { ui.toast(stage, tr("hud.protected", Fmt.dateTime(protectedUntil))) } }).size(30f).right()
-        }
-        topBar.add(right).right()
     }
 
-    private fun banner(text: String, drawable: com.badlogic.gdx.scenes.scene2d.utils.Drawable, onTap: (() -> Unit)? = null): Table {
+    private fun chip(icon: IconSprite, title: String, text: String, background: Drawable, onTap: () -> Unit): Pair<Table, Label> {
+        val t = Table()
+        t.background = background
+        t.pad(8f, 14f, 10f, 18f)
+        t.touchable = Touchable.enabled
+        t.add(ui.icon(icon, 46f)).size(46f).padRight(10f)
+        val col = Table()
+        val label = ui.line(title, "bold")
+        col.add(label).minWidth(0f).growX().left().row()
+        col.add(ui.line(text, "muted")).minWidth(0f).growX().left().padTop(-3f)
+        t.add(col).growX()
+        t.onClick { onTap() }
+        return t to label
+    }
+
+    private fun buildChips(p: PlayerState) {
+        chips.clearChildren()
+        val (power, _) = chip(IconSprite.SWORD, Fmt.short(p.power), tr("hud.power"), ui.theme.bar) { MoreDialog.openGuide(game, stage, "fight") }
+        chips.add(power).width(262f).height(TAP).padRight(8f)
+        val shield = p.protection(game.client.api.serverTime.now())
+        val open = { ShieldDialog(game).show(stage); Unit }
+        if (shield == null) chips.add(chip(IconSprite.SHIELD, tr("hud.noShield"), tr("hud.noShield.text"), ui.theme.bar, open).first).growX().height(TAP)
+        else {
+            val (kind, until) = shield
+            val (chip, label) = chip(IconSprite.SHIELD, "", tr("hud.shield.${kind.name}"), ui.theme.bannerBlue, open)
+            countdowns += Countdown(label, until) { left -> tr("hud.shieldLeft", Fmt.rough(left)) }
+            chips.add(chip).growX().height(TAP)
+        }
+    }
+
+    private fun banner(text: String, drawable: Drawable, onTap: (() -> Unit)? = null): Table {
         val t = Table()
         t.background = drawable
-        t.pad(8f, 14f, 8f, 14f)
-        val l = ui.label(text, "small", wrap = true)
-        t.add(l).growX()
+        t.pad(12f, 20f, 14f, 20f)
+        t.add(ui.label(text, "small", wrap = true)).growX()
         if (onTap != null) {
             t.touchable = Touchable.enabled
             t.onClick { onTap() }
@@ -128,14 +183,24 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
 
     private fun buildBanners(s: GameState, p: PlayerState) {
         banners.clearChildren()
-        banners.defaults().growX().padTop(6f)
         // Next goal: first achievement not yet completed
-        p.achievements.firstOrNull { it.completed.not() }?.let { a ->
-            val claimable = p.achievements.count { it.completed && it.claimed.not() }
-            val text = tr("hud.nextGoal", tr("achievement.${a.id.name}")) + if (claimable > 0) "  ·  " + tr("hud.claimable", claimable) else ""
-            banners.add(banner(text, ui.theme.panelLight) { TasksDialog(game).show(stage) }).row()
+        val goal = p.achievements.firstOrNull { it.completed.not() }
+        val claimable = p.claimable()
+        if (goal != null || claimable > 0) {
+            val t = Table()
+            t.background = ui.theme.bar
+            t.pad(10f, 20f, 12f, 10f)
+            t.touchable = Touchable.enabled
+            t.onClick { TasksDialog(game, if (goal != null) "achievements" else "daily").show(stage) }
+            val col = Table()
+            col.add(ui.label(tr("hud.nextGoal"), "muted")).left().row()
+            col.add(ui.label(goal?.let { tr("achievement.${it.id.name}") } ?: tr("hud.allGoals"), "default", wrap = true)).growX().padTop(2f)
+            t.add(col).growX()
+            if (claimable > 0) t.add(ui.mainButton(tr("hud.claimable", claimable), IconSprite.GIFT) { TasksDialog(game, if (p.dailyReady()) "daily" else "achievements").show(stage) }).padLeft(12f)
+            banners.add(t).row()
         }
-        if (s.connected.not()) banners.add(banner(tr("hud.reconnecting"), ui.theme.bannerYellow)).row()
+        offlineShown = offline()
+        if (offlineShown) banners.add(banner(tr("hud.reconnecting"), ui.theme.bannerYellow)).row()
         p.incoming.forEach { inc ->
             val row = banner("", ui.theme.bannerRed)
             val l = row.cells.first().actor as Label
@@ -156,64 +221,63 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         }
     }
 
-    private fun buildTimers(p: PlayerState) {
-        timersTable.clearChildren()
-        timersTable.defaults().left().padBottom(6f)
-        p.timers.sortedBy { it.endsAt }.forEach { t ->
-            val row = entry(iconFor(t), timerTitle(t), t.endsAt)
-            row.onClick { TimerActionDialog(game, t.id).show(stage) }
-            timersTable.add(row).width(350f).row()
-        }
-        p.marches.sortedBy { it.arriveAt }.forEach { m ->
-            val end = if (m.state == MarchState.GATHERING) m.gatherEndAt ?: m.arriveAt else m.arriveAt
-            val showCountdown = m.state == MarchState.OUTBOUND || m.state == MarchState.RETURNING || m.state == MarchState.GATHERING
-            val row = entry(marchIcon(m), marchTitle(m), if (showCountdown) end else null)
-            row.onClick { MarchActionDialog(game, m.id).show(stage) }
-            timersTable.add(row).width(350f).row()
-        }
-        val freeQueues = p.limits.buildQueues - p.timers.count { it.kind == TimerKind.BUILD }
-        if (freeQueues > 0 && onMap.not()) {
-            timersTable.add(ui.label(tr("hud.freeQueues", freeQueues), "muted")).padLeft(6f).row()
+    // ---------------------------------------------------------------- Queues
+
+    private fun buildQueues(p: PlayerState, rules: Rules?) {
+        queues.clearChildren()
+        if (rules == null) return
+        queues.defaults().growX().uniformX().height(98f).space(8f)
+        val kinds = if (onMap) listOf(QueueKind.MARCHES, QueueKind.SCOUTS) else listOf(QueueKind.BUILD, QueueKind.TROOPS, QueueKind.RESEARCH)
+        kinds.forEach { kind -> queues.add(queueBox(p.queue(kind, rules), kind)) }
+        if (onMap) {
+            val vouchers = p.items.firstOrNull { it.item == ItemId.RELOCATE }?.count ?: 0
+            val locked = p.relocationLockedUntil > game.client.api.serverTime.now()
+            val (box, label) = box(tr("queue.RELOCATE"), if (vouchers > 0) "$vouchers×" else tr("queue.none"), if (vouchers > 0 && locked.not()) Palette.good else Palette.muted, null)
+            if (locked) countdowns += Countdown(label, p.relocationLockedUntil) { left -> Fmt.countdown(left) }
+            box.onClick { ui.toast(stage, tr(if (locked) "queue.relocateLocked" else if (vouchers > 0) "inventory.relocateHint" else "queue.relocateNone")) }
+            queues.add(box)
         }
     }
 
-    private fun entry(icon: IconSprite, text: String, endsAt: Long?): Table {
-        val row = Table()
-        row.background = ui.theme.panel
-        row.pad(4f, 8f, 4f, 10f)
-        row.touchable = Touchable.enabled
-        row.add(ui.icon(icon, 30f)).size(30f).padRight(8f)
-        val col = Table()
-        col.add(ui.label(text, "small").apply { setEllipsis(true) }).minWidth(0f).growX().left().row()
-        if (endsAt != null) {
-            val cd = ui.label("", "accent")
-            countdowns += Countdown(cd, endsAt) { left -> if (left > 0) Fmt.countdown(left) else tr("hud.done") }
-            col.add(cd).left()
+    private fun queueBox(q: QueueInfo, kind: QueueKind): Table {
+        val title = tr("queue.${kind.name}") + if (q.total > 1) " ${q.used}/${q.total}" else ""
+        val until = q.until
+        val (box, label) = when {
+            until != null -> box(title, "", Palette.text) { now -> (now - q.from).toFloat() / (until - q.from).coerceAtLeast(1) }
+            q.total == 0 -> box(title, tr("queue.locked"), Palette.muted, null)
+            q.free -> box(title, tr("queue.free"), Palette.good, null)
+            else -> box(title, tr("queue.busy"), Palette.text, null)
         }
-        row.add(col).growX()
-        return row
+        if (until != null) countdowns += Countdown(label, until) { left -> if (left > 0) Fmt.countdown(left) else tr("hud.done") }
+        box.onClick { QueueDialog(game, kind).show(stage) }
+        return box
     }
 
-    private fun iconFor(t: TimerDto): IconSprite = when (t.kind) {
-        TimerKind.BUILD -> t.buildingType?.let { SpriteMap.buildingIcon(it) } ?: IconSprite.BASE
-        TimerKind.RESEARCH -> IconSprite.RESEARCH
-        TimerKind.TRAIN -> IconSprite.TROOPS
-        TimerKind.HEAL -> IconSprite.HOSPITAL
+    /** Title, value and a thin progress line at the lower edge. */
+    private fun box(title: String, value: String, color: com.badlogic.gdx.graphics.Color, progress: ((Long) -> Float)?): Pair<Table, Label> {
+        val stack = Stack()
+        val t = Table()
+        t.background = ui.theme.bar
+        t.pad(6f, 16f, 16f, 10f)
+        val label = ui.label(value, "bold").apply { this.color = color }
+        t.add(ui.line(title, "muted")).minWidth(0f).growX().left().row()
+        t.add(label).growX().left().padTop(-3f)
+        stack.add(t)
+        if (progress != null) stack.add(Table().apply {
+            bottom()
+            add(ui.bar({ progress(game.client.api.serverTime.now()) }, Palette.barInfo, 7f)).growX().pad(0f, 14f, 7f, 14f)
+        })
+        val outer = Table()
+        outer.touchable = Touchable.enabled
+        outer.add(stack).grow()
+        return outer to label
     }
 
-    private fun marchIcon(m: MarchDto): IconSprite = when (m.kind) {
-        MarchKind.ATTACK -> IconSprite.SWORD
-        MarchKind.GATHER -> IconSprite.CRATE
-        MarchKind.SCOUT -> IconSprite.SCOUT
-        MarchKind.REINFORCE, MarchKind.GARRISON -> IconSprite.SHIELD
-        MarchKind.RALLY -> IconSprite.ALLIANCE
-    }
-
-    private fun buildBottom(p: PlayerState) {
+    private fun buildBottom(p: PlayerState, rules: Rules?) {
         bottomBar.clearChildren()
-        bottomBar.background = ui.theme.panel
+        bottomBar.background = ui.theme.bar
         bottomBar.pad(8f, 6f, 12f, 6f)
-        bottomBar.defaults().expandX().uniformX()
+        bottomBar.defaults().growX().uniformX()
         fun add(b: Button) = bottomBar.add(b)
         if (onMap) add(ui.iconButton(IconSprite.BASE, tr("nav.base")) { game.showBase() })
         else add(ui.iconButton(IconSprite.MAP, tr("nav.map")) { game.showMap() })
@@ -221,9 +285,17 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         add(ui.iconButton(IconSprite.ALLIANCE, tr("nav.alliance"), p.openAllianceHelps + p.openGifts) { AllianceDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.CHAT, tr("nav.chat")) { ChatDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.REPORT, tr("nav.reports"), p.unreadReports) { ReportsDialog(game).show(stage) })
-        val claimable = p.daily.count { it.claimed.not() && it.progress >= it.target } + p.achievements.count { it.completed && it.claimed.not() }
-        add(ui.iconButton(IconSprite.GEAR, tr("nav.more"), claimable) { MoreDialog(game).show(stage) })
+        add(ui.iconButton(IconSprite.GEAR, tr("nav.more"), rules?.let { MoreDialog.news(game, p, it) } ?: 0) { MoreDialog(game).show(stage) })
     }
+
+    /** After the inventory was opened the counter of "More" changes without a new game state. */
+    fun refreshNews() {
+        val s = last ?: return
+        s.player?.let { buildBottom(it, s.rules) }
+    }
+
+    /** Space the bars take away at the bottom, for buttons above them. */
+    val bottomHeight: Float get() = queues.y + queues.height
 
     /** Updates countdowns every frame. Expired timers trigger one reload. */
     fun act() {
@@ -233,6 +305,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             c.label.setText(c.format(left))
             if (left <= 0 && refreshedFor.add(c.endsAt)) game.client.refreshState()
         }
+        if (offline() != offlineShown) last?.let { s -> last = null; update(s) }
     }
 
     /** The bars start inside the safe area, base and map still fill the whole display behind them. */
@@ -244,3 +317,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         root.isVisible = v
     }
 }
+
+private const val OFFLINE_SHOWN_AFTER_MS = 1_500L
+
+private fun PlayerState.dailyReady() = daily.any { it.claimed.not() && it.progress >= it.target }

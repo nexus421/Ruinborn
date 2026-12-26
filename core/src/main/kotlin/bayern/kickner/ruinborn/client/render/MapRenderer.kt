@@ -1,38 +1,45 @@
 package bayern.kickner.ruinborn.client.render
 
 import bayern.kickner.ruinborn.client.Assets
+import bayern.kickner.ruinborn.client.dialog.bonuses
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
 import bayern.kickner.ruinborn.client.render.gfx.Dir
+import bayern.kickner.ruinborn.client.render.gfx.FxSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
 import bayern.kickner.ruinborn.client.render.gfx.TileSprite
 import bayern.kickner.ruinborn.client.render.gfx.UnitAction
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
 import bayern.kickner.ruinborn.client.render.gfx.drawAnchored
+import bayern.kickner.ruinborn.client.render.gfx.drawAt
+import bayern.kickner.ruinborn.client.render.gfx.drawCentered
 import bayern.kickner.ruinborn.client.render.gfx.drawSprite
-import bayern.kickner.ruinborn.client.render.gfx.drawTile
 import bayern.kickner.ruinborn.client.render.gfx.drawUnit
-import bayern.kickner.ruinborn.client.render.gfx.fillTile
+import bayern.kickner.ruinborn.client.state.BattleFlash
 import bayern.kickner.ruinborn.client.state.GameState
-import bayern.kickner.ruinborn.client.state.TerritoryTile
+import bayern.kickner.ruinborn.client.state.MapData
 import bayern.kickner.ruinborn.client.state.territory
 import bayern.kickner.ruinborn.client.ui.Fmt
-import bayern.kickner.ruinborn.client.ui.Palette
+import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.rules.Rules
+import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.g2d.Batch
-import com.badlogic.gdx.graphics.g2d.BitmapFont
-import com.badlogic.gdx.graphics.g2d.GlyphLayout
 import com.badlogic.gdx.math.MathUtils
+import com.badlogic.gdx.utils.Disposable
 import kotlin.math.atan2
+import kotlin.math.ceil
+import kotlin.math.cos
 import kotlin.math.floor
+import kotlin.math.max
+import kotlin.math.sin
 import kotlin.math.sqrt
 
 /** Relation of a map object or march to the viewer (concept section 12: green, blue, red). */
@@ -53,212 +60,502 @@ fun outpostRelation(holder: Long?, myAlliance: Long?): Relation = when (holder) 
 }
 
 fun Relation.color(): Color = when (this) {
-    Relation.OWN -> Palette.own
-    Relation.ALLY -> Palette.ally
-    Relation.ENEMY -> Palette.enemy
-    Relation.NEUTRAL -> Palette.muted
+    Relation.OWN -> OWN
+    Relation.ALLY -> ALLY
+    Relation.ENEMY -> ENEMY
+    Relation.NEUTRAL -> NEUTRAL
+}
+
+private val OWN = Color(0.37f, 0.82f, 0.48f, 1f)
+private val ALLY = Color(0.35f, 0.66f, 0.93f, 1f)
+private val ENEMY = Color(0.93f, 0.42f, 0.34f, 1f)
+private val NEUTRAL = Color(0.73f, 0.72f, 0.66f, 1f)
+
+/** Current position of a march in world tiles (tile center). */
+fun positionOf(m: MarchDto, now: Long): Pair<Float, Float> {
+    val total = (m.arriveAt - m.departAt).coerceAtLeast(1)
+    val f = ((now - m.departAt).toFloat() / total).coerceIn(0f, 1f)
+    return (m.fromX + (m.toX - m.fromX) * f + 0.5f) to (m.fromY + (m.toY - m.fromY) * f + 0.5f)
+}
+
+/** More figures for stronger groups. */
+fun hordeSize(level: Int): Int = when {
+    level < 6 -> 2
+    level < 16 -> 4
+    level < 30 -> 5
+    else -> 7
 }
 
 /**
- * Draws the world map (100 × 100 tiles, isometric). Only visible tiles plus a one-tile border are drawn.
- * Each zone has its own ground tint. Marches are lines with a unit icon whose position is interpolated linearly
- * from start and arrival time (concept section 12).
+ * Draws the world map (concept section 12, E-73): one painted landscape, on it trees and ruins, the objects of the game, marches and
+ * battles sorted from back to front, then light, shields and labels. Only what is visible gets drawn.
  */
-class MapRenderer(private val assets: Assets) {
+class MapRenderer(private val assets: Assets) : Disposable {
     private val sprites = assets.sprites
-    private val theme = assets.theme
-    private val glyph = GlyphLayout()
+    private val pictures = assets.pictures
+    private val labels = Labels(assets)
+    private val glow = sprites.shape("glow").keyFrames[0]
+    private val white = sprites.white
+    private val ring = sprites.shape("ring").keyFrames[0]
+    private val dome = sprites.shape("dome").keyFrames[0]
+    private val trample = sprites.shape("trample").keyFrames[0]
+    private val chevron = sprites.shape("chevron").keyFrames[0]
+    private val flame = sprites.shape("flame", BaseRenderer.FLAMES)
+    private val light = LightMap(glow, white)
+    private val scatterFrames = KINDS.map { it?.let(sprites::frame) }
+    private val scatter = Scatter(Gdx.files.internal("world/scatter.bin").readBytes(), SIZE, BORDER)
+    private val groundTiles = Gdx.files.internal("world/tiles.txt").readString("UTF-8").lines().filter { it.isNotBlank() }.toSet()
+    private val threats = ThreatLevels()
 
-    private var territoryOf: List<MapObjectDto> = emptyList()
-    private var territory: Map<Pair<Int, Int>, TerritoryTile> = emptyMap()
+    // ---- Prepared once per change of the map
+    private var map: MapData? = null
+    private var width = 0
+    private var height = 0
+    private var objects: Array<MapObjectDto?> = emptyArray()
+    private var covered = BooleanArray(SIZE * SIZE)
+    private var borders = TerritoryBorders(emptyMap())
+    private var outposts: List<MapObjectDto> = emptyList()
 
-    private class Drawable(val depth: Float, val draw: () -> Unit)
+    // ---- Visible area of the current frame as sums (depth) and differences (sideways) of tile coordinates
+    private var sumFrom = 0
+    private var sumTo = 0
+    private var sideFrom = 0
+    private var sideTo = 0
 
     fun tileAt(sx: Float, sy: Float): Pair<Int, Int> = floor(Iso.worldX(sx, sy)).toInt() to floor(Iso.worldY(sx, sy)).toInt()
 
-    fun render(batch: Batch, cam: OrthographicCamera, s: GameState, rules: Rules, now: Long, time: Float, selected: Pair<Int, Int>?) {
-        val me = s.player?.playerId ?: -1
-        val myAlliance = s.player?.alliance?.id
-        val w = s.map.width
-        val h = s.map.height
-        // Visible area in world tiles
-        val hw = cam.viewportWidth * cam.zoom / 2
-        val hh = cam.viewportHeight * cam.zoom / 2
-        val corners = listOf(
-            cam.position.x - hw to cam.position.y - hh, cam.position.x + hw to cam.position.y - hh,
-            cam.position.x - hw to cam.position.y + hh, cam.position.x + hw to cam.position.y + hh,
-        ).map { (x, y) -> Iso.worldX(x, y) to Iso.worldY(x, y) }
-        val minX = (corners.minOf { it.first }.toInt() - 1).coerceAtLeast(0)
-        val maxX = (corners.maxOf { it.first }.toInt() + 2).coerceAtMost(w - 1)
-        val minY = (corners.minOf { it.second }.toInt() - 1).coerceAtLeast(0)
-        val maxY = (corners.maxOf { it.second }.toInt() + 2).coerceAtMost(h - 1)
-        val byTile = s.map.byTile
-
-        if (territoryOf != s.map.outposts) {
-            territoryOf = s.map.outposts
-            territory = s.map.territory(rules)
-        }
-
-        // 1) Ground per zone: grass outside, dirt in the middle, concrete in the core (ruins)
-        for (ty in minY..maxY) for (tx in minX..maxX) {
-            when (rules.zoneOf(tx, ty)) {
-                1 -> batch.drawTile(sprites, TileSprite.GRASS, tx, ty, Iso.variant(tx, ty, 3))
-                2 -> {
-                    batch.setColor(0.92f, 0.86f, 0.78f, 1f)
-                    batch.drawTile(sprites, TileSprite.DIRT, tx, ty)
-                }
-                else -> {
-                    batch.setColor(0.70f, 0.68f, 0.66f, 1f)
-                    batch.drawTile(sprites, if (Iso.variant(tx, ty, 9) == 0) TileSprite.ROAD_X else TileSprite.CONCRETE, tx, ty)
-                }
-            }
-            batch.color = Color.WHITE
-            // Held land in the colour of its owner, the border stronger
-            territory[tx to ty]?.let { t ->
-                val c = outpostRelation(t.outpost.allianceId, myAlliance).color()
-                batch.fillTile(theme.white, tx, ty, Color.toFloatBits(c.r, c.g, c.b, if (t.edge) 0.50f else 0.18f))
-            }
-        }
-        selected?.let { (x, y) -> batch.drawTile(sprites, TileSprite.SELECT, x, y) }
-
-        // 2) Objects and decoration by depth
-        val list = ArrayList<Drawable>()
-        for (ty in minY..maxY) for (tx in minX..maxX) {
-            val o = byTile[tx to ty]
-            val cx = tx + 0.5f
-            val cy = ty + 0.5f
-            if (o == null) {
-                val v = Iso.variant(tx, ty, 13)
-                if (v == 0) {
-                    val deco = when (rules.zoneOf(tx, ty)) {
-                        1 -> if (Iso.variant(ty, tx, 3) == 0) DecoSprite.PINE else DecoSprite.TREE
-                        2 -> if (Iso.variant(ty, tx, 2) == 0) DecoSprite.DEAD_TREE else DecoSprite.ROCK
-                        else -> DecoSprite.WRECK
-                    }
-                    list += Drawable(Iso.depth(cx, cy)) { batch.drawSprite(sprites, deco.def, cx, cy) }
-                }
-                continue
-            }
-            list += Drawable(Iso.depth(cx, cy)) { drawObject(batch, rules, o, cx, cy, time, me, myAlliance) }
-        }
-        // Marches: lines below the units
-        val marches = s.allMarches.filter { it.state == MarchState.OUTBOUND || it.state == MarchState.RETURNING }
-        marches.forEach { m -> drawLine(batch, m, relationOf(m.playerId, m.allianceId, me, myAlliance).color()) }
-        marches.forEach { m ->
-            val (px, py) = positionOf(m, now)
-            if (px < minX - 2 || px > maxX + 2 || py < minY - 2 || py > maxY + 2) return@forEach
-            val dir = Dir.fromDelta((m.toX - m.fromX).toFloat(), (m.toY - m.fromY).toFloat())
-            val (unit, action) = when {
-                m.kind == MarchKind.SCOUT -> UnitSprite.JEEP to UnitAction.DRIVE
-                m.kind == MarchKind.GATHER -> UnitSprite.WORKER to UnitAction.WALK
-                else -> UnitSprite.SOLDIER to UnitAction.WALK
-            }
-            list += Drawable(Iso.depth(px, py)) {
-                batch.drawUnit(sprites, unit, action, dir, px, py, time + m.id)
-                if (m.troopCount > 60 && unit == UnitSprite.SOLDIER) batch.drawUnit(sprites, unit, action, dir, px - 0.3f, py + 0.25f, time + m.id + 0.3f)
-            }
-        }
-        list.sortBy { it.depth }
-        list.forEach { it.draw() }
-
-        // 3) Labels at a constant screen size
-        val labels = cam.zoom <= 2.4f
-        val font = theme.bold
-        val scale = cam.zoom.coerceIn(0.6f, 2.4f)
-        font.data.setScale(scale)
-        for (ty in minY..maxY) for (tx in minX..maxX) {
-            val o = byTile[tx to ty] ?: continue
-            val sx = Iso.screenX(tx + 0.5f, ty + 0.5f)
-            val sy = Iso.screenY(tx + 0.5f, ty + 0.5f)
-            val rel = relationOf(o.playerId, o.allianceId, me, myAlliance)
-            when (o.kind) {
-                MapObjectKind.BASE -> if (labels || rel == Relation.OWN) {
-                    val name = (o.allianceTag?.let { "[$it] " } ?: "") + (o.playerName ?: "?")
-                    label(batch, font, sx, sy + 150f * 0.45f + 18f * scale, name, rel.color(), scale)
-                    if (o.shielded) batch.drawAnchored(assets.icon(IconSprite.SHIELD), sx + 60f, sy + 40f, 32, 32, 0.7f)
-                    if (o.offline) label(batch, font, sx + 88f, sy + 62f, "Zz", Palette.muted, scale)
-                }
-                MapObjectKind.ZOMBIE -> if (labels) label(batch, font, sx, sy + 70f, o.level.toString(), Palette.bad, scale)
-                MapObjectKind.NEST -> if (labels) label(batch, font, sx, sy + 70f, "Nest ${o.level}", Palette.bad, scale)
-                MapObjectKind.FIELD -> if (labels) label(batch, font, sx, sy + 56f, "${o.level} · ${Fmt.short(o.amount ?: 0)}", Palette.accent, scale)
-                MapObjectKind.OUTPOST -> {
-                    val site = rules.outpostSite(o.site) ?: continue
-                    val name = o.allianceTag?.let { "[$it] ${site.name}" } ?: "${site.name} · ${rules.outpostThreat(site, o.hordes)}"
-                    val color = if (o.allianceId == null) Palette.bad else outpostRelation(o.allianceId, myAlliance).color()
-                    label(batch, font, sx, sy + 92f + 18f * scale, name, color, scale)
-                }
-            }
-        }
-        font.data.setScale(1f)
+    /** Someone who moves or fights, drawn between the fixed things of the map. */
+    private class Figure(val unit: UnitSprite, val action: UnitAction, val dir: Dir, val x: Float, val y: Float, val time: Float) {
+        val depth get() = x + y
     }
 
-    private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, cx: Float, cy: Float, time: Float, me: Long, myAlliance: Long?) {
+    private val figures = ArrayList<Figure>()
+
+    private fun load(s: GameState, rules: Rules) {
+        if (map === s.map) return
+        map = s.map
+        width = s.map.width
+        height = s.map.height
+        objects = arrayOfNulls(width * height)
+        covered = BooleanArray(SIZE * SIZE)
+        s.map.objects.values.forEach { o ->
+            if (o.x !in 0 until width || o.y !in 0 until height) return@forEach
+            objects[o.y * width + o.x] = o
+            val r = if (o.kind == MapObjectKind.BASE || o.kind == MapObjectKind.OUTPOST) 1 else 0
+            for (dx in -r..r) for (dy in -r..r) cover(o.x + dx, o.y + dy)
+        }
+        if (outposts != s.map.outposts) {
+            outposts = s.map.outposts
+            borders = TerritoryBorders(s.map.territory(rules))
+        }
+    }
+
+    /** No tree or ruin where something of the game stands. */
+    private fun cover(tx: Int, ty: Int) {
+        if (tx + BORDER in 0 until SIZE && ty + BORDER in 0 until SIZE) covered[(ty + BORDER) * SIZE + tx + BORDER] = true
+    }
+
+    private fun objectAt(tx: Int, ty: Int): MapObjectDto? = if (tx in 0 until width && ty in 0 until height) objects[ty * width + tx] else null
+
+    private fun look(cam: OrthographicCamera) {
+        val w = cam.viewportWidth * cam.zoom / 2
+        val h = cam.viewportHeight * cam.zoom / 2
+        // Things rise up from their tile, so tiles below the screen can still be visible.
+        sumFrom = ceil(-(cam.position.y + h + 70f) / (Iso.TILE_H / 2) - 1).toInt()
+        sumTo = floor(-(cam.position.y - h - 190f) / (Iso.TILE_H / 2) - 1).toInt()
+        sideFrom = floor((cam.position.x - w - 120f) / (Iso.TILE_W / 2)).toInt()
+        sideTo = ceil((cam.position.x + w + 120f) / (Iso.TILE_W / 2)).toInt()
+    }
+
+    private fun visible(tx: Int, ty: Int) = tx + ty in sumFrom..sumTo && tx - ty in sideFrom..sideTo
+
+    /** Every tile of one line across the screen, all of them have the same depth. */
+    private inline fun line(sum: Int, draw: (Int, Int) -> Unit) {
+        var side = if (Math.floorMod(sideFrom + sum, 2) == 0) sideFrom else sideFrom + 1
+        while (side <= sideTo) {
+            draw((sum + side) / 2, (sum - side) / 2)
+            side += 2
+        }
+    }
+
+    private inline fun eachObject(draw: (MapObjectDto) -> Unit) {
+        for (sum in max(sumFrom, 0)..sumTo) line(sum) { tx, ty -> objectAt(tx, ty)?.let(draw) }
+    }
+
+    /** Before the batch of the scene starts: paints the light. */
+    fun prepare(batch: Batch, cam: OrthographicCamera, s: GameState, rules: Rules, time: Float, night: Float) {
+        load(s, rules)
+        look(cam)
+        light.prepare(batch, cam, night, DAY, NIGHT) {
+            for (sum in sumFrom..sumTo) line(sum) { tx, ty ->
+                val o = objectAt(tx, ty)
+                val x = Iso.screenX(tx + 0.5f, ty + 0.5f)
+                val y = Iso.screenY(tx + 0.5f, ty + 0.5f)
+                when (o?.kind) {
+                    MapObjectKind.BASE -> light.spot(batch, Glow.WINDOW, x, y + 20f, 170f, 1.5f)
+                    MapObjectKind.OUTPOST -> light.spot(batch, if (o.allianceId == null) Glow.RED else Glow.LAMP, x, y + 20f, 210f)
+                    MapObjectKind.NEST -> light.spot(batch, Glow.RED, x, y, 130f, 0.7f + 0.3f * sin(time * 2.2f + tx))
+                    else -> if (covers(tx, ty).not()) scatter.each(tx, ty) { kind, _, _, _ ->
+                        if (KINDS[kind] == null) light.spot(batch, Glow.FIRE, x, y, 190f, 0.85f + 0.15f * sin(time * 7f + tx * 5f))
+                    }
+                }
+            }
+            s.battles.forEach { b -> light.spot(batch, Glow.FIRE, Iso.screenX(b.event.x + 0.5f, b.event.y + 0.5f), Iso.screenY(b.event.x + 0.5f, b.event.y + 0.5f), 200f) }
+        }
+    }
+
+    private fun covers(tx: Int, ty: Int): Boolean {
+        val x = tx + BORDER
+        val y = ty + BORDER
+        return x !in 0 until SIZE || y !in 0 until SIZE || covered[y * SIZE + x]
+    }
+
+    fun render(batch: Batch, cam: OrthographicCamera, s: GameState, rules: Rules, now: Long, time: Float, selected: Pair<Int, Int>?, lively: Boolean) {
+        val p = s.player ?: return
+        val me = p.playerId
+        val myAlliance = p.alliance?.id
+        load(s, rules)
+        look(cam)
+        threats.update(p, rules, p.bonuses(rules))
+        labels.scale = (LABEL * cam.zoom).coerceIn(0.65f, 2.7f)
+        val battles = s.battles.filter { now < it.until }
+        val alarm = p.incoming.map { it.marchId }.toSet()
+
+        ground(batch, cam)
+        eachObject { footprint(batch, it, me) }
+        borders.draw(batch, white, ::visible) { outpostRelation(it, myAlliance).color() }
+        selected?.let { (x, y) -> batch.drawSprite(sprites, TileSprite.SELECT.def, x + 0.5f, y + 0.5f) }
+
+        val marches = s.allMarches.filter { it.state == MarchState.OUTBOUND || it.state == MarchState.RETURNING }
+        marches.forEach { m -> route(batch, m, relationOf(m.playerId, m.allianceId, me, myAlliance).color(), time, m.id in alarm) }
+
+        // Whoever still fights in the picture has not set out for home yet, although the server already counts.
+        val walking = marches.filterNot { m -> m.state == MarchState.RETURNING && battles.any { it.event.x == m.fromX && it.event.y == m.fromY } }
+        figures.clear()
+        walking.forEach { march(it, now, time) }
+        battles.forEach { fight(it, time) }
+        gatherers(s, time)
+        figures.sortBy { it.depth }
+
+        val far = cam.zoom > SMALL_UNTIL
+        var i = 0
+        for (sum in sumFrom..sumTo) {
+            while (i < figures.size && figures[i].depth < sum + 1f) figure(batch, figures[i++])
+            line(sum) { tx, ty ->
+                val o = objectAt(tx, ty)
+                if (o != null) drawObject(batch, rules, o, time)
+                else if (covers(tx, ty).not()) scatter.each(tx, ty) { kind, dx, dy, scale ->
+                    val def = KINDS[kind]
+                    // There can be thousands of them. From far away nobody misses a bush.
+                    if (def != null) { if (far.not() || kind !in SMALL) scatterFrames[kind]!!.let { batch.drawAnchored(it, Iso.screenX(tx + dx, ty + dy), Iso.screenY(tx + dx, ty + dy), def.anchorX, def.anchorY, scale / def.scale) } }
+                    else batch.drawCentered(flame.getKeyFrame(time + tx), Iso.screenX(tx + dx, ty + dy), Iso.screenY(tx + dx, ty + dy), scale / BaseRenderer.SHAPE_PX)
+                }
+            }
+        }
+        while (i < figures.size) figure(batch, figures[i++])
+
+        if (lively) clouds(batch, time, light = false)
+        light.apply(batch, cam)
+        if (lively) clouds(batch, time, light = true)
+        battles.forEach { explosions(batch, it, time) }
+        eachObject { o -> if (o.kind == MapObjectKind.BASE && o.shielded) shield(batch, o, time) }
+        val home = p.base
+        if (p.incoming.any { it.target == null && it.kind != MarchKind.SCOUT }) pulse(batch, home.x, home.y, time)
+        battles.filter { it.event.targetKind == MapObjectKind.BASE }.forEach { pulse(batch, it.event.x, it.event.y, time) }
+        labels(batch, cam, rules, me, myAlliance)
+        battles.forEach { b ->
+            val x = Iso.screenX(b.event.x + 0.5f, b.event.y + 0.5f)
+            val y = Iso.screenY(b.event.x + 0.5f, b.event.y + 0.5f)
+            labels.disc(batch, x, y + 66f + 14f * labels.scale, SWORD_RED, SWORD_LINE, IconSprite.SWORD, 1f + 0.08f * sin(time * 9f))
+        }
+        walking.forEach { m -> if (m.playerId == me || m.id in alarm) countdown(batch, m, now, if (m.playerId == me) OWN else ENEMY) }
+    }
+
+    // ---------------------------------------------------------------- Ground
+
+    private fun ground(batch: Batch, cam: OrthographicCamera) {
+        val left = -SIZE * Iso.TILE_W / 2
+        val top = 2 * BORDER * Iso.TILE_H / 2
+        val w = cam.viewportWidth * cam.zoom / 2
+        val h = cam.viewportHeight * cam.zoom / 2
+        val cols = floor((cam.position.x - w - left) / CHUNK).toInt()..floor((cam.position.x + w - left) / CHUNK).toInt()
+        val rows = floor((top - cam.position.y - h) / CHUNK).toInt()..floor((top - cam.position.y + h) / CHUNK).toInt()
+        // The small overview is always there, sharp tiles follow as soon as they are loaded.
+        batch.draw(assets.overview, left, top - SIZE * Iso.TILE_H, SIZE * Iso.TILE_W, SIZE * Iso.TILE_H)
+        for (row in rows) for (col in cols) {
+            val name = "ground-$col-$row.jpg"
+            if (name !in groundTiles) continue
+            val t = pictures.get("world/$name") ?: continue
+            batch.draw(t, left + col * CHUNK, top - (row + 1) * CHUNK, CHUNK, CHUNK)
+        }
+        if (cam.zoom < DETAIL_UNTIL) assets.drawDetail(batch, cam)
+    }
+
+    /** Slow shadows of clouds and, with [light], mist over the ruins in the middle. */
+    private fun clouds(batch: Batch, time: Float, light: Boolean) {
+        if (light) {
+            batch.setColor(0.52f, 0.46f, 0.45f, 0.15f)
+            val cx = Iso.screenX(width / 2f, height / 2f)
+            val cy = Iso.screenY(width / 2f, height / 2f)
+            for (i in 0 until 16) {
+                val a = i * 1.7f + time * 0.012f
+                val r = 300f + i % 5 * 210f
+                batch.draw(glow, cx + cos(a) * r * 1.6f - 380f, cy - sin(a) * r * 0.8f - 130f, 760f, 260f)
+            }
+        } else {
+            batch.setColor(0.07f, 0.08f, 0.11f, 0.24f)
+            val span = SIZE * Iso.TILE_W
+            for (i in 0 until 26) {
+                val x = (i * 1130f + time * 16f) % span - span / 2
+                val y = -(i * 613f) % (SIZE * Iso.TILE_H)
+                batch.draw(glow, x - 520f, y - 200f, 1040f, 400f)
+            }
+        }
+        batch.color = Color.WHITE
+    }
+
+    // ---------------------------------------------------------------- Objects
+
+    /**
+     * Trampled ground under the objects and the ring around the own base. They lie flat, so they all come before anything that stands
+     * up: these shapes are in another atlas than the sprites, and every change of the texture costs a draw call.
+     */
+    private fun footprint(batch: Batch, o: MapObjectDto, me: Long) {
+        val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
+        val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
+        val size = when (o.kind) {
+            MapObjectKind.BASE -> 1.1f
+            MapObjectKind.OUTPOST -> 1.5f
+            MapObjectKind.NEST -> 1f
+            MapObjectKind.ZOMBIE -> 0.7f
+            MapObjectKind.FIELD -> return
+        }
+        batch.drawCentered(trample, x, y, size / BaseRenderer.SHAPE_PX)
+        if (o.kind == MapObjectKind.BASE && o.playerId == me) {
+            batch.color = OWN
+            batch.drawCentered(ring, x, y, 1.2f / BaseRenderer.SHAPE_PX)
+            batch.color = Color.WHITE
+        }
+    }
+
+    private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, time: Float) {
+        val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
+        val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
         when (o.kind) {
             MapObjectKind.BASE -> {
-                val rel = relationOf(o.playerId, o.allianceId, me, myAlliance)
-                val c = rel.color()
-                batch.setColor(c.r, c.g, c.b, 0.9f)
-                batch.drawTile(sprites, TileSprite.SELECT, floor(cx).toInt(), floor(cy).toInt())
                 batch.color = SpriteMap.skinTint(o.skin)
-                val def = BuildingSprite.HQ.def
-                batch.drawAnchored(sprites.anim(def).getKeyFrame(time), Iso.screenX(cx, cy), Iso.screenY(cx, cy), def.anchorX, def.anchorY, 0.42f)
+                batch.drawAt(sprites, BuildingSprite.MAPBASE.at(o.hq), x, y, size = 0.62f)
                 batch.color = Color.WHITE
-                if (o.shielded) {
-                    batch.setColor(0.4f, 0.7f, 1f, 0.22f)
-                    batch.drawTile(sprites, TileSprite.VALID, floor(cx).toInt(), floor(cy).toInt())
-                    batch.color = Color.WHITE
-                }
-            }
-            MapObjectKind.ZOMBIE -> {
-                val brute = o.level >= 11
-                val unit = if (brute) UnitSprite.BRUTE else UnitSprite.ZOMBIE
-                batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, cx - 0.22f, cy - 0.1f, time + o.id)
-                batch.drawUnit(sprites, unit, UnitAction.IDLE, Dir.SE, cx + 0.15f, cy + 0.12f, time + o.id * 0.7f)
-                if (o.level >= 6) batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.NE, cx + 0.3f, cy - 0.3f, time + o.id * 0.3f)
             }
             MapObjectKind.OUTPOST -> {
-                val def = SpriteMap.outpost(rules.outpostSite(o.site) ?: return).def
-                batch.drawAnchored(sprites.anim(def).getKeyFrame(time), Iso.screenX(cx, cy), Iso.screenY(cx, cy), def.anchorX, def.anchorY, 0.65f)
+                batch.drawAt(sprites, SpriteMap.outpost(rules.outpostSite(o.site) ?: return).def, x, y, time, 0.78f)
                 if (o.allianceId == null) {
-                    batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, cx + 0.45f, cy + 0.15f, time + o.id)
-                    batch.drawUnit(sprites, UnitSprite.BRUTE, UnitAction.IDLE, Dir.SE, cx + 0.15f, cy + 0.5f, time + o.id * 0.7f)
+                    batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, o.x + 1.15f, o.y + 0.75f, time + o.id)
+                    batch.drawUnit(sprites, UnitSprite.BRUTE, UnitAction.IDLE, Dir.SE, o.x + 0.8f, o.y + 1.15f, time + o.id * 0.7f)
                 }
             }
-            MapObjectKind.NEST -> batch.drawSprite(sprites, BuildingSprite.NEST.def, cx, cy, time)
-            MapObjectKind.FIELD -> {
-                batch.drawSprite(sprites, SpriteMap.field(o.resType!!).def, cx, cy, time)
-                if (o.occupiedByMarchId != null) batch.drawUnit(sprites, UnitSprite.WORKER, UnitAction.WORK, Dir.SW, cx + 0.2f, cy + 0.25f, time + o.id)
+            MapObjectKind.NEST -> {
+                batch.drawAt(sprites, BuildingSprite.NEST.def, x, y, time, 0.62f)
+            }
+            MapObjectKind.FIELD -> batch.drawAt(sprites, SpriteMap.field(o.resType ?: return).at(o.level), x, y, time)
+            MapObjectKind.ZOMBIE -> {
+                val n = hordeSize(o.level)
+                HORDES.getValue(n).forEachIndexed { j, (dx, dy) ->
+                    val big = o.level > 11 && j % 3 == 1
+                    val turn = Math.floorMod(o.id + j + (time * 0.13f + j * 0.37f).toInt(), 4L).toInt()
+                    batch.drawUnit(sprites, if (big) UnitSprite.BRUTE else UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.entries[turn], o.x + 0.5f + dx, o.y + 0.5f + dy, time + o.id * 0.7f + j * 0.3f)
+                }
             }
         }
     }
 
-    /** Current position of a march in world tiles (tile center). */
-    fun positionOf(m: MarchDto, now: Long): Pair<Float, Float> {
-        val total = (m.arriveAt - m.departAt).coerceAtLeast(1)
-        val f = ((now - m.departAt).toFloat() / total).coerceIn(0f, 1f)
-        return (m.fromX + (m.toX - m.fromX) * f + 0.5f) to (m.fromY + (m.toY - m.fromY) * f + 0.5f)
+    private fun shield(batch: Batch, o: MapObjectDto, time: Float) {
+        batch.setColor(1f, 1f, 1f, 0.82f + 0.18f * sin(time * 1.6f + o.x))
+        batch.drawCentered(dome, Iso.screenX(o.x + 0.5f, o.y + 0.5f), Iso.screenY(o.x + 0.5f, o.y + 0.5f) - 6f, 1f / BaseRenderer.SHAPE_PX)
+        batch.color = Color.WHITE
     }
 
-    private fun drawLine(batch: Batch, m: MarchDto, color: Color) {
+    /** Red ring that spreads from a base under attack. */
+    private fun pulse(batch: Batch, tx: Int, ty: Int, time: Float) {
+        for (i in 0..1) {
+            val f = (time * 0.8f + i * 0.5f) % 1f
+            batch.setColor(ENEMY.r, ENEMY.g, ENEMY.b, 1f - f)
+            batch.drawCentered(ring, Iso.screenX(tx + 0.5f, ty + 0.5f), Iso.screenY(tx + 0.5f, ty + 0.5f), (0.8f + f * 1.3f) / BaseRenderer.SHAPE_PX)
+        }
+        batch.color = Color.WHITE
+    }
+
+    // ---------------------------------------------------------------- Marches and battles
+
+    private fun figure(batch: Batch, f: Figure) = batch.drawUnit(sprites, f.unit, f.action, f.dir, f.x, f.y, f.time)
+
+    private fun add(unit: UnitSprite, action: UnitAction, dir: Dir, x: Float, y: Float, time: Float) {
+        if (visible(floor(x).toInt(), floor(y).toInt())) figures += Figure(unit, action, dir, x, y, time)
+    }
+
+    private fun march(m: MarchDto, now: Long, time: Float) {
+        val (x, y) = positionOf(m, now)
+        val dir = Dir.fromDelta((m.toX - m.fromX).toFloat(), (m.toY - m.fromY).toFloat())
+        if (m.kind == MarchKind.SCOUT) return add(UnitSprite.JEEP, UnitAction.DRIVE, dir, x, y, time)
+        val unit = if (m.kind == MarchKind.GATHER) UnitSprite.WORKER else UnitSprite.SOLDIER
+        val n = if (m.kind == MarchKind.GATHER) 2 else 1 + listOf(20, 200, 2000).count { m.troopCount > it }
+        TROOP.take(n).forEachIndexed { i, (dx, dy) -> add(unit, UnitAction.WALK, dir, x + dx, y + dy, time + m.id + i * 0.13f) }
+    }
+
+    /** Workers on occupied fields. */
+    private fun gatherers(s: GameState, time: Float) = s.map.marches.values.forEach { m ->
+        if (m.state == MarchState.GATHERING) add(UnitSprite.WORKER, UnitAction.WORK, Dir.SW, m.toX + 0.8f, m.toY + 0.8f, time + m.id)
+    }
+
+    /** Both sides of a battle that was just decided. Zombies are already gone from the map, so they are drawn here. */
+    private fun fight(b: BattleFlash, time: Float) {
+        val x = b.event.x + 0.5f
+        val y = b.event.y + 0.5f
+        val monsters = b.event.targetKind == MapObjectKind.ZOMBIE || b.event.targetKind == MapObjectKind.NEST
+        ATTACKERS.forEachIndexed { i, (dx, dy) ->
+            add(if (b.event.attackerId == null) UnitSprite.ZOMBIE else UnitSprite.SOLDIER, UnitAction.ATTACK, Dir.NW, x + dx, y + dy, time + i * 0.21f)
+        }
+        if (monsters) HORDES.getValue(hordeSize(b.event.targetLevel).coerceAtMost(4)).forEachIndexed { i, (dx, dy) ->
+            add(if (b.event.targetLevel > 11 && i == 1) UnitSprite.BRUTE else UnitSprite.ZOMBIE, UnitAction.ATTACK, Dir.SE, x + dx - 0.25f, y + dy - 0.1f, time + i * 0.27f)
+        }
+    }
+
+    private fun explosions(batch: Batch, b: BattleFlash, time: Float) {
+        val t = time / 0.65f
+        val round = t.toInt()
+        val x = b.event.x + 0.5f + (round % 3 - 1) * 0.35f
+        val y = b.event.y + 0.5f + (round * 2 % 3 - 1) * 0.3f
+        batch.drawSprite(sprites, FxSprite.EXPLOSION.def, x, y, (t - round) * 0.65f, 0.8f)
+    }
+
+    /** Way of a march with arrows that run in walking direction. */
+    private fun route(batch: Batch, m: MarchDto, color: Color, time: Float, alarm: Boolean) {
         val x0 = Iso.screenX(m.fromX + 0.5f, m.fromY + 0.5f)
         val y0 = Iso.screenY(m.fromX + 0.5f, m.fromY + 0.5f)
-        val x1 = Iso.screenX(m.toX + 0.5f, m.toY + 0.5f)
-        val y1 = Iso.screenY(m.toX + 0.5f, m.toY + 0.5f)
-        val len = sqrt((x1 - x0) * (x1 - x0) + (y1 - y0) * (y1 - y0))
-        val angle = atan2(y1 - y0, x1 - x0) * MathUtils.radiansToDegrees
-        batch.setColor(color.r, color.g, color.b, 0.75f)
-        batch.draw(theme.white, x0, y0 - 2f, 0f, 2f, len, 4f, 1f, 1f, angle)
+        val dx = Iso.screenX(m.toX + 0.5f, m.toY + 0.5f) - x0
+        val dy = Iso.screenY(m.toX + 0.5f, m.toY + 0.5f) - y0
+        val length = sqrt(dx * dx + dy * dy)
+        if (length < 1f) return
+        val angle = atan2(dy, dx) * MathUtils.radiansToDegrees
+        val z = labels.scale * if (alarm) 1.25f + 0.25f * sin(time * 5f) else 1f
+        val w = 5f * z
+        batch.setColor(0.04f, 0.05f, 0.06f, 0.35f)
+        batch.draw(white, x0, y0 - w * 0.9f, 0f, w * 0.9f, length, w * 1.8f, 1f, 1f, angle)
+        batch.setColor(color.r, color.g, color.b, 0.38f)
+        batch.draw(white, x0, y0 - w / 2, 0f, w / 2, length, w, 1f, 1f, angle)
+        batch.color = color
+        val step = 42f * z
+        val k = z * 0.62f
+        val cw = chevron.regionWidth * k
+        val ch = chevron.regionHeight * k
+        var d = time * 36f % step
+        while (d < length) {
+            val x = x0 + dx * d / length
+            val y = y0 + dy * d / length
+            if (visible(floor(Iso.worldX(x, y)).toInt(), floor(Iso.worldY(x, y)).toInt())) batch.draw(chevron, x - cw / 2, y - ch / 2, cw / 2, ch / 2, cw, ch, 1f, 1f, angle)
+            d += step
+        }
         batch.color = Color.WHITE
     }
 
-    private fun label(batch: Batch, font: BitmapFont, x: Float, y: Float, text: String, color: Color, scale: Float) {
-        glyph.setText(font, text)
-        val pad = 8f * scale
-        batch.setColor(0f, 0f, 0f, 0.6f)
-        batch.draw(theme.white, x - glyph.width / 2 - pad, y - glyph.height - pad * 0.8f, glyph.width + pad * 2, glyph.height + pad * 1.6f)
-        batch.color = Color.WHITE
-        font.color = color
-        font.draw(batch, text, x - glyph.width / 2, y)
-        font.color = Color.WHITE
+    private fun countdown(batch: Batch, m: MarchDto, now: Long, color: Color) {
+        val (x, y) = positionOf(m, now)
+        val left = m.arriveAt - now
+        if (left > 0) labels.pill(batch, Iso.screenX(x, y), Iso.screenY(x, y) + 42f + 22f * labels.scale, Fmt.countdown(left), color, 18f)
+    }
+
+    // ---------------------------------------------------------------- Labels
+
+    private fun labels(batch: Batch, cam: OrthographicCamera, rules: Rules, me: Long, myAlliance: Long?) {
+        val z = labels.scale
+        val near = cam.zoom <= SMALL_LABELS_UNTIL
+        // Small labels never overlap, so all shapes first and then all texts: that saves many texture changes.
+        if (near) {
+            eachObject { o ->
+                val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
+                val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - 27f * max(1f, z * 0.8f)
+                when (o.kind) {
+                    MapObjectKind.ZOMBIE -> labels.hexShape(batch, x, y, threats.of(o.level, rules).color(), Labels.DARK_RED)
+                    MapObjectKind.FIELD -> {
+                        val mine = objectOwner(o)?.let { relationOf(it.playerId, it.allianceId, me, myAlliance).color() }
+                        labels.plate(batch, x, y, 58f * z, 27f * z, mine ?: Labels.FAINT)
+                        o.resType?.let { labels.icon(batch, SpriteMap.resource(it), x - 12f * z, y, 25f) }
+                    }
+                    else -> {}
+                }
+            }
+            eachObject { o ->
+                val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
+                val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - 27f * max(1f, z * 0.8f)
+                when (o.kind) {
+                    MapObjectKind.ZOMBIE -> labels.level(batch, x, y, o.level)
+                    MapObjectKind.FIELD -> labels.text(batch, x + 13f * z, y, o.level.toString(), 18f, FIELD)
+                    else -> {}
+                }
+            }
+        }
+        eachObject { o ->
+            val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
+            val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
+            when (o.kind) {
+                MapObjectKind.NEST -> if (near) labels.pill(batch, x, y - 38f, tr("map.nestLabel", o.level), ENEMY, 17f)
+                MapObjectKind.OUTPOST -> {
+                    val site = rules.outpostSite(o.site) ?: return@eachObject
+                    val color = outpostRelation(o.allianceId, myAlliance).color()
+                    labels.name(batch, x, y - 56f - 6f * z, (o.allianceTag?.let { "[$it] " } ?: "") + site.name, if (o.allianceId == null) rules.outpostThreat(site, o.hordes) else null, color)
+                }
+                MapObjectKind.BASE -> {
+                    val color = relationOf(o.playerId, o.allianceId, me, myAlliance).color()
+                    val name = (o.allianceTag?.let { "[$it] " } ?: "") + (o.playerName ?: "?")
+                    labels.name(batch, x, y - 40f - 8f * z, name, o.hq, color)
+                    if (o.offline) labels.pill(batch, x + 60f, y + 58f, "Zz", NEUTRAL, 16f)
+                }
+                else -> {}
+            }
+        }
+    }
+
+    /** March that works on a field. */
+    private fun objectOwner(o: MapObjectDto): MarchDto? = o.occupiedByMarchId?.let { map?.marches?.get(it) }
+
+    override fun dispose() = light.dispose()
+
+    private companion object {
+        /** The painted landscape has [BORDER] more tiles on every side than the map. */
+        const val BORDER = 8
+        const val SIZE = 116
+
+        /** Units per ground tile: 928 pixels at half resolution. */
+        const val CHUNK = 1856f
+        const val DETAIL_UNTIL = 1.7f
+        const val SMALL_LABELS_UNTIL = 1.75f
+        const val LABEL = 1.25f
+
+        val DAY = Color(0.94f, 0.925f, 0.886f, 1f)
+        val NIGHT = Color(0.33f, 0.37f, 0.525f, 1f)
+        val FIELD = Color(1f, 0.89f, 0.68f, 1f)
+        val SWORD_RED = Color(0.76f, 0.25f, 0.17f, 1f)
+        val SWORD_LINE = Color(1f, 0.89f, 0.69f, 1f)
+
+        /** Kinds in `scatter.bin`, the order is given by `Scatter` in the tools. `null` is a fire. */
+        val KINDS = listOf(
+            DecoSprite.PINE.def, DecoSprite.TREE.def, DecoSprite.BUSH.def, DecoSprite.ROCK.def, DecoSprite.DEAD_TREE.def, DecoSprite.WRECK.def,
+            BuildingSprite.RUIN_0.def, BuildingSprite.RUIN_1.def, BuildingSprite.RUIN_2.def, BuildingSprite.RUIN_3.def, null,
+        )
+
+        /** Bushes and rocks of [KINDS], left out when the camera is farther away than [SMALL_UNTIL]. */
+        val SMALL = 2..3
+        const val SMALL_UNTIL = 2f
+
+        /** Places of the figures of a zombie group around the middle of the tile, from back to front. */
+        val HORDES: Map<Int, List<Pair<Float, Float>>> = listOf(2, 4, 5, 7).associateWith { n ->
+            List(n) { j ->
+                val a = j * 2.4f
+                val r = if (j == 0) 0f else 0.2f + j * 0.05f
+                cos(a) * r to sin(a) * r
+            }.sortedBy { it.first + it.second }
+        }
+        val TROOP = listOf(0f to 0f, -0.24f to 0.2f, 0.22f to -0.18f, -0.05f to 0.36f)
+        val ATTACKERS = listOf(0.55f to 0.1f, 0.3f to 0.45f, 0.62f to 0.5f)
     }
 }

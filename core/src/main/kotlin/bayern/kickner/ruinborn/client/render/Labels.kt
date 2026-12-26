@@ -1,0 +1,130 @@
+package bayern.kickner.ruinborn.client.render
+
+import bayern.kickner.ruinborn.client.Assets
+import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.g2d.Batch
+import com.badlogic.gdx.graphics.g2d.GlyphLayout
+import com.badlogic.gdx.graphics.g2d.TextureRegion
+import bayern.kickner.ruinborn.client.render.gfx.IconSprite
+import bayern.kickner.ruinborn.client.render.gfx.drawCentered
+
+/**
+ * Labels in the world: level badges, name plates and countdowns. Sizes are in units at zoom 1 and get multiplied by [scale], so
+ * labels stay readable when the camera zooms out.
+ */
+class Labels(private val assets: Assets) {
+    private val sprites = assets.sprites
+    private val font = assets.theme.bold
+    private val glyph = GlyphLayout()
+    private val hex = sprites.shape("hex").keyFrames[0]
+    private val hexLine = sprites.shape("hex-line").keyFrames[0]
+    private val disc = sprites.shape("disc").keyFrames[0]
+    private val discLine = sprites.shape("disc-line").keyFrames[0]
+    private val up = sprites.shape("up").keyFrames[0]
+    private val white = sprites.white
+    private val left = TextureRegion(disc, DISC_EDGE, DISC_EDGE, DISC_R, DISC_R * 2)
+    private val right = TextureRegion(disc, DISC_EDGE + DISC_R, DISC_EDGE, DISC_R, DISC_R * 2)
+
+    var scale = 1f
+
+    fun width(text: String, size: Float): Float {
+        font.data.setScale(size * scale / EM * Assets.FONT_SCALE)
+        glyph.setText(font, text)
+        font.data.setScale(Assets.FONT_SCALE)
+        return glyph.width
+    }
+
+    /** Text with its middle at (x, y). */
+    fun text(batch: Batch, x: Float, y: Float, text: String, size: Float, color: Color = Color.WHITE) {
+        font.data.setScale(size * scale / EM * Assets.FONT_SCALE)
+        font.color = color
+        glyph.setText(font, text)
+        font.draw(batch, glyph, x - glyph.width / 2, y + glyph.height / 2)
+        font.color = Color.WHITE
+        font.data.setScale(Assets.FONT_SCALE)
+    }
+
+    private fun capsule(batch: Batch, x: Float, y: Float, w: Float, h: Float, color: Color) {
+        batch.color = color
+        batch.draw(left, x - w / 2, y - h / 2, h / 2, h)
+        batch.draw(white, x - w / 2 + h / 2, y - h / 2, w - h, h)
+        batch.draw(right, x + w / 2 - h / 2, y - h / 2, h / 2, h)
+        batch.color = Color.WHITE
+    }
+
+    /** Rounded background with its middle at (x, y). [w] and [h] are already scaled. */
+    fun plate(batch: Batch, x: Float, y: Float, w: Float, h: Float, line: Color, fill: Color = DARK, lineWidth: Float = 1.8f) {
+        val e = lineWidth * scale
+        capsule(batch, x, y, w + e * 2, h + e * 2, line)
+        capsule(batch, x, y, w, h, fill)
+    }
+
+    fun pill(batch: Batch, x: Float, y: Float, text: String, line: Color, size: Float = 19f, fill: Color = DARK) {
+        plate(batch, x, y, width(text, size) + size * scale, size * 1.45f * scale, line, fill)
+        text(batch, x, y, text, size)
+    }
+
+    /** Countdown with a bar behind the text that fills up from the left. */
+    fun progress(batch: Batch, x: Float, y: Float, text: String, fraction: Float, color: Color) {
+        val w = 92f * scale
+        val h = 25f * scale
+        plate(batch, x, y, w, h, color, DARK_BLUE)
+        batch.setColor(color.r, color.g, color.b, 0.5f)
+        batch.draw(white, x - w / 2 + h / 4, y - h / 2, (w - h / 2) * fraction.coerceIn(0f, 1f), h)
+        batch.color = Color.WHITE
+        text(batch, x, y, text, 17f)
+    }
+
+    fun hexShape(batch: Batch, x: Float, y: Float, line: Color, fill: Color = DARK) {
+        batch.color = fill
+        batch.drawCentered(hex, x, y, scale / 2)
+        batch.color = line
+        batch.drawCentered(hexLine, x, y, scale / 2)
+        batch.color = Color.WHITE
+    }
+
+    fun level(batch: Batch, x: Float, y: Float, level: Int) = text(batch, x, y, level.toString(), if (level > 99) 14f else 18f)
+
+    fun hex(batch: Batch, x: Float, y: Float, level: Int, line: Color, fill: Color = DARK) {
+        hexShape(batch, x, y, line, fill)
+        level(batch, x, y, level)
+    }
+
+    /** Name with an optional level in front of it. */
+    fun name(batch: Batch, x: Float, y: Float, text: String, level: Int?, line: Color) {
+        val w = width(text, 17f) + (if (level != null) 52f else 26f) * scale
+        plate(batch, x, y, w, 28f * scale, line)
+        text(batch, x + (if (level != null) 11f * scale else 0f), y, text, 17f)
+        if (level != null) hex(batch, x - w / 2 + 13f * scale, y, level, line)
+    }
+
+    fun disc(batch: Batch, x: Float, y: Float, fill: Color, line: Color, icon: IconSprite? = null, size: Float = 1f) {
+        val k = scale * size / 2
+        batch.color = fill
+        batch.drawCentered(disc, x, y, k)
+        batch.color = line
+        batch.drawCentered(discLine, x, y, k)
+        batch.color = Color.WHITE
+        if (icon != null) batch.drawCentered(assets.icon(icon), x, y, k * 0.5f)
+    }
+
+    fun upArrow(batch: Batch, x: Float, y: Float) = batch.drawCentered(up, x, y, scale / 2)
+
+    fun icon(batch: Batch, icon: IconSprite, x: Float, y: Float, size: Float) = assets.icon(icon).let { batch.drawCentered(it, x, y, size * scale / it.originalHeight) }
+
+    companion object {
+        /** Height of `noto-bold-20` in units. */
+        private const val EM = 30f
+
+        /** Radius of the shape `disc` in pixels and its distance to the edge of the picture. */
+        private const val DISC_R = 48
+        private const val DISC_EDGE = 8
+
+        val DARK = Color(0.075f, 0.09f, 0.12f, 1f)
+        val DARK_RED = Color(0.17f, 0.10f, 0.095f, 1f)
+        val DARK_BLUE = Color(0.07f, 0.12f, 0.17f, 1f)
+        val GOLD = Color(0.91f, 0.69f, 0.29f, 1f)
+        val BLUE = Color(0.35f, 0.65f, 0.91f, 1f)
+        val FAINT = Color(0.55f, 0.52f, 0.45f, 1f)
+    }
+}

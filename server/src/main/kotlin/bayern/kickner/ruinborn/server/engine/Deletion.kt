@@ -8,8 +8,10 @@ import bayern.kickner.ruinborn.server.db.MarchT
 import bayern.kickner.ruinborn.server.db.RallyT
 import bayern.kickner.ruinborn.server.db.SessionT
 import bayern.kickner.ruinborn.shared.model.AllianceRank
+import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.RallyState
+import bayern.kickner.ruinborn.shared.model.Role
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -40,6 +42,19 @@ fun Ctx.deleteInactiveAccounts() {
     allPlayerIds()
         .filter { pid -> config.isAdmin(accountName(pid)).not() && deletionReference(pid) < limit }
         .forEach { deleteAccount(it, "inaktiv") }
+}
+
+/**
+ * The player deletes the own account (E-70). The handler has checked the password, [typedName] must be the player name.
+ * Not for admins: with the name free again the next player to register with it would be an admin.
+ */
+fun Ctx.deleteOwnAccount(pid: Long, typedName: String): Res<Unit> {
+    val acc = accountById(pid) ?: return fail(ErrorCode.NOT_FOUND, "Das Konto gibt es nicht mehr.")
+    ensure(acc.role != Role.ADMIN && config.isAdmin(acc.username).not(), ErrorCode.FORBIDDEN) { "Admin-Konten lassen sich nicht in der App löschen." }?.let { return it }
+    ensure(typedName.trim().equals(acc.username, ignoreCase = true), ErrorCode.VALIDATION) { "Der Name stimmt nicht mit deinem Spielernamen überein." }?.let { return it }
+    endSessions(pid, "Konto gelöscht")
+    deleteAccount(pid, "vom Spieler gelöscht")
+    return OK
 }
 
 /**

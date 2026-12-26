@@ -408,6 +408,45 @@ implementer; the spec lists them. Table `outpost` and column `rally.versus_allia
   12/24/44 before and 12/24/43 now, active unchanged. The bots hunt once per login, so long sessions are not covered.
 - The outpost tests use their own slow pace, because many of them need marches that are still on their way.
 
+## 22. Version 0.2.0 after the first playtest (25.12.2026)
+
+The owner played 0.1.1 and wrote down about twenty points. The result is E-62 to E-76.
+
+**Game**
+
+- March times, luck, first wins, relocation, heroes, HQ gifts, donations and the round limit as described in `DECISIONS.md`.
+- `V002` adds columns and a table for invite codes. An update from 0.1.1 with running timers, marches, sessions, reports and
+  chat was compared before and after: nothing got lost.
+- The rule "a little more than 5 % more troops always win" got its own test and failed at the high tiers. Cause was the limit of
+  20 rounds (E-75).
+
+**Graphics**
+
+- Buildings come from `tools/sprites` and are written one file per shape to `assets/building`. `:tools:paintScenery` paints ground,
+  walls and small things of the base and the world map.
+- `:tools:packTextures` makes `game.atlas` and `ui.atlas`. The small fonts are packed into the ui atlas, so texts and icons
+  need no texture change.
+
+**Performance**
+
+- Measured with libGDX's GLProfiler: base 219 → 126 draw calls, base with dialog 256 → 158, map 102 → 69.
+- CPU load in the emulator at about 60 frames per second (debug build): base 76 → 51 %, map 37 → 21 %, map zoomed far
+  out 101 → 27 %. With the battery saver 30 frames per second. A real phone has not been measured.
+- What helped: skip everything outside the camera, draw trampled ground and rings in their own pass, leave out bushes and rocks
+  when zoomed far out.
+
+**Lost connections**
+
+- `ConnectionTest` runs the real client against the real server through `FlakyProxy`, a line that can be cut, frozen or broken
+  in the middle of an answer. 8 of the first 14 tests failed with the old client, that is where E-76 comes from. One test plays
+  with random faults and compares client and server at the end.
+- Also checked in the emulator: airplane mode while playing and at the start, a server that restarts, a server that stops
+  answering, the app in the background.
+- Screenshots with several clients of one account found dialogs that stayed on "loading" after one failed request. They now use
+  `GameDialog.fetch`.
+
+464 tests in total. `deploy/test/run.sh` was not run, `deploy/` did not change.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

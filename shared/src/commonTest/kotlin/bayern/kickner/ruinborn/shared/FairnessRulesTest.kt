@@ -29,10 +29,10 @@ class FairnessRulesTest {
 
     @Test
     fun donationCostGrowsWithLevel() {
-        assertEquals(Cost(food = 3000), rules.donationCost(AllianceTech.GATHER, 0))
-        assertEquals(Cost(food = 4500), rules.donationCost(AllianceTech.GATHER, 1))
-        assertEquals(Cost(wood = 1500, steel = 1500), rules.donationCost(AllianceTech.DEFENSE, 0))
-        assertEquals(Cost(food = 2000, wood = 2000), rules.donationCost(AllianceTech.MEMBERS, 0))
+        assertEquals(Cost(food = 750), rules.donationCost(AllianceTech.GATHER, 0))
+        assertEquals(Cost(food = 1125), rules.donationCost(AllianceTech.GATHER, 1))
+        assertEquals(Cost(wood = 375, steel = 375), rules.donationCost(AllianceTech.DEFENSE, 0))
+        assertEquals(Cost(food = 500, wood = 500), rules.donationCost(AllianceTech.MEMBERS, 0))
     }
 
     @Test

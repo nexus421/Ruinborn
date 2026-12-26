@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.android
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.view.RoundedCorner
@@ -11,6 +12,7 @@ import bayern.kickner.ruinborn.client.ui.DisplayEdges
 import com.badlogic.gdx.backends.android.AndroidApplication
 import com.badlogic.gdx.backends.android.AndroidApplicationConfiguration
 import io.ktor.client.engine.okhttp.OkHttp
+import java.util.concurrent.TimeUnit
 
 /** Android entry point: portrait, fullscreen, HTTP engine OkHttp (concept section 12). */
 class AndroidLauncher : AndroidApplication() {
@@ -24,12 +26,20 @@ class AndroidLauncher : AndroidApplication() {
             useCompass = false
             useGyroscope = false
         }
-        val game = RuinbornGame({ OkHttp.create() }, LaunchOptions(serverUrl = BuildConfig.SERVER_URL.ifBlank { null }))
+        val game = RuinbornGame(::engine, LaunchOptions(serverUrl = BuildConfig.SERVER_URL.ifBlank { null }), ::share)
         window.decorView.setOnApplyWindowInsetsListener { view, insets ->
             game.displayEdges = displayEdges(insets)
             view.onApplyWindowInsets(insets)
         }
         initialize(game, config)
+    }
+
+    /** Ktor cannot send pings with OkHttp, so OkHttp does it itself. Without them nobody would notice a dead connection (E-76). */
+    private fun engine() = OkHttp.create { config { pingInterval(PING_SECONDS, TimeUnit.SECONDS) } }
+
+    private fun share(text: String) = runOnUiThread {
+        val send = Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, text)
+        startActivity(Intent.createChooser(send, null))
     }
 
     /** Android knows cutouts since 9 and corner radii since 12. Before that, a common radius is assumed. */
@@ -48,5 +58,6 @@ class AndroidLauncher : AndroidApplication() {
 
     private companion object {
         const val ASSUMED_CORNER_DP = 24
+        const val PING_SECONDS = 30L
     }
 }

@@ -35,8 +35,11 @@ fun main(args: Array<String>) {
         setTitle("Ruinborn" + if (options.profile.isNotBlank()) " – ${options.profile}" else "")
         setWindowedMode(w, h)
         useVsync(true)
-        setForegroundFPS(60)
+        // Only the display sets the limit. The saver mode of the game slows down by itself.
+        setForegroundFPS(0)
         setResizable(true)
+        // A screenshot for a check needs no window on the screen.
+        setInitialVisible(options.screenshot == null)
     }
     Lwjgl3Application(RuinbornGame({ CIO.create() }, options), config)
 }

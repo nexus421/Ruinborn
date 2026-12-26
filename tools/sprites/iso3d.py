@@ -19,6 +19,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage
 
 SS = 4                                  # supersampling factor (antialiasing)
+K = 1                                   # pixels per unit of the image being rendered, for 2D overlays
 TILE = 64 * math.sqrt(2)                # 3D length of a tile edge
 C45 = math.sqrt(0.5)
 COS30 = math.sqrt(3) / 2
@@ -322,12 +323,17 @@ def _fan(sx, sy, d):
 
 
 def render(scene, W, H, ox, oy, outline_parts=True, silhouette=True, ground_shadow=True,
-           under=None, crease=0.62):
+           under=None, crease=0.62, catch=False, px=1):
     """
     Renders the scene to a W x H image (1x). (ox, oy) = image position of the 3D origin.
+    px: pixels per unit. With px = 2 the image has twice the size and more detail.
+    catch: leave out the square ground plate and keep only the shadow that falls on it.
     under: optional function(draw, s) for ground shadows of units (below the figure).
     Returns: PIL RGBA image.
     """
+    global K
+    K = px
+    W, H = int(W * px), int(H * px)
     Ws, Hs = W * SS, H * SS
     zbuf = np.full((Hs, Ws), -np.inf, np.float32)
     col = np.zeros((Hs, Ws, 3), np.float32)
@@ -344,7 +350,7 @@ def render(scene, W, H, ox, oy, outline_parts=True, silhouette=True, ground_shad
         k = 1.0 if f.emissive else AMBIENT + DIFFUSE * max(0.0, float(n @ LIGHT))
         c = np.array(shade(f.color, k), np.float32)
         sx, sy = project(f.pts, ox, oy)
-        sx, sy = sx * SS, sy * SS
+        sx, sy = sx * SS * px, sy * SS * px
         d = f.pts @ VIEW
         for ax, ay, ad, bx, by, bd, cx, cy, cd in _fan(sx, sy, d):
             area = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax)
@@ -373,10 +379,11 @@ def render(scene, W, H, ox, oy, outline_parts=True, silhouette=True, ground_shad
             gnd[y0:y1 + 1, x0:x1 + 1][m] = f.ground
 
     covered = pid >= 0
+    plate = (pid == 1) if catch else np.zeros_like(covered)
 
     # Outlines at edges where a nearer part covers a farther one
     if outline_parts:
-        r = 2
+        r = 2 * px
         edge = np.zeros_like(covered)
         zp = np.pad(zbuf, r, constant_values=-np.inf)
         pp = np.pad(pid, r, constant_values=-1)
@@ -399,17 +406,28 @@ def render(scene, W, H, ox, oy, outline_parts=True, silhouette=True, ground_shad
             t = P[:, 2] / LIGHT[2]
             P = P - np.outer(t, LIGHT)
             sx, sy = project(P, ox, oy)
-            dr.polygon(list(zip(sx * SS, sy * SS)), fill=255)
+            dr.polygon(list(zip(sx * SS * px, sy * SS * px)), fill=255)
         shm = (np.asarray(sh) > 0) & gnd
         col[shm] *= 0.70
+        if catch:
+            shadow = shm & plate
 
-    obj = np.dstack([col, covered.astype(np.float32) * 255])
+    if catch:
+        sa = np.zeros_like(col[..., 0])
+        if ground_shadow and gnd.any():
+            sa[shadow] = 82
+        col[plate] = (20, 18, 26)
+        obj = np.dstack([col, np.where(plate, sa, covered.astype(np.float32) * 255)])
+        covered = covered & ~plate
+        gnd = gnd & ~plate
+    else:
+        obj = np.dstack([col, covered.astype(np.float32) * 255])
 
     def to_px_factory(M):
         def to_px(p):
             P = (np.array([[*p, 1.0]]) @ M.T)[:, :3]
             sx, sy = project(P, ox, oy)
-            return float(sx[0] * SS), float(sy[0] * SS)
+            return float(sx[0] * SS * px), float(sy[0] * SS * px)
         return to_px
 
     # Layers: shadow (below) -> object -> overlays (smoke, muzzle flash)
@@ -431,7 +449,9 @@ def render(scene, W, H, ox, oy, outline_parts=True, silhouette=True, ground_shad
     if silhouette and struct.any():
         a_struct = struct.reshape(H, SS, W, SS).mean(axis=(1, 3))
         cross = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], bool)
-        dil = ndimage.grey_dilation(a_struct, footprint=cross)
+        dil = a_struct
+        for _ in range(px):
+            dil = ndimage.grey_dilation(dil, footprint=cross)
         oa = np.clip(dil - a_struct, 0, 1) * 0.85
         ol = np.zeros_like(out)
         ol[..., :3] = OUTLINE_RGB

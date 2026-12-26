@@ -1,21 +1,15 @@
 package bayern.kickner.ruinborn.client.screen
 
+import bayern.kickner.ruinborn.client.Assets
 import bayern.kickner.ruinborn.client.BuildInfo
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.dialog.RulesDialog
-import bayern.kickner.ruinborn.client.dialog.UpdateDialog
 import bayern.kickner.ruinborn.client.net.ApiResult
 import bayern.kickner.ruinborn.client.net.ServerAddress
 import bayern.kickner.ruinborn.client.net.parseServerAddress
-import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
-import bayern.kickner.ruinborn.client.render.gfx.Dir
-import bayern.kickner.ruinborn.client.render.gfx.Iso
-import bayern.kickner.ruinborn.client.render.gfx.TileSprite
-import bayern.kickner.ruinborn.client.render.gfx.UnitAction
-import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
-import bayern.kickner.ruinborn.client.render.gfx.drawBuilding
-import bayern.kickner.ruinborn.client.render.gfx.drawTile
-import bayern.kickner.ruinborn.client.render.gfx.drawUnit
+import bayern.kickner.ruinborn.client.render.BaseContent
+import bayern.kickner.ruinborn.client.render.BaseLook
+import bayern.kickner.ruinborn.client.ui.LevelBadges
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.SafeArea
 import bayern.kickner.ruinborn.client.ui.tr
@@ -23,14 +17,11 @@ import bayern.kickner.ruinborn.shared.rules.Validation
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.g2d.SpriteBatch
 import com.badlogic.gdx.math.Vector2
-import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.TextButton
-import com.badlogic.gdx.scenes.scene2d.ui.TextField
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import kotlinx.coroutines.launch
-import ktx.actors.onChange
 import ktx.actors.onClick
 import ktx.app.clearScreen
 import ktx.async.onRenderingThread
@@ -40,20 +31,20 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
     private val batch = SpriteBatch()
     private val camera = OrthographicCamera()
     private val viewport = ExtendViewport(VIRTUAL_W, VIRTUAL_H, camera)
+    private val scene get() = game.baseRenderer
+    private val showcase = BaseContent.showcase(game.assets.layout)
     private var time = 0f
     private var registerMode = false
     private val status = game.ui.label("", "small", wrap = true, align = Align.center)
-    private val server = TextField("", game.ui.skin).apply { messageText = tr("login.server") }
-    private val name = TextField("", game.ui.skin).apply { messageText = tr("login.username"); maxLength = Validation.USERNAME_MAX }
-    private val password = TextField("", game.ui.skin).apply {
-        messageText = tr("login.password"); isPasswordMode = true; setPasswordCharacter('•'); maxLength = Validation.PASSWORD_MAX
-    }
-    private val invite = TextField("", game.ui.skin).apply { messageText = tr("login.invite") }
+    private val server = game.ui.field(tr("login.server"))
+    private val name = game.ui.field(tr("login.username"), max = Validation.USERNAME_MAX)
+    private val password = game.ui.field(tr("login.password"), max = Validation.PASSWORD_MAX, password = true)
+    private val invite = game.ui.field(tr("login.invite"))
     /** Registration needs the server rules accepted (E-43). */
-    private val acceptRules = TextButton(tr("login.acceptRules"), game.ui.skin, "tab")
+    private val acceptRules = TextButton(tr("login.acceptRules"), game.ui.skin, "choice")
     private val readRules = TextButton(tr("login.readRules"), game.ui.skin, "secondary")
     private val root = Table()
-    private val panel = game.ui.panel(26f)
+    private val panel = Table().apply { background = game.ui.theme.popup; pad(26f) }
     private val form = Table()
     private val submit = TextButton(tr("login.submit"), game.ui.skin)
     private var busy = false
@@ -62,21 +53,13 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
         val ui = game.ui
         // Form at the top so the on-screen keyboard (Android) does not cover it. The scene sits below.
         root.apply { setFillParent(true); top().padTop(110f) }
-        root.add(ui.label("RUINBORN", "title", align = Align.center).apply { setFontScale(1.8f) }).row()
+        root.add(ui.label("RUINBORN", "title", align = Align.center).apply { setFontScale(1.8f * Assets.FONT_SCALE) }).row()
         root.add(ui.label(tr("login.subtitle"), "muted", align = Align.center)).padBottom(60f).row()
-        val tabs = Table()
-        val loginTab = TextButton(tr("login.tab.login"), ui.skin, "tab")
-        val registerTab = TextButton(tr("login.tab.register"), ui.skin, "tab")
-        ButtonGroup(loginTab, registerTab).apply { setMaxCheckCount(1); setMinCheckCount(1) }
         // Launch option `--screen register` opens the register tab (visual checks).
-        if (game.options.startScreen == "register") registerTab.isChecked = true else loginTab.isChecked = true
-        loginTab.onChange { if (isChecked) setMode(false) }
-        registerTab.onChange { if (isChecked) setMode(true) }
-        tabs.add(loginTab).growX().height(64f).padRight(8f)
-        tabs.add(registerTab).growX().height(64f)
-        panel.add(tabs).growX().padBottom(20f).row()
+        registerMode = game.options.startScreen == "register"
+        panel.add(ui.segments(listOf(false to tr("login.tab.login"), true to tr("login.tab.register")), registerMode) { setMode(it) }).growX().padBottom(20f).row()
         panel.add(form).growX().row()
-        panel.add(submit).growX().height(80f).padTop(16f).row()
+        panel.add(submit).growX().height(92f).padTop(16f).row()
         panel.add(status).growX().padTop(12f).row()
         root.add(panel).width(620f).row()
         root.add(ui.label(tr("login.version", BuildInfo.VERSION_NAME), "muted")).padTop(30f).row()
@@ -97,24 +80,21 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
             }
         }
         password.setTextFieldListener { _, c -> if (c == '\r' || c == '\n') submit() }
-        setMode(registerTab.isChecked)
-        game.client.store.listen { s ->
-            if (s.outdated && stage.actors.none { it is UpdateDialog }) UpdateDialog(game).show(stage)
-        }
+        setMode(registerMode)
     }
 
     private fun setMode(register: Boolean) {
         registerMode = register
         form.clearChildren()
-        form.defaults().growX().height(72f).padBottom(12f)
+        form.defaults().growX().height(80f).padBottom(12f)
         form.add(server).row()
         form.add(name).row()
         form.add(password).row()
         if (register) {
             form.add(invite).row()
             val rulesRow = Table()
-            rulesRow.add(acceptRules).growX().height(64f).padRight(8f)
-            rulesRow.add(readRules).height(64f)
+            rulesRow.add(acceptRules).growX().height(80f).padRight(10f)
+            rulesRow.add(readRules).growX().height(80f)
             form.add(rulesRow).row()
         }
         submit.setText(if (register) tr("login.register") else tr("login.submit"))
@@ -197,25 +177,17 @@ class LoginScreen(game: RuinbornGame) : UiScreen(game) {
 
     override fun render(delta: Float) {
         time += delta
-        clearScreen(0.10f, 0.12f, 0.10f)
-        viewport.apply()
-        // Scene at the bottom (fixed distance to the bottom edge), below the form.
-        camera.position.set(Iso.screenX(6f, 6f), Iso.screenY(6f, 6f) + viewport.worldHeight / 2f - 180f, 0f)
+        // The own base as it may look one day: a fortress at night, below the form.
+        val look = BaseLook(time, 0, night = 1f, badges = LevelBadges.OFF, lively = game.settings.saver.not())
+        camera.position.set(-20f, -640f + viewport.worldHeight * camera.zoom / 2f - 620f, 0f)
         camera.update()
+        scene.show(showcase)
+        scene.prepare(batch, camera, look)
+        clearScreen(0.082f, 0.09f, 0.106f)
+        viewport.apply()
         batch.projectionMatrix = camera.combined
         batch.begin()
-        val sprites = game.assets.sprites
-        for (ty in 0 until 12) for (tx in 0 until 12) {
-            batch.drawTile(sprites, if ((tx + ty) % 7 == 0) TileSprite.DIRT else TileSprite.GRASS, tx, ty, Iso.variant(tx, ty, 3))
-        }
-        batch.drawBuilding(sprites, BuildingSprite.CONSTRUCTION_2X2, 2, 3, time)
-        batch.drawBuilding(sprites, BuildingSprite.HQ, 5, 5, time)
-        batch.drawBuilding(sprites, BuildingSprite.WALL, 8, 3, time)
-        val p = (time * 0.15f) % 1f
-        batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.WALK, Dir.NW, 11f - p * 5f, 9.5f, time)
-        batch.drawUnit(sprites, UnitSprite.BRUTE, UnitAction.WALK, Dir.NW, 11.6f - p * 5f, 10.4f, time)
-        batch.drawUnit(sprites, UnitSprite.SOLDIER, UnitAction.ATTACK, Dir.SE, 4.5f, 9.8f, time)
-        batch.drawUnit(sprites, UnitSprite.SHOOTER, UnitAction.ATTACK, Dir.SE, 3.8f, 10.6f, time)
+        scene.render(batch, camera, look)
         batch.end()
         // On small screens the on-screen keyboard would cover the lower fields and the button.
         val panelBottom = panel.localToStageCoordinates(Vector2()).y - root.y

@@ -1,7 +1,9 @@
 package bayern.kickner.ruinborn.client
 
+import bayern.kickner.ruinborn.client.render.BaseLayout
 import bayern.kickner.ruinborn.client.render.Relation
 import bayern.kickner.ruinborn.client.render.SpriteMap
+import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
 import bayern.kickner.ruinborn.client.render.gfx.Dir
@@ -34,24 +36,24 @@ class AssetsTest {
 
     @Test
     fun atlasContainsEveryCatalogSpriteWithCorrectFramesAndSize() {
-        val data = TextureAtlas.TextureAtlasData(asset("atlas/game.atlas"), asset("atlas"), false)
-        val regions = data.regions.groupBy { it.name }
+        val atlases = listOf("game", "ui").map { TextureAtlas.TextureAtlasData(asset("atlas/$it.atlas"), asset("atlas"), false) }
+        val regions = atlases.flatMap { it.regions }.groupBy { it.name }
         val problems = mutableListOf<String>()
         fun check(region: String, frames: Int, w: Int, h: Int) {
             val list = regions[region]
             if (list == null) { problems += "$region fehlt"; return }
             if (list.size != frames) problems += "$region: ${list.size} statt $frames Frames"
-            list.forEach { r -> if (r.width != w || r.height != h) problems += "$region[${r.index}]: ${r.width}x${r.height} statt ${w}x$h" }
+            list.forEach { r -> if (r.originalWidth != w || r.originalHeight != h) problems += "$region[${r.index}]: ${r.originalWidth}x${r.originalHeight} statt ${w}x$h" }
         }
         fun check(d: SpriteDef) = check(d.region, d.frames, d.width, d.height)
-        BuildingSprite.entries.forEach { check(it.def) }
+        BuildingSprite.entries.forEach { b -> b.looks.forEach { check(it.def) } }
         TileSprite.entries.forEach { check(it.def) }
         DecoSprite.entries.forEach { check(it.def) }
         IconSprite.entries.forEach { check(it.def) }
         FxSprite.entries.forEach { check(it.def) }
         UnitSprite.entries.forEach { u -> u.actions.forEach { (a, spec) -> Dir.entries.forEach { d -> check(u.region(a, d), spec.frames, u.width, u.height) } } }
         assertEquals(emptyList(), problems)
-        assertTrue(data.pages.all { it.width <= 2048 && it.height <= 2048 }, "Seiten höchstens 2048 × 2048 (Android)")
+        assertTrue(atlases.flatMap { it.pages }.all { it.width <= 2048 && it.height <= 2048 }, "Seiten höchstens 2048 × 2048 (Android)")
     }
 
     /** The font has no arrows, for example. A missing character just disappears on screen. */
@@ -94,12 +96,24 @@ class AssetsTest {
     }
 
     @Test
+    fun everyBaseBuildingHasItsPictures() {
+        val problems = BaseSprite.entries.flatMap { it.looks }.map { it.def }.mapNotNull { d ->
+            val file = File(root, "assets/${d.region}.png")
+            if (file.isFile.not()) return@mapNotNull "${d.region} fehlt"
+            // Width and height stand in the PNG header.
+            val (w, h) = java.io.DataInputStream(file.inputStream()).use { it.skipBytes(16); it.readInt() to it.readInt() }
+            if (w == d.width * d.frames && h == d.height) null else "${d.region}: ${w}x$h"
+        }
+        assertEquals(emptyList(), problems)
+    }
+
+    @Test
     fun baseLayoutCoversAllPlotsWithoutOverlap() {
-        val layout = json.decodeFromString(BaseLayout.serializer(), asset("base_layout.json").readString("UTF-8"))
-        assertEquals(Plot.entries.toSet(), layout.plots.map { it.plot }.toSet())
-        val tiles = layout.plots.flatMap { p -> (0 until p.size).flatMap { dx -> (0 until p.size).map { dy -> (p.x + dx) to (p.y + dy) } } }
-        assertEquals(tiles.size, tiles.toSet().size, "Plätze überlappen")
-        assertTrue(tiles.all { (x, y) -> x in 1 until layout.width - 1 && y in 1 until layout.height - 1 })
+        val plots = json.decodeFromString(BaseLayout.serializer(), asset("base_layout.json").readString("UTF-8")).plots
+        assertEquals(Plot.entries.toSet(), plots.map { it.plot }.toSet())
+        assertEquals(Plot.entries.size, plots.size)
+        val overlaps = plots.flatMapIndexed { i, a -> plots.drop(i + 1).filter { b -> a.x < b.x + b.size && b.x < a.x + a.size && a.y < b.y + b.size && b.y < a.y + a.size }.map { a.plot to it.plot } }
+        assertEquals(emptyList(), overlaps)
     }
 
     @Test
@@ -119,7 +133,19 @@ class AssetsTest {
             bayern.kickner.ruinborn.shared.model.Tech.entries.map { "Tech.$it" },
             bayern.kickner.ruinborn.shared.model.BonusKind.entries.map { "BonusKind.$it" },
             bayern.kickner.ruinborn.shared.model.Cosmetic.entries.map { "Cosmetic.$it" },
-            BuildingType.entries.map { "desc.$it" }).flatten()
+            BuildingType.entries.map { "desc.$it" },
+            bayern.kickner.ruinborn.shared.model.HeroId.entries.flatMap { listOf("HeroId.$it", "hero.$it") },
+            bayern.kickner.ruinborn.shared.model.FightRating.entries.map { "FightRating.$it" },
+            bayern.kickner.ruinborn.shared.model.UnitType.entries.map { "UnitType.$it" },
+            bayern.kickner.ruinborn.client.ui.QueueKind.entries.map { "queue.$it" },
+            bayern.kickner.ruinborn.client.ui.Protection.entries.flatMap { listOf("hud.shield.$it", "shield.text.$it") },
+            bayern.kickner.ruinborn.client.ui.LightMode.entries.map { "settings.light.$it" },
+            bayern.kickner.ruinborn.client.ui.LevelBadges.entries.map { "settings.badges.$it" },
+            BuildingSprite.MAPBASE.looks.indices.map { "stage.${it + 1}" },
+            listOf("invite", "players", "gift", "announce").map { "admin.$it" },
+            listOf("speed", "chest", "shield", "other").map { "admin.gift.$it" },
+            listOf("build", "resources", "troops", "zombies", "gather", "heroes", "alliance", "shield", "relocate", "outposts").flatMap { listOf("guide.$it", "guide.$it.text") },
+            listOf("basics", "levels", "fight").map { "guide.$it" }).flatten()
         assertEquals(emptyList(), dynamic.filterNot { it in keys })
     }
 }

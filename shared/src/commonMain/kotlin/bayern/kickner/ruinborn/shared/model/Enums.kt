@@ -66,9 +66,12 @@ enum class Tech {
     DRILL, ARMOR, BALLISTICS, FIELD_MEDICINE, TRAINING_METHODS, MARCH_ORDER, ZOMBIOLOGY,
 }
 
-/** The five heroes in unlock order (breaks ties when choosing the defense hero). */
+/**
+ * The heroes in unlock order (breaks ties when choosing the defense hero). The ids of the first five are older than their
+ * names in the game (E-66): they are stored in databases and reports.
+ */
 @Serializable
-enum class HeroId { RHEA, VIKTOR, KAYA, BROCK, NOVA }
+enum class HeroId { RHEA, VIKTOR, KAYA, BROCK, NOVA, HERMES, ZEUS }
 
 /** Kinds of bonuses. Bonuses of the same kind are added, never multiplied. */
 @Serializable
@@ -174,6 +177,10 @@ enum class RallyState { WAITING, MARCHING, DONE, CANCELLED }
 
 @Serializable
 enum class ReportKind { BATTLE, SCOUT, GATHER, SYSTEM }
+
+/** Rough outcome of an attack on zombies, from worst to best (E-64). */
+@Serializable
+enum class FightRating { HOPELESS, BAD, CLOSE, GOOD, SUPERIOR }
 
 @Serializable
 enum class MapObjectKind { BASE, ZOMBIE, NEST, FIELD, OUTPOST }

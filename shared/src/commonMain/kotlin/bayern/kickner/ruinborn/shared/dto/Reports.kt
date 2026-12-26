@@ -74,6 +74,11 @@ data class BattleReport(
     val lucky: Boolean = false,
     /** Name of the outpost (E-55). */
     val targetName: String? = null,
+    /** Damage factor each side rolled (E-63). 1.0 in reports from before version 0.2.0. */
+    val attackerLuck: Double = 1.0,
+    val defenderLuck: Double = 1.0,
+    /** Extra reward for the first win over this zombie level (E-65). */
+    val firstWin: List<ItemCount> = emptyList(),
 ) : ReportPayload()
 
 @Serializable

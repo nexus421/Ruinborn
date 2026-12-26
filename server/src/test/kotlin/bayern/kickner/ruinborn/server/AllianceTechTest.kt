@@ -68,23 +68,23 @@ class AllianceTechTest {
         val aid = alliance(a)
         val food = w.amount(a, Resource.FOOD)
         w.exec { donate(a, AllianceTech.GATHER) }
-        assertEquals(food - 3000, w.amount(a, Resource.FOOD))
+        assertEquals(food - 750, w.amount(a, Resource.FOOD))
         val s = w.state(a)
-        assertEquals(9, s.donationsLeft)
-        assertEquals(2L, s.badges)
+        assertEquals(19, s.donationsLeft)
+        assertEquals(1L, s.badges)
         assertEquals(1, tech(a, aid, AllianceTech.GATHER).progress)
-        assertEquals(Cost(food = 3000), tech(a, aid, AllianceTech.GATHER).nextCost)
+        assertEquals(Cost(food = 750), tech(a, aid, AllianceTech.GATHER).nextCost)
     }
 
     @Test
-    fun tenDonationsPerDayNotWithoutAlliance() {
+    fun twentyDonationsPerDayNotWithoutAlliance() {
         val a = player("anna")
         expectError(ErrorCode.NOT_IN_ALLIANCE, w.tryExec { donate(a, AllianceTech.GATHER) })
         alliance(a)
-        repeat(10) { w.exec { donate(a, AllianceTech.MEMBERS) } }
+        repeat(20) { w.exec { donate(a, AllianceTech.MEMBERS) } }
         expectError(ErrorCode.VALIDATION, w.tryExec { donate(a, AllianceTech.MEMBERS) })
         w.advance(MS_PER_DAY)
-        assertEquals(10, w.state(a).donationsLeft)
+        assertEquals(20, w.state(a).donationsLeft)
         w.exec { donate(a, AllianceTech.MEMBERS) }
     }
 
@@ -94,11 +94,11 @@ class AllianceTechTest {
         val b = player("bert")
         val aid = alliance(a)
         w.exec { joinAlliance(b, aid) }
-        setTech(aid, AllianceTech.ATTACK, 0, 39)
+        setTech(aid, AllianceTech.ATTACK, 0, 79)
         w.exec { donate(b, AllianceTech.ATTACK) }
         assertEquals(1, tech(a, aid, AllianceTech.ATTACK).level)
         assertEquals(0, tech(a, aid, AllianceTech.ATTACK).progress)
-        assertEquals(70, tech(a, aid, AllianceTech.ATTACK).needed)
+        assertEquals(140, tech(a, aid, AllianceTech.ATTACK).needed)
         listOf(a, b).forEach { p -> assertTrue(w.exec { ok(reportList(p, null, 5)) }.any { it.title.startsWith("Allianz-Fortschritt") }) }
         w.exec { donate(a, AllianceTech.ATTACK) }
         assertEquals(1, tech(a, aid, AllianceTech.ATTACK).level)
@@ -136,7 +136,7 @@ class AllianceTechTest {
         val perHour = w.state(a).resources.single { it.resource == Resource.FOOD }.perHour
         val start = w.amount(a, Resource.FOOD)
         w.advance(MS_PER_HOUR)
-        setTech(aid, AllianceTech.PRODUCTION, 0, 39)
+        setTech(aid, AllianceTech.PRODUCTION, 0, 79)
         // Bert's donation raises the level: Anna's hour before must be counted with the old bonus.
         w.exec { donate(b, AllianceTech.PRODUCTION) }
         assertEquals(start + perHour, w.amount(a, Resource.FOOD), "die Stunde davor zählt ohne neuen Bonus")
@@ -165,7 +165,7 @@ class AllianceTechTest {
         setTech(aid, AllianceTech.GATHER, 1, 0)
         w.exec { donate(b, AllianceTech.GATHER) }
         w.exec { leaveAlliance(b) }
-        assertEquals(2L, w.state(b).badges)
+        assertEquals(1L, w.state(b).badges)
         assertEquals(1, tech(a, aid, AllianceTech.GATHER).level)
         assertEquals(1, tech(a, aid, AllianceTech.GATHER).progress)
     }

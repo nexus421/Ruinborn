@@ -3,14 +3,19 @@ package bayern.kickner.ruinborn.client
 import bayern.kickner.klogger.KLogger
 import bayern.kickner.ruinborn.client.dialog.GameDialog
 import bayern.kickner.ruinborn.client.net.ApiClient
+import bayern.kickner.ruinborn.client.render.BaseRenderer
 import bayern.kickner.ruinborn.client.screen.BaseScreen
 import bayern.kickner.ruinborn.client.screen.LoginScreen
 import bayern.kickner.ruinborn.client.screen.MapScreen
 import bayern.kickner.ruinborn.client.screen.UiScreen
+import bayern.kickner.ruinborn.client.screen.WorldScreen
 import bayern.kickner.ruinborn.client.ui.DisplayEdges
+import bayern.kickner.ruinborn.client.ui.DisplaySettings
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.SafeArea
+import bayern.kickner.ruinborn.client.ui.SeenItems
 import bayern.kickner.ruinborn.client.ui.Ui
+import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.Log
 import com.badlogic.gdx.Application
 import com.badlogic.gdx.Gdx
@@ -63,7 +68,12 @@ class PrefsStore(private val prefs: Preferences) : KeyValueStore {
  * Main class of the client. The client decides nothing: it shows the server state, counts timers down locally
  * and sends commands (concept section 12). The HTTP engine comes from the launcher.
  */
-class RuinbornGame(private val engine: () -> HttpClientEngine, val options: LaunchOptions = LaunchOptions()) : KtxGame<KtxScreen>() {
+class RuinbornGame(
+    private val engine: () -> HttpClientEngine,
+    val options: LaunchOptions = LaunchOptions(),
+    /** Opens the share menu of the system. `null` (desktop): the text goes to the clipboard. */
+    private val shareText: ((String) -> Unit)? = null,
+) : KtxGame<KtxScreen>() {
     lateinit var assets: Assets
         private set
     lateinit var ui: Ui
@@ -74,6 +84,15 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
     /** Chosen server and the token bound to it. */
     lateinit var selection: ServerSelection
         private set
+
+    lateinit var settings: DisplaySettings
+        private set
+
+    lateinit var seenItems: SeenItems
+        private set
+
+    /** Shared by the login screen and the base view. */
+    val baseRenderer by lazy { BaseRenderer(assets) }
 
     /** Prefill of the server field: launch option, else the last used server, else the build default. */
     val serverPrefill: String get() = options.serverUrl ?: selection.server ?: BuildInfo.SERVER_URL
@@ -124,6 +143,8 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
         ui = Ui(assets)
         val prefs = Gdx.app.getPreferences("ruinborn" + options.profile.let { if (it.isBlank()) "" else "-$it" })
         selection = ServerSelection(PrefsStore(prefs))
+        settings = DisplaySettings(PrefsStore(prefs))
+        seenItems = SeenItems(PrefsStore(prefs))
         val stored = selection.server
         client = GameClient(
             ApiClient(engine(), stored ?: serverPrefill, BuildInfo.VERSION_CODE, clock = System::currentTimeMillis),
@@ -163,8 +184,24 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
     fun showMap() = setScreen<MapScreen>()
     fun mapScreen(): MapScreen = getScreen()
 
+    /** Updates the counter of "More" after the player has looked at something new. */
+    fun refreshNews() {
+        (shownScreen as? WorldScreen)?.hud?.refreshNews()
+    }
+
+    fun copy(text: String) {
+        Gdx.app.clipboard.contents = text
+        client.onToast(tr("common.copied"))
+    }
+
+    fun share(text: String) = shareText?.invoke(text) ?: copy(text)
+
+    private var frameStart = 0L
+
     override fun render() {
+        assets.pictures.update()
         super.render()
+        saveEnergy()
         elapsed += Gdx.graphics.deltaTime
         val shot = options.screenshot
         if (shot != null && shotDone.not() && elapsed >= options.screenshotDelaySec) {
@@ -180,19 +217,35 @@ class RuinbornGame(private val engine: () -> HttpClientEngine, val options: Laun
         }
     }
 
+    /** Saver mode: waits after every frame until a thirtieth of a second is over. Both launchers draw as fast as the display otherwise. */
+    private fun saveEnergy() {
+        if (settings.saver) {
+            val left = SAVER_FRAME_NS - (System.nanoTime() - frameStart)
+            if (left > 0) Thread.sleep(left / 1_000_000, (left % 1_000_000).toInt())
+        }
+        frameStart = System.nanoTime()
+    }
+
     /** Back from the background (Android): the connection may have dropped silently, so reload state and map. */
+    override fun pause() {
+        super.pause()
+        client.pause()
+    }
+
     override fun resume() {
         super.resume()
-        if (client.state.loggedIn) {
-            client.refreshState()
-            io.launch { client.reloadMap() }
-        }
+        client.resume()
     }
 
     override fun dispose() {
         super.dispose()
         client.dispose()
         io.cancel()
+        baseRenderer.dispose()
         assets.dispose()
+    }
+
+    private companion object {
+        const val SAVER_FRAME_NS = 1_000_000_000L / 30
     }
 }

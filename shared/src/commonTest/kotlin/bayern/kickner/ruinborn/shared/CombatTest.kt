@@ -67,11 +67,11 @@ class CombatTest {
 
     @Test
     fun roundLimitMeansDefenderWins() {
-        // Very tough defenders, barely any damage: after 20 rounds the defender wins
+        // Very tough defenders, barely any damage: at the round limit the defender wins
         val att = CombatStack(1, 1, UnitType.INFANTRY, 1, 10, 0.1, 10.0, 100.0)
         val def = CombatStack(2, 2, UnitType.INFANTRY, 1, 10, 0.1, 10.0, 100_000.0)
         val r = simulateCombat(listOf(att), listOf(def), cfg)
-        assertEquals(20, r.rounds)
+        assertEquals(cfg.maxRounds, r.rounds)
         assertFalse(r.attackerWon)
     }
 

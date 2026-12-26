@@ -12,6 +12,11 @@ object Validation {
     const val PASSWORD_MIN = 8
     const val PASSWORD_MAX = 128
 
+    /** Limits of invite codes created in the app (E-71). */
+    const val INVITE_NOTE_MAX = 40
+    const val INVITE_MAX_USES = 100
+    const val INVITE_MAX_DAYS = 365
+
     private val usernameRegex = Regex("^[A-Za-z0-9_]+$")
     private val tagRegex = Regex("^[A-Z0-9]+$")
 
@@ -23,6 +28,13 @@ object Validation {
 
     fun password(pw: String): String? =
         if (pw.length !in PASSWORD_MIN..PASSWORD_MAX) "Das Passwort muss $PASSWORD_MIN bis $PASSWORD_MAX Zeichen lang sein." else null
+
+    fun invite(note: String, maxUses: Int?, days: Int?): String? = when {
+        note.length > INVITE_NOTE_MAX -> "Die Notiz darf höchstens $INVITE_NOTE_MAX Zeichen haben."
+        maxUses != null && maxUses !in 1..INVITE_MAX_USES -> "Ein Code gilt für 1 bis $INVITE_MAX_USES Personen oder ohne Grenze."
+        days != null && days !in 1..INVITE_MAX_DAYS -> "Ein Code gilt 1 bis $INVITE_MAX_DAYS Tage oder ohne Ablauf."
+        else -> null
+    }
 
     /** Alliance name: letters (including umlauts), digits and spaces. Not only spaces, no leading or trailing spaces. */
     fun allianceName(b: Balance, name: String): String? {

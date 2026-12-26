@@ -19,11 +19,11 @@ object Migrations {
         }.sortedBy { it.version }
     }
 
-    /** Runs missing migrations and returns the new schema version. */
-    fun migrate(db: Db): Int = db.newConnection(false).use { c ->
+    /** Runs missing migrations and returns the new schema version. Tests stop at [upTo] to get the database of an older server. */
+    fun migrate(db: Db, upTo: Int = Int.MAX_VALUE): Int = db.newConnection(false).use { c ->
         c.autoCommit = false
         val current = currentVersion(c)
-        val pending = available().filter { it.version > current }
+        val pending = available().filter { it.version in current + 1..upTo }
         runCatching {
             pending.forEach { m -> statements(m.sql).forEach { s -> c.createStatement().use { it.execute(s) } } }
             val target = pending.lastOrNull()?.version ?: current

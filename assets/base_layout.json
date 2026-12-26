@@ -1,127 +1,65 @@
 {
-  "comment": "Base layout (concept section 12): 20 slots, 4 columns × 5 rows. x/y = tile of the smallest corner, size = edge length in tiles (isometric, see docs/DECISIONS.md E-05).",
-  "width": 18,
-  "height": 22,
+  "comment": "Base layout (concept section 12, E-72). Units are tiles: x runs to the lower right, y to the lower left. plots: smallest corner and edge length; \"type\" is the quarter of a resource plot, the client puts equal buildings next to each other. Everything below plots is only decoration and is painted by ./gradlew :tools:paintScenery.",
   "plots": [
-    {
-      "plot": "HQ",
-      "x": 2,
-      "y": 2,
-      "size": 3
-    },
-    {
-      "plot": "LAGER",
-      "x": 6,
-      "y": 2,
-      "size": 3
-    },
-    {
-      "plot": "LABOR",
-      "x": 10,
-      "y": 2,
-      "size": 3
-    },
-    {
-      "plot": "SAMMELPUNKT",
-      "x": 14,
-      "y": 2,
-      "size": 3
-    },
-    {
-      "plot": "KASERNE",
-      "x": 2,
-      "y": 6,
-      "size": 3
-    },
-    {
-      "plot": "FABRIK",
-      "x": 6,
-      "y": 6,
-      "size": 3
-    },
-    {
-      "plot": "SCHIESSSTAND",
-      "x": 10,
-      "y": 6,
-      "size": 3
-    },
-    {
-      "plot": "LAZARETT",
-      "x": 14,
-      "y": 6,
-      "size": 3
-    },
-    {
-      "plot": "MAUER",
-      "x": 2,
-      "y": 10,
-      "size": 3
-    },
-    {
-      "plot": "ALLIANZ",
-      "x": 6,
-      "y": 10,
-      "size": 3
-    },
-    {
-      "plot": "R1",
-      "x": 10,
-      "y": 10,
-      "size": 3
-    },
-    {
-      "plot": "R2",
-      "x": 14,
-      "y": 10,
-      "size": 3
-    },
-    {
-      "plot": "R3",
-      "x": 2,
-      "y": 14,
-      "size": 3
-    },
-    {
-      "plot": "R4",
-      "x": 6,
-      "y": 14,
-      "size": 3
-    },
-    {
-      "plot": "R5",
-      "x": 10,
-      "y": 14,
-      "size": 3
-    },
-    {
-      "plot": "R6",
-      "x": 14,
-      "y": 14,
-      "size": 3
-    },
-    {
-      "plot": "R7",
-      "x": 2,
-      "y": 18,
-      "size": 3
-    },
-    {
-      "plot": "R8",
-      "x": 6,
-      "y": 18,
-      "size": 3
-    },
-    {
-      "plot": "R9",
-      "x": 10,
-      "y": 18,
-      "size": 3
-    },
-    {
-      "plot": "R10",
-      "x": 14,
-      "y": 18,
-      "size": 3
-    }
+    { "plot": "HQ", "x": 7, "y": 7, "size": 3 },
+    { "plot": "LAGER", "x": 3.9, "y": 4.4, "size": 2 },
+    { "plot": "LABOR", "x": 0.7, "y": 6.2, "size": 2 },
+    { "plot": "LAZARETT", "x": 0.8, "y": 9.5, "size": 2 },
+    { "plot": "SCHIESSSTAND", "x": 3.6, "y": 13.6, "size": 2 },
+    { "plot": "KASERNE", "x": 6.9, "y": 12.5, "size": 2 },
+    { "plot": "SAMMELPUNKT", "x": 7.6, "y": 16.3, "size": 2 },
+    { "plot": "FABRIK", "x": 13.3, "y": 14.5, "size": 2 },
+    { "plot": "ALLIANZ", "x": 16.4, "y": 14.3, "size": 2 },
+    { "plot": "MAUER", "x": 10.5, "y": 19, "size": 2 },
+    { "plot": "R1", "x": 4.2, "y": 0.6, "size": 2, "type": "FARM" },
+    { "plot": "R2", "x": 13.6, "y": 5.6, "size": 2, "type": "SAWMILL" },
+    { "plot": "R3", "x": 13.3, "y": 8.4, "size": 2, "type": "STEEL_MILL" },
+    { "plot": "R4", "x": 7, "y": 0.7, "size": 2, "type": "FARM" },
+    { "plot": "R5", "x": 16.4, "y": 5.5, "size": 2, "type": "SAWMILL" },
+    { "plot": "R6", "x": 9.9, "y": 0.5, "size": 2, "type": "FARM" },
+    { "plot": "R7", "x": 16.5, "y": 11.2, "size": 2, "type": "STEEL_MILL" },
+    { "plot": "R8", "x": 10.2, "y": 3.2, "size": 2, "type": "FARM" },
+    { "plot": "R9", "x": 16.5, "y": 8.4, "size": 2, "type": "SAWMILL" },
+    { "plot": "R10", "x": 13.3, "y": 11.4, "size": 2, "type": "STEEL_MILL" }
+  ],
+  "wall": [[0, 0], [13, 0], [13, 5], [19, 5], [19, 20], [7, 20], [7, 17], [3, 17], [3, 13], [0, 13]],
+  "towers": [[0, 0], [13, 0], [19, 5], [19, 20], [7, 20], [3, 17], [0, 13]],
+  "gate": { "y": 20, "from": 10, "to": 13 },
+  "zones": [
+    ["field", 3.6, 0.3, 12.7, 3.1], ["field", 9.6, 2.9, 12.7, 5.5],
+    ["wood", 13.2, 5.3, 18.7, 10.6], ["yard", 12.7, 8.1, 18.7, 13.6],
+    ["slab", 6.2, 6.2, 11.2, 11.3], ["slab", 12.9, 14, 18.7, 19.7], ["dirt", 3.3, 12.2, 10.4, 19.7], ["slab", 0.4, 5.8, 3.1, 12]
+  ],
+  "paths": [
+    ["asphalt", [[11.5, 36], [11.5, 28], [11.5, 20], [11.5, 16], [11.7, 12.6], [11.6, 10.6], [11.3, 8.6], [10.2, 8.5]]],
+    ["asphalt", [[11.6, 10.8], [13, 10.8], [15.9, 10.8]]],
+    ["gravel", [[15.9, 10.8], [15.95, 9], [15.9, 7.9], [18.4, 7.9]]],
+    ["gravel", [[15.9, 10.8], [15.9, 13.2], [18.4, 13.5]]],
+    ["gravel", [[11.4, 8.5], [11.8, 7], [11.2, 5.9], [9, 5.6], [8.6, 4], [8.2, 3.1], [4.4, 3.1], [2.6, 3.4]]],
+    ["foot", [[8.4, 11], [6.2, 11.6], [4.4, 10.6], [3.5, 8.8], [3.3, 6.6], [2.6, 4.6], [2.2, 3]]],
+    ["foot", [[3.5, 8.8], [5, 8.4], [6.6, 8.6]]],
+    ["gravel", [[11.5, 15.2], [9.2, 15.2], [6.3, 15.1], [5.8, 12.9], [6.2, 11.6]]],
+    ["foot", [[11.5, 17.6], [13.4, 17.4], [16, 16.8]]]
+  ],
+  "props": [
+    ["tent", 1, 0.9], ["tent", 2.4, 0.8], ["tent", 0.9, 2.5], ["fire", 2.2, 2.2], ["watertank", 1.2, 4.6], ["pad", 16.7, 18.1],
+    ["jeep", 13.8, 18.2], ["jeep", 14.7, 18.2], ["container-0", 13.6, 7.75], ["container-1", 12.5, 13.7], ["container-2", 17.6, 17],
+    ["crates", 6.1, 4.6], ["crates", 5.9, 6.6], ["crates", 15.7, 13.9], ["crates", 9.9, 14.6], ["logs", 15.7, 6.2], ["logs", 18.6, 8.1],
+    ["lamp", 10.6, 13.2], ["lamp", 12.4, 17.2], ["lamp", 10.8, 11.2], ["lamp", 6.3, 6.3], ["lamp", 12.6, 10.2], ["lamp", 16.2, 13.9],
+    ["lamp", 3.2, 9], ["lamp", 9.2, 5.1], ["lamp", 12.6, 7.4],
+    ["barrel", 10.1, 18.8], ["barrel", 5.9, 16.1], ["bags", 9.7, 18.9], ["bags", 13.3, 18.9], ["line", 3.2, 1.9]
+  ],
+  "homes": [[1.1, 1], [2.5, 0.9], [1, 2.6], [5.2, 9.8], [2.5, 2.5]],
+  "trees": [
+    [5.3, 6.9], [5.7, 7.9], [4.9, 9.4], [5.5, 10], [12.4, 6.2], [12.5, 4.7], [4.2, 11.9], [18.4, 16.9], [6.4, 0.4], [9.4, 3.9],
+    [7.7, 4.6], [6.9, 5], [1.2, 12.4], [3.3, 3.9], [6.1, 13.3]
+  ],
+  "walkers": [
+    ["settler", 5], ["settler_b", 5], ["worker", 1], ["worker", 2], ["worker", 3], ["settler_b", 4], ["settler", 4], ["soldier", 7],
+    ["soldier", 7], ["soldier", 0], ["worker", 4], ["soldier", 8], ["settler", 6]
+  ],
+  "standing": [
+    ["settler", 1.8, 2.5, "ne"], ["settler_b", 2.6, 2.4, "nw"], ["settler", 2.5, 1.8, "sw"], ["soldier", 10.2, 18.4, "sw"],
+    ["soldier", 12.8, 18.4, "sw"], ["shooter", 5.5, 14.2, "nw"], ["shooter", 5.5, 15, "nw"]
   ]
 }

@@ -14,7 +14,7 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 | `desktop` | no sources | packages `lwjgl3` per OS with bundled Java (Compose Multiplatform Gradle plugin, E-32) |
 | `android` | Android (AGP 9, JVM 17) | Android launcher (Ktor engine OkHttp), manifest, icons. Only included if an Android SDK is found |
 | `server` | Kotlin/JVM 25 | Ktor server, single-writer engine, SQLite/Exposed, jobs, admin, simulation |
-| `tools` | Kotlin/JVM 25 | `packTextures`, `generateFonts` |
+| `tools` | Kotlin/JVM 25 | `paintScenery`, `generateFonts`, `packTextures` (run it last) |
 
 ## Conventions
 
@@ -33,6 +33,8 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 - Version: only `ruinborn.versionName` in `gradle.properties`. `versionCode` is computed from it (E-31), never add it by hand.
 - Server access goes through the reverse proxy (`proxy` in `config.json`, `ProxyGuard`, E-30). The client's session token is bound to the server address (`ServerSelection`, E-29).
 - `deploy/install.sh` installs and updates servers. Change it only together with `deploy/test/scenarios.sh` and run `deploy/test/run.sh`.
+- Every command carries a request id, and the client may send it again (E-76). Events only say that something changed. Changes to `ApiClient`,
+  `GameSocket` or `GameClient` need `ConnectionTest`.
 - Migrations: new file `server/src/main/resources/db/V00N__….sql` and an entry in `db/index.txt`. Never change `V001` once a server runs with it.
 
 ## Common commands
@@ -44,7 +46,8 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 ./gradlew :android:installDebug -Pruinborn.androidServerUrl=http://10.0.2.2:8080   # app in the emulator
 ./gradlew :server:runSim                                # balancing simulation → sim-result.csv
 python3 tools/balance/longrun.py                        # years to HQ 100, estimated from balance.json
-python3 tools/sprites/generate.py && ./gradlew :tools:packTextures   # regenerate and pack sprites
+python3 tools/sprites/generate.py && ./gradlew :tools:packTextures   # buildings to assets/building, the rest packed into game.atlas and ui.atlas
+./gradlew :tools:paintScenery                           # ground, walls and world map
 ./gradlew :desktop:packageDistributionForCurrentOS      # desktop package for this OS with bundled Java
 deploy/test/run.sh                                      # install script scenarios in Debian 13 containers (Docker)
 ```

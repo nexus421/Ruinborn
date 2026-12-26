@@ -189,9 +189,13 @@ class LongGameRulesTest {
     @Test
     fun aMilestoneEveryTenHqLevels() {
         val hq = balance.achievements.filter { it.kind == AchievementKind.HQ_LEVEL }.associateBy { it.target }
-        for (level in 10L..100L step 10) assertTrue(hq.containsKey(level), "HQ $level")
+        for (level in 10L..100L step 10) {
+            assertTrue(hq.containsKey(level), "HQ $level")
+            // The rewards themselves are gifts since E-67.
+            assertTrue(level.toInt() in balance.hqGifts.milestones, "Geschenk für HQ $level")
+        }
         // Every cosmetic except the defaults can be earned, and only once.
-        val earned = balance.achievements.flatMap { it.rewards }.mapNotNull { it.cosmetic }
+        val earned = (balance.achievements.flatMap { it.rewards } + balance.hqGifts.milestones.values.flatten()).mapNotNull { it.cosmetic }
         assertEquals(Cosmetic.entries.toSet() - balance.cosmetics.defaultSkin - balance.cosmetics.defaultFrame, earned.toSet())
         assertEquals(earned.size, earned.toSet().size)
     }

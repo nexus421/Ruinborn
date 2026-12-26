@@ -37,6 +37,7 @@ import bayern.kickner.ruinborn.server.engine.march
 import bayern.kickner.ruinborn.server.engine.marchesOf
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.onDailyReset
+import bayern.kickner.ruinborn.server.engine.onHqLevel
 import bayern.kickner.ruinborn.server.engine.onSpawn
 import bayern.kickner.ruinborn.server.engine.openReport
 import bayern.kickner.ruinborn.server.engine.outpost
@@ -703,7 +704,7 @@ class OutpostTest {
         val b = near("bert", 2)
         val aid = alliance("AAA", a, b)
         give(1, aid)
-        station(a, 1, 2_000)
+        station(a, 1, 2_500)
         val xp = heroXp(a)
         goTo(2, 13) // Saturday: nothing happens
         assertEquals(0, post(1).hordes)
@@ -727,7 +728,7 @@ class OutpostTest {
             val a = near("anna")
             give(1, alliance("AAA", a))
             w.run { setHordes(1, 1) }
-            station(a, 1, 2_000)
+            station(a, 1, 2_500)
             goTo(3, 12)
             return lastBattle(a).also { assertTrue(it.won) }.defenders.single().stacks.sumOf { it.wounded + it.dead }
         }
@@ -770,7 +771,7 @@ class OutpostTest {
     fun hordeRunsOnceAfterDowntime() {
         val a = near("anna")
         give(1, alliance("AAA", a))
-        station(a, 1, 2_000)
+        station(a, 1, 2_500)
         goTo(24, 15) // three Sundays later in a single step
         assertEquals(1, post(1).hordes)
         goTo(31, 14) // winter time since 25.10.
@@ -782,19 +783,19 @@ class OutpostTest {
     private fun vouchers(pid: Long) = w.state(pid).items.firstOrNull { it.item == ItemId.RELOCATE }?.count ?: 0
 
     @Test
-    fun milestonesAndTheFirstOutpostGiveARelocationVoucher() {
+    fun giftsAndTheFirstOutpostGiveARelocationVoucher() {
         val a = near("anna")
-        w.run { achievementValue(a, AchievementKind.HQ_LEVEL, 15) }
-        w.exec { claimAchievement(a, AchievementId.HQ_10) }
-        assertEquals(1, vouchers(a))
-        w.exec { claimAchievement(a, AchievementId.HQ_15) }
-        assertEquals(2, vouchers(a))
+        assertEquals(2, vouchers(a), "zum Start")
+        w.run { onHqLevel(a, 10, now) }
+        assertEquals(3, vouchers(a))
+        w.run { onHqLevel(a, 15, now) }
+        assertEquals(4, vouchers(a))
         alliance("AAA", a)
         w.exec { claimAchievement(a, AchievementId.JOIN_ALLIANCE) }
         rally(a, 1)
         w.advance(20 * 60_000)
         w.exec { claimAchievement(a, AchievementId.OUTPOST) }
-        assertEquals(4, vouchers(a))
+        assertEquals(6, vouchers(a))
     }
 
     @Test
@@ -802,7 +803,7 @@ class OutpostTest {
         val a = near("anna")
         w.run { addBadges(a, 1_000) }
         w.exec { buy(a, ItemId.RELOCATE, 1) }
-        assertEquals(1 to 800L, vouchers(a) to w.state(a).badges)
+        assertEquals(3 to 800L, vouchers(a) to w.state(a).badges)
         assertIs<ResultOf2.Failure<*>>(w.tryExec { buy(a, ItemId.RELOCATE, 1) })
     }
 
@@ -952,7 +953,7 @@ class OutpostTest {
         val f = near("fred", 4)
         give(1, alliance("AAA", a, b))
         alliance("FFF", f)
-        station(a, 1, 2_000)
+        station(a, 1, 2_500)
         goTo(0, 18)
         val id = rally(f, 1, 100)
         val told = w.exec {
@@ -1015,7 +1016,7 @@ class OutpostTest {
         val b = player("bert", 5, 5)
         val aid = alliance("AAA", a, b)
         give(1, aid)
-        station(a, 1, 2_000)
+        station(a, 1, 2_500)
         goTo(3, 12)
         assertEquals(aid, post(1).allianceId)
         listOf(a, b).forEach { assertEquals(listOf("Horde bei Großfarm abgewehrt"), title(it, "Horde")) }

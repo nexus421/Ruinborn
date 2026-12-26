@@ -6,6 +6,7 @@ import bayern.kickner.ruinborn.server.db.ChatMessageT
 import bayern.kickner.ruinborn.server.db.ChatReportT
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.db.SessionT
+import bayern.kickner.ruinborn.server.engine.AccountRow
 import bayern.kickner.ruinborn.server.engine.Ctx
 import bayern.kickner.ruinborn.server.engine.EventType
 import bayern.kickner.ruinborn.server.engine.MAX_COUNT
@@ -17,21 +18,37 @@ import bayern.kickner.ruinborn.server.engine.activateShield
 import bayern.kickner.ruinborn.server.engine.addItem
 import bayern.kickner.ruinborn.server.engine.addReport
 import bayern.kickner.ruinborn.server.engine.allPlayerIds
+import bayern.kickner.ruinborn.server.engine.allianceIdOf
+import bayern.kickner.ruinborn.server.engine.allianceTag
 import bayern.kickner.ruinborn.server.engine.baseOf
+import bayern.kickner.ruinborn.server.engine.createInvite
 import bayern.kickner.ruinborn.server.engine.credit
 import bayern.kickner.ruinborn.server.engine.deleteChat
 import bayern.kickner.ruinborn.server.engine.fail
 import bayern.kickner.ruinborn.server.engine.formatTime
 import bayern.kickner.ruinborn.server.engine.giftToAll
+import bayern.kickner.ruinborn.server.engine.hqOf
+import bayern.kickner.ruinborn.server.engine.inviteList
 import bayern.kickner.ruinborn.server.engine.ok
+import bayern.kickner.ruinborn.server.engine.openChatReports
+import bayern.kickner.ruinborn.server.engine.orReturn
 import bayern.kickner.ruinborn.server.engine.player
+import bayern.kickner.ruinborn.server.engine.playerOrNull
+import bayern.kickner.ruinborn.server.engine.powerOf
+import bayern.kickner.ruinborn.server.engine.refreshAdmins
 import bayern.kickner.ruinborn.server.engine.refreshOnMap
 import bayern.kickner.ruinborn.server.engine.resettle
+import bayern.kickner.ruinborn.server.engine.revokeInvite
+import bayern.kickner.ruinborn.server.engine.serverCodeActive
+import bayern.kickner.ruinborn.server.engine.setServerCodeActive
 import bayern.kickner.ruinborn.server.engine.setTimerEnd
 import bayern.kickner.ruinborn.server.engine.settle
 import bayern.kickner.ruinborn.server.engine.systemChat
 import bayern.kickner.ruinborn.server.engine.timers
 import bayern.kickner.ruinborn.shared.balance.Cost
+import bayern.kickner.ruinborn.shared.dto.AdminDto
+import bayern.kickner.ruinborn.shared.dto.AdminPlayerDto
+import bayern.kickner.ruinborn.shared.dto.InviteCreateRequest
 import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.ErrorCode
@@ -74,7 +91,7 @@ const val ADMIN_HELP = "Befehle: /ban <name> <dauer> [grund], /unban <name>, /mu
     "/rename <alt> <neu>, /password <name> <neues-passwort>, /gift <item> <anzahl> [text], /announce <text>, /reports, /resolve <id>" +
     " – Dauer: 30m, 12h, 7d oder perm."
 
-private fun Ctx.audit(adminId: Long, action: String, target: String?, details: String?) {
+internal fun Ctx.audit(adminId: Long, action: String, target: String?, details: String?) {
     AuditLogT.insert {
         it[AuditLogT.adminId] = adminId
         it[AuditLogT.action] = action
@@ -96,6 +113,7 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             val acc = target(0) ?: return missing()
             val dur = cmd.args.getOrNull(1)?.let { parseDuration(it, now) } ?: return missing()
             val reason = cmd.args.drop(2).joinToString(" ").ifBlank { null }
+            if (acc.id == adminId) return fail(ErrorCode.VALIDATION, "Du kannst dich nicht selbst sperren.")
             val until = now + dur
             AccountT.update({ AccountT.id eq acc.id }) {
                 it[bannedUntil] = until
@@ -147,6 +165,8 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             val acc = target(0) ?: return missing()
             val newName = cmd.args.getOrNull(1) ?: return missing()
             Validation.username(newName)?.let { return fail(ErrorCode.VALIDATION, it) }
+            // Admins are listed by name in config.json. Renamed, the old name would make whoever takes it an admin.
+            if (config.isAdmin(acc.username)) return fail(ErrorCode.VALIDATION, "${acc.username} steht als Admin in der Serverkonfiguration und kann nicht umbenannt werden.")
             val other = accountByName(newName)
             if (other != null && other.id != acc.id) return fail(ErrorCode.NAME_TAKEN, "Der Name ist bereits vergeben.")
             AccountT.update({ AccountT.id eq acc.id }) { it[username] = newName }
@@ -182,18 +202,14 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             ok("Durchsage gesendet.")
         }
         "reports" -> {
-            val open = ChatReportT.selectAll().where { ChatReportT.resolved eq false }.map { r ->
-                val msg = ChatMessageT.selectAll().where { ChatMessageT.id eq r[ChatReportT.messageId] }.firstOrNull()
-                val sender = msg?.get(ChatMessageT.senderId)?.let { accountName(it) } ?: "?"
-                "#${r[ChatReportT.id]} Nachricht ${r[ChatReportT.messageId]} von $sender (gemeldet von ${accountName(r[ChatReportT.reporterId])}): " +
-                    (msg?.get(ChatMessageT.text)?.take(60) ?: "–")
-            }
+            val open = openChatReports().map { "#${it.id} Nachricht ${it.messageId} von ${it.senderName} (gemeldet von ${it.reporterName}): ${it.text.take(60)}" }
             ok(if (open.isEmpty()) "Keine offenen Meldungen." else open.joinToString("\n"))
         }
         "resolve" -> {
             val id = cmd.args.getOrNull(0)?.toLongOrNull() ?: return missing()
             val n = ChatReportT.update({ ChatReportT.id eq id }) { it[resolved] = true }
             if (n == 0) return fail(ErrorCode.NOT_FOUND, "Meldung $id nicht gefunden.")
+            refreshAdmins()
             audit(adminId, "resolve", id.toString(), null)
             ok("Meldung $id erledigt.")
         }
@@ -229,3 +245,42 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
     }
 }
 
+// ---------------------------------------------------------------- Panel in the app (E-71)
+
+/** Everything the administration panel shows. */
+fun Ctx.adminView(): AdminDto = AdminDto(
+    serverUrl = config.publicUrl,
+    serverCode = config.inviteCode,
+    serverCodeActive = serverCodeActive(),
+    invites = inviteList(),
+    players = AccountT.selectAll().map { row ->
+        val id = row[AccountT.id]
+        // After "new world" an account has no game progress until the next login.
+        val p = playerOrNull(id)
+        AdminPlayerDto(
+            id = id, name = row[AccountT.username], role = row[AccountT.role], hqLevel = if (p == null) 0 else hqOf(id), power = if (p == null) 0 else powerOf(id),
+            allianceTag = allianceIdOf(id)?.let { allianceTag(it) }, createdAt = row[AccountT.createdAt], lastActiveAt = p?.lastActiveAt ?: row[AccountT.lastLoginAt],
+            bannedUntil = row[AccountT.bannedUntil], banReason = row[AccountT.banReason], mutedUntil = row[AccountT.mutedUntil],
+        )
+    }.sortedByDescending { it.lastActiveAt },
+    reports = openChatReports(),
+    maxPlayers = config.maxPlayers,
+)
+
+fun Ctx.adminCreateInvite(admin: AccountRow, req: InviteCreateRequest): Res<AdminDto> {
+    val code = createInvite(admin.username, req).orReturn { return it }
+    audit(admin.id, "invite", code, listOfNotNull(req.note.trim().ifBlank { null }, req.maxUses?.let { "$it Personen" }, req.days?.let { "$it Tage" }).joinToString(", "))
+    return ok(adminView())
+}
+
+fun Ctx.adminRevokeInvite(adminId: Long, code: String): Res<AdminDto> {
+    revokeInvite(code).orReturn { return it }
+    audit(adminId, "invite-revoke", code, null)
+    return ok(adminView())
+}
+
+fun Ctx.adminServerCode(adminId: Long, active: Boolean): Res<AdminDto> {
+    setServerCodeActive(active)
+    audit(adminId, "server-code", null, if (active) "an" else "aus")
+    return ok(adminView())
+}

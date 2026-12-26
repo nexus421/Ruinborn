@@ -194,7 +194,7 @@ class AllianceFlowTest {
         expectError(ErrorCode.VALIDATION, w.tryExec { joinRally(a, rallyId, RallyJoinRequest(HeroId.RHEA, inf(10))) })
         w.advance(5 * 60_000) // departure after 5 min
         assertTrue(w.state(a).marches.single().state == MarchState.OUTBOUND)
-        w.advance(15_000) // 3 tiles × 5 s
+        w.advance(36_000) // 3 tiles × 12 s
         assertNull(w.exec { ok(mapObjectAt(nx, ny)) }, "Nest besiegt")
         listOf(a, b, c).forEach { p ->
             assertTrue(w.state(p).achievements.single { it.id == AchievementId.RALLY_FIGHT }.completed)
@@ -248,7 +248,7 @@ class AllianceFlowTest {
         val rallyId = w.exec { createRally(a, RallyRequest(nx, ny, 5, HeroId.RHEA, leader)) }
         w.exec { joinRally(b, rallyId, RallyJoinRequest(HeroId.RHEA, helper)) }
         w.advance(5 * 60_000)
-        w.advance(15_000)
+        w.advance(36_000)
         assertNull(w.exec { ok(mapObjectAt(nx, ny)) }, "Nest besiegt")
         fun chests(p: Long, r: Resource) = w.state(p).items.filter { it.item.isChest }.map { w.balance.items.chests.getValue(it.item) to it.count }
             .filter { it.first.resource == r }.sumOf { it.first.amount * it.second }
