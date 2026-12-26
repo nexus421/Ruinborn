@@ -109,7 +109,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         buildChips(p)
         buildBanners(s, p)
         buildQueues(p, s.rules)
-        buildBottom(p, s.rules)
+        buildBottom(p)
     }
 
     /** Nothing is loaded yet. Without a connection the app says so, otherwise the player would look at an empty base (E-76). */
@@ -273,7 +273,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         return outer to label
     }
 
-    private fun buildBottom(p: PlayerState, rules: Rules?) {
+    private fun buildBottom(p: PlayerState) {
         bottomBar.clearChildren()
         bottomBar.background = ui.theme.bar
         bottomBar.pad(8f, 6f, 12f, 6f)
@@ -285,13 +285,12 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         add(ui.iconButton(IconSprite.ALLIANCE, tr("nav.alliance"), p.openAllianceHelps + p.openGifts) { AllianceDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.CHAT, tr("nav.chat")) { ChatDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.REPORT, tr("nav.reports"), p.unreadReports) { ReportsDialog(game).show(stage) })
-        add(ui.iconButton(IconSprite.GEAR, tr("nav.more"), rules?.let { MoreDialog.news(game, p, it) } ?: 0) { MoreDialog(game).show(stage) })
+        add(ui.iconButton(IconSprite.GEAR, tr("nav.more"), MoreDialog.news(game, p)) { MoreDialog(game).show(stage) })
     }
 
     /** After the inventory was opened the counter of "More" changes without a new game state. */
     fun refreshNews() {
-        val s = last ?: return
-        s.player?.let { buildBottom(it, s.rules) }
+        last?.player?.let { buildBottom(it) }
     }
 
     /** Space the bars take away at the bottom, for buttons above them. */

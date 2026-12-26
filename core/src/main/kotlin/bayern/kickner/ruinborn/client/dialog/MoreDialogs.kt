@@ -94,9 +94,8 @@ class MoreDialog(game: RuinbornGame) : GameDialog(game, tr("nav.more")) {
     }
 
     companion object {
-        /** Number on "More" in the bottom bar: everything the tiles show as new. */
-        fun news(game: RuinbornGame, p: PlayerState, rules: Rules): Int =
-            p.claimable() + game.seenItems.new(p) + (if (p.researchWaits(rules)) 1 else 0) + p.openChatReports
+        /** Number on "More" in the bottom bar. A free lab does not count, the base shows it already (E-81). */
+        fun news(game: RuinbornGame, p: PlayerState): Int = p.claimable() + game.seenItems.new(p) + p.openChatReports
 
         fun openGuide(game: RuinbornGame, stage: Stage, tab: String) {
             GuideDialog(game, tab).show(stage)

@@ -464,7 +464,7 @@ as the service user, who may not enter that directory. The containers started in
 - The march dialog for gathering was up to 890 units wide with 660 available, because two texts shared a row. The same search
   found the member list of the alliance for leaders, the profile with a long name and one name in the cosmetics list.
 - The number on "Mehr" stayed after looking at the news. Base and map have a bar of their own, and only the visible one was
-  updated. Now both are.
+  updated. Now both are. A free lab no longer counts there (E-81), that number stayed until the next research.
 - Numbers from 10,000 on are short: `12,3k`, `10,7M` (E-80).
 - New tests use the real app without a window (E-79). They found the lost button, the wide dialogs and the stale number before
   the fixes. Adding a command or a dialog without an entry in these tests makes them fail.

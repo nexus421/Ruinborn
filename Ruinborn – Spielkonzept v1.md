@@ -797,7 +797,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 - Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Darunter Kampfkraft und Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
 - Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe.
-- Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten).
+- Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
 - „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
 - Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf.
 - Aktionen, die länger als 1 h dauern oder sich gegen Spieler richten, fordern eine Bestätigung.
@@ -1575,7 +1575,7 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 7 | Rundengrenze 500 statt 20, damit bei hohen Truppenstufen nicht immer der Verteidiger gewinnt (E-75). |
 | 12, 15, 17 | Verhalten bei Verbindungsabbrüchen genauer festgelegt (E-76). |
 
-**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-80)
+**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-81)
 
 | Abschnitt | Änderung |
 | --- | --- |
@@ -1583,3 +1583,4 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 12 | Fabrik und Sammelpunkt haben die Plätze getauscht (E-78). |
 | 12, 17 | Dialoge werden nie breiter als das Display. Tests bedienen die echte App (E-79). |
 | 12 | Große Zahlen werden mit k und M gekürzt (E-80). |
+| 12 | Ein freies Labor zählt nicht mehr zu den Neuigkeiten bei „Mehr“ (E-81). |
