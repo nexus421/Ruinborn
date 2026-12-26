@@ -51,6 +51,8 @@ done
 # ------------------------------------------------------------------ Checks
 
 [ "$(id -u)" = 0 ] || die "Bitte als root ausführen: sudo bash install.sh"
+# Some steps run as the service user, who may not enter the caller's directory (usually /root). find fails there.
+cd /
 # In a subshell: os-release defines VERSION itself, which would overwrite --version.
 # shellcheck disable=SC1091
 os=$(. /etc/os-release && printf '%s %s' "${ID:-}" "${VERSION_ID:-}")
@@ -259,6 +261,8 @@ started=false
 # Brings the previous version back after any failure once the service was stopped. The database is only restored
 # if the new version ran, because migrations only run forward and the old JAR must not see a migrated schema.
 restore_previous() {
+    # set -E also fires the trap inside pipelines and $(...). Only the main shell rolls back, otherwise it happens twice.
+    [ "$BASH_SUBSHELL" = 0 ] || exit 1
     trap - ERR
     set +e
     say "Ruinborn $VERSION ließ sich nicht installieren oder starten, stelle ${current:-die vorige Version} wieder her ..." >&2
@@ -275,6 +279,8 @@ restore_previous() {
 }
 
 if [ "$first_install" = false ]; then
+    # Before the trap is set: a rollback must never find the JAR of an even older version here.
+    if [ -f "$JAR" ]; then cp -p "$JAR" "$JAR.prev"; fi
     say "Stoppe den Dienst ..."
     systemctl stop ruinborn
     # From here on every failing command rolls back (set -E: also inside functions).
@@ -289,7 +295,6 @@ if [ "$first_install" = false ]; then
         as_svc find "$DATA/backups" -maxdepth 1 -name 'before-update-*.db' -printf '%T@ %p\n' | sort -rn | tail -n +4 |
             cut -d' ' -f2- | while read -r old; do as_svc rm -f "$old" "$old-wal"; done
     fi
-    [ -f "$JAR" ] && cp -p "$JAR" "$JAR.prev"
 fi
 
 install -m 0644 "$tmp/ruinborn-server.jar" "$JAR.new"

@@ -8,6 +8,10 @@ assets=/srv/assets
 cfg=/etc/ruinborn/config.json
 data=/var/lib/ruinborn
 
+# Like a real admin: in root's home, which the service user may not enter.
+chmod 0700 /root
+cd /root
+
 pass() { echo "PASS: $*"; }
 die() { echo "FAIL: $*"; tail -n 30 /var/log/ruinborn-test.log 2>/dev/null || true; exit 1; }
 health() { curl -fsS "http://127.0.0.1:8080/api/health" 2>/dev/null; }
@@ -117,6 +121,18 @@ if [ "$mode" = main ]; then
     rmdir "$data/apk/ruinborn.apk"
     mv /tmp/apk.keep "$data/apk/ruinborn.apk"
     pass "error after stopping rolls back"
+
+    # A failure while cleaning up old backups happens in a pipeline and before the new JAR is in place. The rollback
+    # must run once and must keep the installed JAR, not the one from the update before.
+    echo "older jar" > /opt/ruinborn/ruinborn-server.jar.prev
+    mkdir -p /tmp/failing
+    printf '#!/bin/sh\nexit 1\n' > /tmp/failing/cut
+    chmod -R a+rx /tmp/failing
+    if out=$(PATH=/tmp/failing:$PATH inst v1.0.4 2>&1); then die "failing backup cleanup reported success"; fi
+    [ "$(grep -c '^Fehler:' <<< "$out")" = 1 ] || die "rollback ran more than once: $out"
+    cmp -s /opt/ruinborn/ruinborn-server.jar "$assets/v1.0.1/ruinborn-server.jar" || die "JAR after failing backup cleanup"
+    [ "$(health)" = ok ] || die "health after failing backup cleanup"
+    pass "early error rolls back once and keeps the installed JAR"
 
     cp -p "$cfg" /tmp/cfg.keep
     sed -i '/"proxy"/d' "$cfg"

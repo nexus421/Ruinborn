@@ -447,6 +447,16 @@ The owner played 0.1.1 and wrote down about twenty points. The result is E-62 to
 
 464 tests in total. `deploy/test/run.sh` was not run, `deploy/` did not change.
 
+## 23. First real server update (26.12.2026)
+
+The update from 0.1.0 to 0.2.0 stopped at the backup step and brought 0.1.0 back. `install.sh` ran in `/root`, and `find` runs
+as the service user, who may not enter that directory. The containers started in `/`, so the scenarios never saw it.
+
+- The script now changes to `/` first. The scenarios start in `/root` with mode 0700.
+- The rollback ran twice, because `set -E` fires the trap inside pipelines too. Now only the main shell rolls back.
+- A failure before the new JAR was in place could restore the JAR of an even older version. `ruinborn-server.jar.prev` is now
+  written before the service stops. A new scenario covers both.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in
