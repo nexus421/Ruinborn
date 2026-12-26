@@ -1,25 +1,62 @@
-# Ruinborn
+<p align="center">
+  <img src="android/src/main/res/mipmap-xxxhdpi/ic_launcher.png" width="96" alt="Ruinborn icon">
+</p>
 
-A base building and strategy game for a private server with up to 50 friends. It is inspired by a well-known mobile
-zombie strategy game. All progress is earned by playing. There are no in-app purchases.
+<h1 align="center">Ruinborn</h1>
 
-Build your base, research, train troops and level heroes. Fight zombies and nests on a shared world map, gather
-resources, attack other players and join alliances for rallies, help and chat. Alliances take outposts, fight over them
-in the evening and hold them against the weekly horde.
+<p align="center">
+  <b>A base building and strategy game for a private server with up to 50 friends.</b><br>
+  Build a base in a world full of zombies, train troops and fight with your alliance. On Android, Windows, macOS and
+  Linux.
+</p>
 
-## Status
+<p align="center">
+  <a href="https://github.com/nexus421/Ruinborn/actions/workflows/build.yml"><img src="https://github.com/nexus421/Ruinborn/actions/workflows/build.yml/badge.svg" alt="Build"></a>
+  <a href="https://github.com/nexus421/Ruinborn/releases/latest"><img src="https://img.shields.io/github/v/release/nexus421/Ruinborn?label=release" alt="Latest release"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="License MIT"></a>
+</p>
 
-The first version is implemented and playable. The desktop client was developed and tested on Linux. The Android app
-was played on one real phone, all other tests ran in the emulator. Balancing still needs real play data.
+> [!IMPORTANT]
+> **Want to play with me?** Write to [ruinborn.cwr0k@passmail.com](mailto:ruinborn.cwr0k@passmail.com) if you want to
+> join my server and support the game. The game itself is in German.
+>
+> - **Test phase:** Ruinborn is still being tested, but you can already play it.
+> - **Simple and fair:** There is no pay to win. Hard work wins.
+> - **Hobby project:** I play it myself and work on it when I have time. My projects
+>   [Dirl](https://github.com/nexus421/Dirl) and [Kodic](https://github.com/nexus421/Kodic) come first.
 
-The game is in German only for now. Code, comments and documentation are in English. The
-[game concept](Ruinborn%20%E2%80%93%20Spielkonzept%20v1.md) is in German.
+<p align="center">
+  <img src="docs/images/camp.jpg" width="32%" alt="A new base: a camp with tents between trees">
+  <img src="docs/images/base.jpg" width="32%" alt="The same base at HQ level 46 with a large headquarters, factories and vehicles">
+  <img src="docs/images/map.jpg" width="32%" alt="World map with a player base, zombies, resource fields and an outpost">
+</p>
+
+## Features
+
+- **Base:** Build up to HQ level 100. Your base starts as a camp and becomes a fortress in eight steps.
+- **Army:** Train infantry, vehicles and shooters in 8 tiers and lead them with 7 heroes.
+- **Research:** Improve your base and army with 15 technologies.
+- **World map:** Fight zombies and nests, gather resources and attack other players.
+- **Alliances:** Help each other build, start rallies, reinforce your bases and chat.
+- **Outposts:** Alliances fight over nine outposts in the evening and hold them against the weekly horde.
+
+It is inspired by a well-known mobile zombie strategy game.
+
+## Fair play
+
+- All progress is earned by playing. There are no in-app purchases, no premium currency and no loot boxes.
+- Admins cannot give items to single players, only the same gift to everyone.
+- New players are protected for up to 7 days. Until HQ 15, players more than five HQ levels above you cannot attack your
+  base.
+- If you lose three defenses within 12 hours or stay away for a week, your base gets a shield automatically.
+- If you put in more time, you may be stronger. There is no catch-up bonus.
 
 ## Play
 
-Ask the owner for access to the test server: you get its address and an invite code. Then download the app for your
-platform from the [latest release](https://github.com/nexus421/Ruinborn/releases/latest), enter the server address on
-the login screen and register with the invite code.
+Write to [ruinborn.cwr0k@passmail.com](mailto:ruinborn.cwr0k@passmail.com) for access to my server. You get its address
+and an invite code. Then download the app for your platform from the
+[latest release](https://github.com/nexus421/Ruinborn/releases/latest), enter the server address on the login screen and
+register with the invite code.
 
 | Platform | File | First start |
 | --- | --- | --- |
@@ -42,30 +79,18 @@ bash install.sh
 The script asks four questions, installs a hardened systemd service and prints the invite code and what to point the
 reverse proxy at. Download and run it again to update. Details in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
-## Tech stack
+## Status
+
+The desktop client was developed and tested on Linux. The Android app was played on one real phone, all other tests ran
+in the emulator. Balancing still needs real play data.
+
+The game is in German only for now. Code, comments and documentation are in English. The
+[game concept](Ruinborn%20%E2%80%93%20Spielkonzept%20v1.md) is in German.
+
+## Development
 
 Kotlin Multiplatform, libGDX with KTX, Ktor (server and client), SQLite with Exposed. The game rules live in
-`commonMain` and are shared by server and clients.
-
-| Module | Content |
-| --- | --- |
-| `shared` | game rules, formulas, combat, DTOs, balance (`shared/balance/balance.json`) |
-| `client` | HTTP and WebSocket client, game state |
-| `core` | libGDX client: screens, HUD, dialogs, isometric rendering |
-| `lwjgl3` | desktop launcher |
-| `desktop` | desktop packages with bundled Java (`.deb`, `.msi`, `.dmg`) |
-| `android` | Android launcher (only built if an Android SDK is found) |
-| `server` | Ktor server, single-writer engine, SQLite, jobs, admin commands, balancing simulation |
-| `tools` | texture packing and bitmap fonts |
-
-## Getting started
-
-Requirements:
-
-- JDK 17 to 26 to start Gradle. The Gradle daemon and the build use Amazon Corretto 25, which is downloaded
-  automatically if missing.
-- For the Android app only: Android SDK with platform 37.
-- For regenerating the graphics only: Python 3 with Pillow, NumPy and SciPy.
+`commonMain` and are shared by server and clients. You need a JDK from 17 to 26.
 
 ```bash
 ./gradlew build                                           # build and run all tests
@@ -73,39 +98,19 @@ Requirements:
 ./gradlew :lwjgl3:run                                     # desktop client
 ```
 
-Register with the invite code `dev`. Registering as `admin` gives admin rights.
+Register with the invite code `dev`. Modules, the Android build, tests and graphics are described in
+[docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 
-Android app in the emulator:
+## Claude as a fellow player
 
-```bash
-./gradlew :android:installDebug -Pruinborn.androidServerUrl=http://10.0.2.2:8080
-```
-
-Development builds prefill the server field on the login screen with `http://localhost:8080`. Desktop launch options,
-deployment, releases and admin commands are described in [docs/OPERATIONS.md](docs/OPERATIONS.md).
-
-## Tests
-
-`./gradlew build` runs 464 tests. The server tests use the real engine with a temporary SQLite file and a controllable
-clock. One of them plays random games and checks the basic rules after every step. `./gradlew :server:runSim` runs a balancing simulation over 60 days and writes `sim-result.csv`.
-`python3 tools/balance/longrun.py` estimates in seconds how many years the way to HQ 100 takes.
-
-## Graphics and fonts
-
-All graphics come from code. The Python scripts in `tools/sprites` make buildings, units and icons, the Gradle module `tools` paints the landscape.
-
-```bash
-python3 tools/sprites/generate.py   # buildings to assets/building, other frames to assets-raw/sprites
-./gradlew :tools:paintScenery       # ground, walls and world map to assets/base and assets/world
-./gradlew :tools:generateFonts      # bitmap fonts to assets/fonts and assets-raw/fonts
-./gradlew :tools:packTextures       # atlases to assets/atlas, run it last
-```
-
-The font is Noto Sans under the SIL Open Font License ([assets-raw/fonts/OFL.txt](assets-raw/fonts/OFL.txt)).
+`tools/player/ruinborn.py` plays one ordinary account through the HTTP API. With [tools/player/GUIDE.md](tools/player/GUIDE.md) Claude can
+join a quiet server as a friendly neighbour, for example as a scheduled task. The script cannot attack other players and stops growing when it is
+clearly ahead.
 
 ## Documentation
 
 - [docs/DECISIONS.md](docs/DECISIONS.md): decisions and deviations from the concept
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): modules, build, tests, graphics
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): configuration, deployment, admin commands, backups
 - [docs/DEVLOG.md](docs/DEVLOG.md): implementation log
 - [CLAUDE.md](CLAUDE.md): conventions for AI agents working on the code
