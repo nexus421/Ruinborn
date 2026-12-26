@@ -36,6 +36,14 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 - `deploy/install.sh` installs and updates servers. Change it only together with `deploy/test/scenarios.sh` and run `deploy/test/run.sh`.
 - Every command carries a request id, and the client may send it again (E-76). Events only say that something changed. Changes to `ApiClient`,
   `GameSocket` or `GameClient` need `ConnectionTest`.
+- `GameNumbersTest` fails on every changed game number, `CompatibilityTest` on everything released apps or saved games cannot handle (E-82).
+  Renewing their files is part of the change, do it yourself and do not leave it to the user:
+  - Intended change of game numbers: `./gradlew --no-daemon :server:test --tests '*GameNumbersTest*' -Pruinborn.record`, read the diff of
+    `numbers.txt` and tell the user what changed. A difference nobody asked for is a bug, never record it.
+  - Raised `ruinborn.versionName`: the same command with `'*CompatibilityTest*'` stores `compat/<version>.json`, it belongs into the same commit.
+    If a format changes before the release, delete this file and record it again. Never touch the file of a released version.
+  - New balance values are mandatory for newer apps, an older server does not send them. Servers are updated before the apps.
+- A new refusal (`ensure`, `fail`) needs a test that triggers it, in `RejectionTest` if no other test fits.
 - Migrations: new file `server/src/main/resources/db/V00N__….sql` and an entry in `db/index.txt`. Never change `V001` once a server runs with it.
 
 ## Common commands

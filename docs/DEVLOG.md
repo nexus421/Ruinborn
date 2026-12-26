@@ -471,6 +471,26 @@ as the service user, who may not enter that directory. The containers started in
 
 Known gap: the server can send a reinforcement home on behalf of its host (`send-home`), but the app never had a button for it.
 
+## 25. Nothing changes unnoticed (26.12.2026)
+
+Every check, number and format was changed on purpose in a copy to see whether a test notices. Many did not:
+
+- 14 of the 132 checks that could be switched off, 15 of 196 refusals never happened in any test.
+- About half of the balance values, changed by 10 %.
+- A renamed field in an answer. All tests use the same classes on both sides, so they changed together.
+
+Three new tests close these gaps (E-82):
+
+- `RejectionTest` triggers the missing refusals and checks that the player's state stays the same. Two are left out: one needs a
+  server that is just shutting down, the other cannot be reached because an earlier check always refuses first.
+- `GameNumbersTest` compares all balance values and 750 computed ones with `numbers.txt`.
+- `CompatibilityTest` compares with `compat/0.2.0.json`, recorded with the code of the tag `v0.2.0`.
+
+The same changes again: all 25 switched off or changed refusals, all 170 changed values and all 8 breaks of the formats are noticed.
+Harmless additions (optional fields, new events, new error codes) pass.
+
+Pictures are still not compared. A drawing mistake on the base or the map only shows up on screen.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

@@ -1,0 +1,3068 @@
+{
+ "paths": [
+  "DELETE /api/chat/messages/{id}",
+  "DELETE /api/reports/{id}",
+  "GET /api/admin",
+  "GET /api/alliance/gifts",
+  "GET /api/alliance/help",
+  "GET /api/alliance/rallies",
+  "GET /api/alliance/requests",
+  "GET /api/alliances",
+  "GET /api/alliances/{id}",
+  "GET /api/balance",
+  "GET /api/chat/{channel}",
+  "GET /api/health",
+  "GET /api/map",
+  "GET /api/outposts",
+  "GET /api/players/{id}",
+  "GET /api/rankings/{kind}",
+  "GET /api/reports",
+  "GET /api/reports/{id}",
+  "GET /api/rules",
+  "GET /api/state",
+  "GET /api/version",
+  "GET /download/ruinborn.apk",
+  "POST /api/achievements/{id}/claim",
+  "POST /api/admin/command",
+  "POST /api/admin/invites",
+  "POST /api/admin/invites/{code}/revoke",
+  "POST /api/admin/server-code",
+  "POST /api/alliance/disband",
+  "POST /api/alliance/donate",
+  "POST /api/alliance/gifts/{id}/claim",
+  "POST /api/alliance/help-all",
+  "POST /api/alliance/leave",
+  "POST /api/alliance/members/{playerId}/{action}",
+  "POST /api/alliance/requests/{playerId}/{action}",
+  "POST /api/alliance/settings",
+  "POST /api/alliances",
+  "POST /api/alliances/{id}/join",
+  "POST /api/auth/delete",
+  "POST /api/auth/login",
+  "POST /api/auth/logout",
+  "POST /api/auth/password",
+  "POST /api/auth/register",
+  "POST /api/build",
+  "POST /api/chat/messages/{id}/report",
+  "POST /api/chat/{channel}",
+  "POST /api/cosmetics/equip",
+  "POST /api/daily/{task}/claim",
+  "POST /api/demolish",
+  "POST /api/heal",
+  "POST /api/hq-gift/seen",
+  "POST /api/items/open-chests",
+  "POST /api/items/use",
+  "POST /api/marches",
+  "POST /api/marches/{id}/recall",
+  "POST /api/marches/{id}/send-home",
+  "POST /api/outposts/garrison/{marchId}/send-home",
+  "POST /api/outposts/{site}/give-up",
+  "POST /api/rallies",
+  "POST /api/rallies/{id}/cancel",
+  "POST /api/rallies/{id}/join",
+  "POST /api/reports/read-all",
+  "POST /api/research",
+  "POST /api/shop/buy",
+  "POST /api/timers/{id}/cancel",
+  "POST /api/timers/{id}/help",
+  "POST /api/timers/{id}/speedup",
+  "POST /api/train"
+ ],
+ "classes": {
+  "AchievementDto": {
+   "id": "AchievementId",
+   "progress": "Long",
+   "target": "Long",
+   "completed": "Boolean",
+   "claimed": "Boolean"
+  },
+  "AdminCommandRequest": {
+   "text": "String"
+  },
+  "AdminCommandResponse": {
+   "text": "String",
+   "admin": "AdminDto"
+  },
+  "AdminDto": {
+   "serverUrl": "String",
+   "serverCode": "String",
+   "serverCodeActive": "Boolean",
+   "invites": "List<InviteDto> =",
+   "players": "List<AdminPlayerDto> =",
+   "reports": "List<ChatReportDto> =",
+   "maxPlayers": "Int ="
+  },
+  "AdminPlayerDto": {
+   "id": "Long",
+   "name": "String",
+   "role": "Role =",
+   "hqLevel": "Int =",
+   "power": "Long =",
+   "allianceTag": "String? =",
+   "createdAt": "Long =",
+   "lastActiveAt": "Long =",
+   "bannedUntil": "Long =",
+   "banReason": "String? =",
+   "mutedUntil": "Long ="
+  },
+  "AllianceCreateRequest": {
+   "name": "String",
+   "tag": "String",
+   "joinMode": "JoinMode",
+   "description": "String ="
+  },
+  "AllianceDetailDto": {
+   "summary": "AllianceSummaryDto",
+   "description": "String",
+   "createdAt": "Long",
+   "members": "List<AllianceMemberDto>",
+   "tech": "List<AllianceTechDto> =",
+   "memberLimit": "Int ="
+  },
+  "AllianceMemberDto": {
+   "playerId": "Long",
+   "name": "String",
+   "rank": "AllianceRank",
+   "power": "Long",
+   "hqLevel": "Int",
+   "lastLoginAt": "Long",
+   "frame": "Cosmetic ="
+  },
+  "AllianceRef": {
+   "id": "Long",
+   "name": "String",
+   "tag": "String",
+   "rank": "AllianceRank"
+  },
+  "AllianceRequestDto": {
+   "playerId": "Long",
+   "name": "String",
+   "hqLevel": "Int",
+   "power": "Long",
+   "createdAt": "Long"
+  },
+  "AllianceSettingsRequest": {
+   "joinMode": "JoinMode",
+   "description": "String"
+  },
+  "AllianceSummaryDto": {
+   "id": "Long",
+   "name": "String",
+   "tag": "String",
+   "members": "Int",
+   "power": "Long",
+   "joinMode": "JoinMode",
+   "leaderName": "String",
+   "requested": "Boolean =",
+   "memberLimit": "Int ="
+  },
+  "AllianceTechDto": {
+   "tech": "AllianceTech",
+   "level": "Int",
+   "progress": "Int",
+   "needed": "Int",
+   "nextCost": "balance.Cost? ="
+  },
+  "BattleParticipant": {
+   "playerId": "Long? =",
+   "name": "String",
+   "hero": "HeroId? =",
+   "heroLevel": "Int =",
+   "heroXp": "Long =",
+   "stacks": "List<StackReport>",
+   "reinforcement": "Boolean ="
+  },
+  "BuildRequest": {
+   "plot": "Plot",
+   "type": "BuildingType? ="
+  },
+  "BuildingDto": {
+   "plot": "Plot",
+   "type": "BuildingType",
+   "level": "Int"
+  },
+  "ChatMessageDto": {
+   "id": "Long",
+   "channel": "String",
+   "senderId": "Long?",
+   "senderName": "String",
+   "frame": "Cosmetic =",
+   "text": "String",
+   "createdAt": "Long",
+   "deleted": "Boolean =",
+   "system": "Boolean ="
+  },
+  "ChatPostRequest": {
+   "text": "String"
+  },
+  "ChatPostResponse": {
+   "message": "ChatMessageDto? =",
+   "system": "String? ="
+  },
+  "ChatReportDto": {
+   "id": "Long",
+   "messageId": "Long",
+   "text": "String",
+   "senderName": "String",
+   "reporterName": "String",
+   "createdAt": "Long"
+  },
+  "CosmeticEquipRequest": {
+   "skin": "Cosmetic? =",
+   "frame": "Cosmetic? ="
+  },
+  "CosmeticsDto": {
+   "unlocked": "List<Cosmetic>",
+   "skin": "Cosmetic",
+   "frame": "Cosmetic"
+  },
+  "DailyDto": {
+   "task": "DailyTask",
+   "progress": "Long",
+   "target": "Long",
+   "claimed": "Boolean"
+  },
+  "DeleteAccountRequest": {
+   "password": "String",
+   "name": "String"
+  },
+  "DemolishRequest": {
+   "plot": "Plot"
+  },
+  "DonateRequest": {
+   "tech": "AllianceTech"
+  },
+  "ErrorDto": {
+   "code": "ErrorCode",
+   "message": "String ="
+  },
+  "EventPayload": {
+   "marchId": "Long? =",
+   "rallyId": "Long? =",
+   "playerId": "Long? ="
+  },
+  "GiftDto": {
+   "id": "Long",
+   "level": "Int",
+   "createdAt": "Long",
+   "expiresAt": "Long"
+  },
+  "HealRequest": {
+   "units": "List<TroopCount>"
+  },
+  "HelpRequestDto": {
+   "timerId": "Long",
+   "playerId": "Long",
+   "playerName": "String",
+   "kind": "TimerKind",
+   "target": "String",
+   "helpCount": "Int",
+   "helpMax": "Int",
+   "endsAt": "Long"
+  },
+  "HeroDto": {
+   "hero": "HeroId",
+   "level": "Int",
+   "xp": "Long",
+   "xpNext": "Long",
+   "marchId": "Long? =",
+   "unlocked": "Boolean =",
+   "unlockHq": "Int ="
+  },
+  "IncomingDto": {
+   "marchId": "Long",
+   "attacker": "String",
+   "kind": "MarchKind",
+   "arriveAt": "Long",
+   "launchAt": "Long? =",
+   "rallyId": "Long? =",
+   "target": "String? ="
+  },
+  "InviteCreateRequest": {
+   "note": "String =",
+   "maxUses": "Int? =",
+   "days": "Int? ="
+  },
+  "InviteDto": {
+   "code": "String",
+   "note": "String =",
+   "maxUses": "Int? =",
+   "uses": "Int =",
+   "expiresAt": "Long? =",
+   "revoked": "Boolean =",
+   "createdAt": "Long =",
+   "createdBy": "String? =",
+   "players": "List<String> =",
+   "active": "Boolean ="
+  },
+  "ItemCount": {
+   "item": "ItemId",
+   "count": "Int"
+  },
+  "ItemUseRequest": {
+   "item": "ItemId",
+   "count": "Int =",
+   "heroId": "HeroId? =",
+   "x": "Int? =",
+   "y": "Int? ="
+  },
+  "LimitsDto": {
+   "buildQueues": "Int =",
+   "marchSize": "Long =",
+   "hospitalCapacity": "Long =",
+   "reinforceCapacity": "Long =",
+   "reinforcementsStationed": "Long =",
+   "freeHeroes": "Int =",
+   "maxZombieAttackLevel": "Int ="
+  },
+  "LoginRequest": {
+   "username": "String",
+   "password": "String"
+  },
+  "MapObjectDto": {
+   "id": "Long",
+   "kind": "MapObjectKind",
+   "x": "Int",
+   "y": "Int",
+   "level": "Int =",
+   "resType": "Resource? =",
+   "amount": "Long? =",
+   "playerId": "Long? =",
+   "playerName": "String? =",
+   "allianceId": "Long? =",
+   "allianceTag": "String? =",
+   "skin": "Cosmetic? =",
+   "shielded": "Boolean =",
+   "occupiedByMarchId": "Long? =",
+   "power": "Long? =",
+   "offline": "Boolean =",
+   "hq": "Int =",
+   "site": "Int =",
+   "hordes": "Int ="
+  },
+  "MapSnapshot": {
+   "width": "Int",
+   "height": "Int",
+   "objects": "List<MapObjectDto>",
+   "marches": "List<MarchDto>"
+  },
+  "MarchDto": {
+   "id": "Long",
+   "playerId": "Long",
+   "kind": "MarchKind",
+   "state": "MarchState",
+   "fromX": "Int",
+   "fromY": "Int",
+   "toX": "Int",
+   "toY": "Int",
+   "departAt": "Long",
+   "arriveAt": "Long",
+   "troopCount": "Int",
+   "heroId": "HeroId? =",
+   "playerName": "String? =",
+   "allianceId": "Long? =",
+   "allianceTag": "String? =",
+   "targetId": "Long? =",
+   "rallyId": "Long? =",
+   "troops": "List<TroopCount>? =",
+   "cargo": "balance.Cost? =",
+   "gatherEndAt": "Long? =",
+   "gatherRatePerHour": "Double? =",
+   "gatherStartAt": "Long? =",
+   "load": "Long? =",
+   "hostId": "Long? ="
+  },
+  "MarchRequest": {
+   "kind": "MarchKind",
+   "heroId": "HeroId? =",
+   "troops": "List<TroopCount> =",
+   "x": "Int",
+   "y": "Int"
+  },
+  "OkResponse": {
+   "ok": "Boolean ="
+  },
+  "OpenChestsRequest": {
+   "resource": "Resource"
+  },
+  "OutpostDto": {
+   "site": "Int",
+   "x": "Int",
+   "y": "Int",
+   "allianceId": "Long? =",
+   "allianceTag": "String? =",
+   "allianceName": "String? =",
+   "heldSince": "Long =",
+   "threat": "Int =",
+   "garrisonMarches": "Int =",
+   "garrisonUnits": "Long =",
+   "garrison": "List<RallyParticipantDto> =",
+   "lockedUntil": "Long =",
+   "attacked": "Boolean ="
+  },
+  "OutpostsDto": {
+   "battleFrom": "Long",
+   "battleUntil": "Long",
+   "hordeAt": "Long",
+   "outposts": "List<OutpostDto>"
+  },
+  "PasswordChangeRequest": {
+   "oldPassword": "String",
+   "newPassword": "String"
+  },
+  "PlayerProfileDto": {
+   "id": "Long",
+   "name": "String",
+   "allianceId": "Long? =",
+   "allianceTag": "String? =",
+   "allianceName": "String? =",
+   "power": "Long",
+   "hqLevel": "Int",
+   "skin": "Cosmetic",
+   "frame": "Cosmetic",
+   "zombiesDefeated": "Long",
+   "base": "Pos? =",
+   "createdAt": "Long ="
+  },
+  "PlayerState": {
+   "serverTime": "Long",
+   "playerId": "Long",
+   "name": "String",
+   "role": "Role =",
+   "resources": "List<ResourceDto>",
+   "buildings": "List<BuildingDto>",
+   "timers": "List<TimerDto>",
+   "research": "List<ResearchDto>",
+   "troops": "List<TroopDto>",
+   "heroes": "List<HeroDto>",
+   "items": "List<ItemCount>",
+   "marches": "List<MarchDto>",
+   "base": "Pos",
+   "protectionUntil": "Long =",
+   "shieldUntil": "Long =",
+   "offlineUntil": "Long =",
+   "donationsLeft": "Int =",
+   "badges": "Long =",
+   "shopBought": "Map<ItemId, Int> =",
+   "alliance": "AllianceRef? =",
+   "daily": "List<DailyDto> =",
+   "nextDailyResetAt": "Long =",
+   "achievements": "List<AchievementDto> =",
+   "cosmetics": "CosmeticsDto",
+   "maxZombieLevel": "Int =",
+   "zombiesDefeated": "Long =",
+   "unreadReports": "Int =",
+   "power": "Long =",
+   "incoming": "List<IncomingDto> =",
+   "openAllianceHelps": "Int =",
+   "openGifts": "Int =",
+   "limits": "LimitsDto =",
+   "allianceBlockUntil": "Long =",
+   "devMode": "Boolean =",
+   "gameSpeed": "Double =",
+   "allianceBonuses": "Map<BonusKind, Double> =",
+   "relocationLockedUntil": "Long =",
+   "newHqGifts": "List<Int> =",
+   "openChatReports": "Int ="
+  },
+  "Pos": {
+   "x": "Int",
+   "y": "Int"
+  },
+  "RallyDto": {
+   "id": "Long",
+   "allianceId": "Long",
+   "leaderId": "Long",
+   "leaderName": "String",
+   "targetId": "Long",
+   "targetKind": "MapObjectKind",
+   "targetName": "String",
+   "targetLevel": "Int",
+   "x": "Int",
+   "y": "Int",
+   "launchAt": "Long",
+   "state": "RallyState",
+   "participants": "List<RallyParticipantDto>",
+   "arriveAt": "Long? ="
+  },
+  "RallyJoinRequest": {
+   "heroId": "HeroId",
+   "troops": "List<TroopCount>"
+  },
+  "RallyParticipantDto": {
+   "playerId": "Long",
+   "name": "String",
+   "marchId": "Long",
+   "units": "Int",
+   "state": "MarchState",
+   "arriveAt": "Long"
+  },
+  "RallyRequest": {
+   "x": "Int",
+   "y": "Int",
+   "waitMinutes": "Int",
+   "heroId": "HeroId",
+   "troops": "List<TroopCount>"
+  },
+  "RankingDto": {
+   "kind": "String",
+   "entries": "List<RankingEntryDto>",
+   "own": "RankingEntryDto? ="
+  },
+  "RankingEntryDto": {
+   "rank": "Int",
+   "id": "Long",
+   "name": "String",
+   "value": "Long",
+   "allianceTag": "String? =",
+   "frame": "Cosmetic? ="
+  },
+  "RegisterRequest": {
+   "username": "String",
+   "password": "String",
+   "inviteCode": "String",
+   "rulesAccepted": "Boolean ="
+  },
+  "ReportDto": {
+   "id": "Long",
+   "kind": "ReportKind",
+   "createdAt": "Long",
+   "read": "Boolean",
+   "title": "String =",
+   "payload": "ReportPayload? ="
+  },
+  "ReportPayload/battle": {
+   "at": "Long",
+   "x": "Int",
+   "y": "Int",
+   "marchKind": "MarchKind",
+   "targetKind": "MapObjectKind",
+   "targetLevel": "Int =",
+   "isAttacker": "Boolean",
+   "won": "Boolean",
+   "attackerWon": "Boolean",
+   "fought": "Boolean",
+   "rounds": "Int",
+   "attackers": "List<BattleParticipant>",
+   "defenders": "List<BattleParticipant>",
+   "loot": "balance.Cost =",
+   "drops": "List<ItemCount> =",
+   "rewards": "balance.Cost =",
+   "againstGatherer": "Boolean =",
+   "lucky": "Boolean =",
+   "targetName": "String? =",
+   "attackerLuck": "Double =",
+   "defenderLuck": "Double =",
+   "firstWin": "List<ItemCount> ="
+  },
+  "ReportPayload/gather": {
+   "at": "Long",
+   "x": "Int",
+   "y": "Int",
+   "resource": "Resource",
+   "amount": "Long"
+  },
+  "ReportPayload/scout": {
+   "at": "Long",
+   "targetId": "Long",
+   "targetName": "String",
+   "x": "Int",
+   "y": "Int",
+   "resources": "List<ScoutResource>",
+   "troopsHome": "List<TroopCount>",
+   "wallLevel": "Int",
+   "reinforcementsTotal": "Int",
+   "defenseHero": "HeroId? =",
+   "defenseHeroLevel": "Int ="
+  },
+  "ReportPayload/system": {
+   "title": "String",
+   "text": "String"
+  },
+  "ResearchDto": {
+   "tech": "Tech",
+   "level": "Int"
+  },
+  "ResearchRequest": {
+   "tech": "Tech"
+  },
+  "ResourceDto": {
+   "resource": "Resource",
+   "amount": "Long",
+   "capacity": "Long",
+   "protectedAmount": "Long",
+   "perHour": "Long"
+  },
+  "RulesDto": {
+   "text": "String"
+  },
+  "ScoutResource": {
+   "resource": "Resource",
+   "amount": "Long",
+   "plunderable": "Long"
+  },
+  "ServerCodeRequest": {
+   "active": "Boolean"
+  },
+  "ServerConfig": {
+   "bindHost": "String =",
+   "port": "Int =",
+   "publicUrl": "String =",
+   "proxy": "String? =",
+   "dbPath": "String",
+   "balancePath": "String",
+   "backupDir": "String",
+   "backupKeep": "Int =",
+   "apkPath": "String",
+   "inviteCode": "String",
+   "admins": "List<String> =",
+   "maxPlayers": "Int =",
+   "gameSpeed": "Double =",
+   "timezone": "String =",
+   "dailyResetTime": "String =",
+   "backupTime": "String =",
+   "cleanupTime": "String =",
+   "minClientVersion": "Int =",
+   "latestClientVersion": "Int? =",
+   "logLevel": "String =",
+   "devMode": "Boolean =",
+   "passwordIterations": "Int =",
+   "rulesPath": "String? ="
+  },
+  "ShopBuyRequest": {
+   "item": "ItemId",
+   "count": "Int ="
+  },
+  "SpeedupRequest": {
+   "item": "ItemId",
+   "count": "Int"
+  },
+  "StackReport": {
+   "type": "UnitType? =",
+   "tier": "Int =",
+   "before": "Int",
+   "wounded": "Int",
+   "dead": "Int",
+   "survived": "Int"
+  },
+  "StoredReport": {
+   "title": "String",
+   "data": "ReportPayload"
+  },
+  "TimerDto": {
+   "id": "Long",
+   "kind": "TimerKind",
+   "target": "String",
+   "startedAt": "Long",
+   "endsAt": "Long",
+   "totalMs": "Long",
+   "helpRequested": "Boolean =",
+   "helpCount": "Int =",
+   "helpMax": "Int =",
+   "plot": "Plot? =",
+   "buildingType": "BuildingType? =",
+   "level": "Int? =",
+   "tech": "Tech? =",
+   "unitType": "UnitType? =",
+   "tier": "Int? =",
+   "count": "Int? =",
+   "units": "List<TroopCount> =",
+   "cost": "balance.Cost ="
+  },
+  "TimerPayload": {
+   "plot": "Plot? =",
+   "type": "BuildingType? =",
+   "level": "Int? =",
+   "tech": "Tech? =",
+   "unitType": "UnitType? =",
+   "tier": "Int? =",
+   "count": "Int? =",
+   "units": "List<TroopCount> =",
+   "helpRequested": "Boolean ="
+  },
+  "TokenResponse": {
+   "token": "String"
+  },
+  "TrainRequest": {
+   "building": "BuildingType",
+   "tier": "Int",
+   "count": "Int",
+   "type": "UnitType? ="
+  },
+  "TroopCount": {
+   "type": "UnitType",
+   "tier": "Int",
+   "count": "Int"
+  },
+  "TroopDto": {
+   "type": "UnitType",
+   "tier": "Int",
+   "home": "Int",
+   "wounded": "Int"
+  },
+  "VersionInfo": {
+   "minClientVersion": "Int",
+   "latestClientVersion": "Int",
+   "apkUrl": "String"
+  },
+  "WsEvent/alliance_changed": {},
+  "WsEvent/battle": {
+   "x": "Int",
+   "y": "Int",
+   "targetKind": "MapObjectKind",
+   "targetLevel": "Int =",
+   "attackerId": "Long? =",
+   "defenderId": "Long? =",
+   "marchIds": "List<Long> =",
+   "attackerWon": "Boolean"
+  },
+  "WsEvent/chat": {
+   "message": "ChatMessageDto"
+  },
+  "WsEvent/incoming": {
+   "marchId": "Long",
+   "attacker": "String",
+   "kind": "MarchKind",
+   "arriveAt": "Long"
+  },
+  "WsEvent/map_changed": {
+   "objects": "List<MapObjectDto> =",
+   "marches": "List<MarchDto> =",
+   "removedObjectIds": "List<Long> =",
+   "removedMarchIds": "List<Long> ="
+  },
+  "WsEvent/notice": {
+   "text": "String"
+  },
+  "WsEvent/report": {
+   "id": "Long",
+   "kind": "ReportKind"
+  },
+  "WsEvent/session_ended": {
+   "reason": "String"
+  },
+  "WsEvent/state_changed": {},
+  "balance.AchievementBalance": {
+   "id": "AchievementId",
+   "kind": "AchievementKind",
+   "target": "Long",
+   "rewards": "List<balance.Reward>"
+  },
+  "balance.AllianceBalance": {
+   "baseMembers": "Int",
+   "foundMinHq": "Int",
+   "joinMinHq": "Int",
+   "nameMinLength": "Int",
+   "nameMaxLength": "Int",
+   "tagLength": "Int",
+   "descriptionMaxLength": "Int",
+   "requestExpiryDays": "Double",
+   "joinBlockHours": "Double",
+   "leaderInactiveDays": "Double",
+   "helpsWithoutCenter": "Int",
+   "helpMinSec": "Double",
+   "helpShare": "Double"
+  },
+  "balance.AllianceTechBalance": {
+   "donationsPerDay": "Int",
+   "categories": "Map<AllianceTech, balance.AllianceTechCategory>"
+  },
+  "balance.AllianceTechCategory": {
+   "maxLevel": "Int",
+   "donationsPerLevel": "List<Int>",
+   "cost": "List<Long>",
+   "costGrowth": "Double",
+   "bonusPerLevel": "Map<BonusKind, Double> =",
+   "membersPerLevel": "Int ="
+  },
+  "balance.BadgesBalance": {
+   "perHelp": "Long",
+   "perRally": "Long",
+   "perReinforcement": "Long",
+   "perDonation": "Long",
+   "combatPerDay": "Long"
+  },
+  "balance.Balance": {
+   "version": "Int",
+   "start": "balance.StartBalance",
+   "buildings": "Map<BuildingType, balance.BuildingBalance>",
+   "resourcePlots": "Map<Plot, Int>",
+   "hqMaxGap": "Int",
+   "late": "balance.LateBalance",
+   "timers": "balance.TimersBalance",
+   "research": "balance.ResearchBalance",
+   "units": "Map<UnitType, balance.UnitBalance>",
+   "tiers": "balance.TiersBalance",
+   "hospital": "balance.HospitalBalance",
+   "heroes": "balance.HeroesBalance",
+   "map": "balance.MapBalance",
+   "zombies": "balance.ZombiesBalance",
+   "nests": "balance.NestsBalance",
+   "fields": "balance.FieldsBalance",
+   "spawn": "balance.SpawnBalance",
+   "relocation": "balance.RelocationBalance",
+   "marches": "balance.MarchesBalance",
+   "combat": "balance.CombatBalance",
+   "scouting": "balance.ScoutingBalance",
+   "protection": "balance.ProtectionBalance",
+   "alliance": "balance.AllianceBalance",
+   "rally": "balance.RallyBalance",
+   "gifts": "balance.GiftsBalance",
+   "items": "balance.ItemsBalance",
+   "daily": "balance.DailyBalance",
+   "hqGifts": "balance.HqGiftsBalance",
+   "achievements": "List<balance.AchievementBalance>",
+   "cosmetics": "balance.CosmeticsBalance",
+   "chat": "balance.ChatBalance",
+   "reports": "balance.ReportsBalance",
+   "rankings": "balance.RankingsBalance",
+   "yearStart": "List<balance.ItemCount>",
+   "allianceTech": "balance.AllianceTechBalance",
+   "badges": "balance.BadgesBalance",
+   "shop": "List<balance.ShopOffer>",
+   "outposts": "balance.OutpostsBalance"
+  },
+  "balance.BuildingBalance": {
+   "baseCost": "List<Long>",
+   "baseTimeSec": "Double",
+   "costGrowth": "Double",
+   "timeGrowth": "Double",
+   "lateFrom": "Int",
+   "maxLevel": "Int",
+   "unlockHq": "Int",
+   "prodPerHour": "Double? =",
+   "prodGrowth": "Double? =",
+   "capacityBase": "Double? =",
+   "capacityGrowth": "Double? =",
+   "protectedShare": "Double? =",
+   "defensePerLevel": "Double? =",
+   "orderBase": "Int? =",
+   "orderPerLevel": "Int? =",
+   "marchBase": "Int? =",
+   "marchPerLevel": "Int? =",
+   "helpBase": "Int? =",
+   "helpLevelDivisor": "Int? =",
+   "reinforceBase": "Int? =",
+   "reinforcePerLevel": "Int? =",
+   "labPerResearchLevel": "Int? =",
+   "labOffset": "Int? ="
+  },
+  "balance.ChatBalance": {
+   "maxLength": "Int",
+   "minIntervalMs": "Long",
+   "historyDays": "Double",
+   "pageSize": "Int"
+  },
+  "balance.ChestAmountByHq": {
+   "maxHq": "Int",
+   "amount": "Long"
+  },
+  "balance.ChestBalance": {
+   "resource": "Resource",
+   "amount": "Long"
+  },
+  "balance.CombatBalance": {
+   "maxRounds": "Int",
+   "counterMultiplier": "Double",
+   "defenseConstant": "Double",
+   "luck": "Double",
+   "rating": "balance.RatingBalance",
+   "counters": "Map<UnitType, UnitType>",
+   "hospitalOrder": "List<UnitType>"
+  },
+  "balance.CosmeticsBalance": {
+   "defaultSkin": "Cosmetic",
+   "defaultFrame": "Cosmetic"
+  },
+  "balance.Cost": {
+   "food": "Long =",
+   "wood": "Long =",
+   "steel": "Long ="
+  },
+  "balance.DailyBalance": {
+   "tasks": "Map<DailyTask, balance.DailyTaskBalance>",
+   "chestAmounts": "List<balance.ChestAmountByHq>"
+  },
+  "balance.DailyTaskBalance": {
+   "target": "Long",
+   "rewards": "List<balance.Reward>"
+  },
+  "balance.Drop": {
+   "item": "ItemId",
+   "chance": "Double",
+   "minHq": "Int ="
+  },
+  "balance.FieldsBalance": {
+   "minLevel": "Int",
+   "maxLevel": "Int",
+   "stockBase": "Double",
+   "stockGrowth": "Double",
+   "steelShare": "Double",
+   "rateBase": "Double",
+   "ratePerLevel": "Double",
+   "lateFrom": "Int",
+   "lateRatePerLevel": "Double",
+   "minProductionLevel": "Map<Int, Int>"
+  },
+  "balance.FirstWinReward": {
+   "maxLevel": "Int",
+   "items": "List<balance.ItemCount>"
+  },
+  "balance.GiftsBalance": {
+   "foodWoodPerLevel": "Long",
+   "item": "ItemId",
+   "itemCount": "Int",
+   "expiryDays": "Double"
+  },
+  "balance.HeroBalance": {
+   "unlockHq": "Int",
+   "bonusPerLevel": "Map<BonusKind, Double>"
+  },
+  "balance.HeroesBalance": {
+   "lateFrom": "Int",
+   "maxLevel": "Int",
+   "xpBase": "Double",
+   "xpGrowth": "Double",
+   "pvpXpFactor": "Double",
+   "heroes": "Map<HeroId, balance.HeroBalance>"
+  },
+  "balance.HospitalBalance": {
+   "healCostShare": "Double",
+   "healTimeShare": "Double"
+  },
+  "balance.HqGiftStep": {
+   "maxHq": "Int",
+   "chestAmount": "Long",
+   "items": "List<balance.ItemCount>"
+  },
+  "balance.HqGiftsBalance": {
+   "byLevel": "List<balance.HqGiftStep>",
+   "milestones": "Map<Int, List<balance.Reward>>"
+  },
+  "balance.ItemCount": {
+   "item": "ItemId",
+   "count": "Int ="
+  },
+  "balance.ItemsBalance": {
+   "speedups": "Map<ItemId, Long>",
+   "chests": "Map<ItemId, balance.ChestBalance>",
+   "shields": "Map<ItemId, Double>",
+   "heroBooks": "Map<ItemId, Long>"
+  },
+  "balance.LateBalance": {
+   "costPerLevel": "Double",
+   "timePerLevel": "Double",
+   "yieldPerLevel": "Double",
+   "bonusShare": "Double"
+  },
+  "balance.LevelGapBalance": {
+   "openFromHq": "Int",
+   "maxAbove": "Int"
+  },
+  "balance.MapBalance": {
+   "width": "Int",
+   "height": "Int",
+   "centerX": "Int",
+   "centerY": "Int",
+   "zone3MaxR": "Double",
+   "zone2MaxR": "Double"
+  },
+  "balance.MarchesBalance": {
+   "maxScouts": "Int",
+   "minUnits": "Int"
+  },
+  "balance.MonsterLateBalance": {
+   "from": "Int",
+   "countPerLevel": "Double",
+   "statPerLevel": "Double",
+   "rewardPerLevel": "Double",
+   "xpPerLevel": "Double"
+  },
+  "balance.NestsBalance": {
+   "minLevel": "Int",
+   "maxLevel": "Int",
+   "late": "balance.MonsterLateBalance",
+   "countBase": "Double",
+   "countGrowth": "Double",
+   "atkBase": "Double",
+   "defBase": "Double",
+   "hpBase": "Double",
+   "statGrowth": "Double",
+   "rewardFoodWoodBase": "Double",
+   "rewardSteelBase": "Double",
+   "rewardGrowth": "Double",
+   "speedupItem": "ItemId",
+   "speedupsPerLevel": "Int",
+   "xpBase": "Double",
+   "xpGrowth": "Double",
+   "potMaxShares": "Int",
+   "drops": "List<balance.Drop>"
+  },
+  "balance.OutpostLevel": {
+   "radius": "Double",
+   "gatherBonus": "Double",
+   "defenseBonus": "Double",
+   "threat": "Int"
+  },
+  "balance.OutpostSite": {
+   "id": "Int",
+   "name": "String",
+   "x": "Int",
+   "y": "Int",
+   "level": "Int",
+   "bonus": "Map<BonusKind, Double>"
+  },
+  "balance.OutpostsBalance": {
+   "sites": "List<balance.OutpostSite>",
+   "levels": "Map<Int, balance.OutpostLevel>",
+   "maxPerAlliance": "Int",
+   "maxGarrison": "Int",
+   "maxThreat": "Int",
+   "retakeHours": "Double",
+   "battleStartHour": "Int",
+   "battleHours": "Int",
+   "hordeDay": "Int",
+   "hordeHour": "Int"
+  },
+  "balance.ProtectionBalance": {
+   "newbieHours": "Double",
+   "newbieEndsAtHq": "Int",
+   "recoveryLosses": "Int",
+   "recoveryWindowHours": "Double",
+   "recoveryShieldHours": "Double",
+   "inactivityDays": "Double",
+   "offlineShieldDays": "Double",
+   "deleteAfterDays": "Double",
+   "levelGap": "balance.LevelGapBalance"
+  },
+  "balance.RallyBalance": {
+   "waitMinutes": "List<Int>",
+   "maxJoiners": "Int"
+  },
+  "balance.RankingsBalance": {
+   "topN": "Int",
+   "powerPerBuildingLevel": "Long",
+   "powerPerResearchLevel": "Long",
+   "powerPerHeroLevel": "Long"
+  },
+  "balance.RatingBalance": {
+   "hopelessKillShare": "Double",
+   "superiorLossShare": "Double"
+  },
+  "balance.RelocationBalance": {
+   "minHqByZone": "Map<Int, Int>",
+   "lockAfterAttackMin": "Double"
+  },
+  "balance.ReportsBalance": {
+   "retentionDays": "Double",
+   "pageSize": "Int"
+  },
+  "balance.ResearchBalance": {
+   "baseCost": "List<Long>",
+   "costGrowth": "Double",
+   "baseTimeSec": "Double",
+   "timeGrowth": "Double",
+   "lateFrom": "Int",
+   "maxLevel": "Int",
+   "unlockHq": "Int",
+   "fullLateEffect": "List<Tech>",
+   "techs": "Map<Tech, Map<BonusKind, Double>>"
+  },
+  "balance.Reward": {
+   "item": "ItemId? =",
+   "chest": "Resource? =",
+   "chestAmount": "Long? =",
+   "cosmetic": "Cosmetic? =",
+   "count": "Int ="
+  },
+  "balance.ScoutingBalance": {
+   "foodCost": "Long",
+   "secPerTile": "Double"
+  },
+  "balance.ShopOffer": {
+   "item": "ItemId",
+   "price": "Long",
+   "weeklyLimit": "Int? ="
+  },
+  "balance.SpawnBalance": {
+   "intervalSec": "Long",
+   "maxAttempts": "Int",
+   "nightlyMoveShare": "Double",
+   "zones": "List<balance.ZoneSpawn>"
+  },
+  "balance.SpawnRange": {
+   "minLevel": "Int",
+   "maxLevel": "Int",
+   "count": "Int"
+  },
+  "balance.StartBalance": {
+   "buildings": "Map<Plot, Int>",
+   "resourceBuildings": "Map<Plot, BuildingType>",
+   "food": "Long",
+   "wood": "Long",
+   "steel": "Long",
+   "troops": "List<balance.StartTroop>",
+   "heroes": "List<HeroId>",
+   "items": "Map<ItemId, Int>",
+   "spawnZone": "Int",
+   "minBaseDistance": "Double"
+  },
+  "balance.StartTroop": {
+   "type": "UnitType",
+   "tier": "Int",
+   "count": "Int"
+  },
+  "balance.TiersBalance": {
+   "maxTier": "Int",
+   "statGrowth": "Double",
+   "loadGrowth": "Double",
+   "trainGrowth": "Double",
+   "unlockLevels": "List<Int>"
+  },
+  "balance.TimersBalance": {
+   "buildQueues": "Int",
+   "extraBuildQueueHq": "List<Int>",
+   "cancelRefundShare": "Double"
+  },
+  "balance.UnitBalance": {
+   "atk": "Double",
+   "def": "Double",
+   "hp": "Double",
+   "load": "Double",
+   "secPerTile": "Double",
+   "cost": "List<Long>",
+   "trainSec": "Double"
+  },
+  "balance.ZombiesBalance": {
+   "minLevel": "Int",
+   "maxLevel": "Int",
+   "late": "balance.MonsterLateBalance",
+   "countBase": "Double",
+   "countGrowth": "Double",
+   "atkBase": "Double",
+   "defBase": "Double",
+   "hpBase": "Double",
+   "statGrowth": "Double",
+   "rewardBase": "Double",
+   "rewardGrowth": "Double",
+   "steelShare": "Double",
+   "xpBase": "Double",
+   "xpGrowth": "Double",
+   "luckyChance": "Double",
+   "luckyFactor": "Double",
+   "drops": "List<balance.Drop>",
+   "firstWin": "List<balance.FirstWinReward>"
+  },
+  "balance.ZoneSpawn": {
+   "zone": "Int",
+   "zombies": "balance.SpawnRange",
+   "nests": "balance.SpawnRange",
+   "fields": "balance.SpawnRange"
+  }
+ },
+ "choices": {
+  "AchievementId": [
+   "HQ_2",
+   "FIRST_ZOMBIE",
+   "FIRST_GATHER",
+   "HQ_3",
+   "FIRST_RESEARCH",
+   "TRAIN_500",
+   "JOIN_ALLIANCE",
+   "HQ_5",
+   "ZOMBIE_5",
+   "SCOUT_PLAYER",
+   "RALLY_FIGHT",
+   "HQ_10",
+   "ZOMBIE_10",
+   "DEFENSE_WIN",
+   "NEST_3",
+   "HQ_15",
+   "ZOMBIE_15",
+   "ZOMBIES_200",
+   "ZOMBIE_20",
+   "HQ_20",
+   "HQ_30",
+   "ZOMBIE_30",
+   "HQ_40",
+   "HQ_50",
+   "HQ_60",
+   "ZOMBIE_40",
+   "HQ_70",
+   "HQ_80",
+   "HQ_90",
+   "ZOMBIE_50",
+   "HQ_100",
+   "OUTPOST"
+  ],
+  "AchievementKind": [
+   "HQ_LEVEL",
+   "ZOMBIE_WINS",
+   "ZOMBIE_LEVEL",
+   "GATHER_HOME",
+   "RESEARCH_DONE",
+   "UNITS_TRAINED",
+   "ALLIANCE_JOINED",
+   "SCOUT_PLAYER",
+   "RALLY_FIGHT",
+   "DEFENSE_WIN",
+   "NEST_LEVEL",
+   "OUTPOST_TAKEN"
+  ],
+  "AllianceRank": [
+   "LEADER",
+   "OFFICER",
+   "MEMBER"
+  ],
+  "AllianceTech": [
+   "MEMBERS",
+   "GATHER",
+   "PRODUCTION",
+   "ATTACK",
+   "DEFENSE"
+  ],
+  "BonusKind": [
+   "PROD_FOOD",
+   "PROD_WOOD",
+   "PROD_STEEL",
+   "STORAGE",
+   "BUILD_SPEED",
+   "RESEARCH_SPEED",
+   "TRAIN_SPEED",
+   "HEAL_SPEED",
+   "HOSPITAL_CAP",
+   "GATHER_SPEED",
+   "LOAD",
+   "MARCH_SPEED",
+   "MARCH_SIZE",
+   "INFANTRY_ATK",
+   "INFANTRY_DEF",
+   "VEHICLE_ATK",
+   "VEHICLE_DEF",
+   "SHOOTER_ATK",
+   "SHOOTER_DEF",
+   "ZOMBIE_ATK"
+  ],
+  "BuildingType": [
+   "HQ",
+   "WALL",
+   "WAREHOUSE",
+   "FARM",
+   "SAWMILL",
+   "STEEL_MILL",
+   "BARRACKS",
+   "FACTORY",
+   "RANGE",
+   "HOSPITAL",
+   "LAB",
+   "RALLY_POINT",
+   "ALLIANCE_CENTER"
+  ],
+  "Cosmetic": [
+   "SKIN_DEFAULT",
+   "SKIN_TIN",
+   "SKIN_FORT",
+   "SKIN_CITADEL",
+   "SKIN_MINE",
+   "SKIN_EMERALD",
+   "SKIN_FROST",
+   "SKIN_OBSIDIAN",
+   "SKIN_CROWN",
+   "FRAME_DEFAULT",
+   "FRAME_BULWARK",
+   "FRAME_NEST",
+   "FRAME_PLAGUE",
+   "FRAME_LEGEND",
+   "FRAME_STEEL",
+   "FRAME_EMBER",
+   "FRAME_STORM",
+   "FRAME_SLAYER",
+   "FRAME_WARLORD",
+   "FRAME_DOOM"
+  ],
+  "DailyTask": [
+   "ZOMBIE_HUNT",
+   "BUILDER",
+   "DRILL",
+   "GATHERER",
+   "COMRADE",
+   "BONUS"
+  ],
+  "ErrorCode": [
+   "VALIDATION",
+   "INVALID_INVITE",
+   "NOT_ENOUGH_RESOURCES",
+   "NOT_ENOUGH_ITEMS",
+   "NOT_ENOUGH_TROOPS",
+   "QUEUE_FULL",
+   "REQUIREMENT_NOT_MET",
+   "MAX_LEVEL",
+   "HERO_BUSY",
+   "MARCH_LIMIT",
+   "MARCH_SIZE",
+   "TARGET_INVALID",
+   "TARGET_SHIELDED",
+   "LEVEL_GAP",
+   "ZOMBIE_LEVEL_LOCKED",
+   "ALLIANCE_FULL",
+   "ALREADY_IN_ALLIANCE",
+   "NOT_IN_ALLIANCE",
+   "ALLIANCE_BLOCKED",
+   "NAME_TAKEN",
+   "SERVER_FULL",
+   "UNAUTHORIZED",
+   "FORBIDDEN",
+   "BANNED",
+   "MUTED",
+   "NOT_FOUND",
+   "CLIENT_OUTDATED",
+   "RATE_LIMITED",
+   "INTERNAL"
+  ],
+  "FightRating": [
+   "HOPELESS",
+   "BAD",
+   "CLOSE",
+   "GOOD",
+   "SUPERIOR"
+  ],
+  "HeroId": [
+   "RHEA",
+   "VIKTOR",
+   "KAYA",
+   "BROCK",
+   "NOVA",
+   "HERMES",
+   "ZEUS"
+  ],
+  "ItemId": [
+   "SPEED_1M",
+   "SPEED_5M",
+   "SPEED_15M",
+   "SPEED_60M",
+   "SPEED_3H",
+   "SPEED_8H",
+   "RES_FOOD_10",
+   "RES_FOOD_100",
+   "RES_FOOD_1K",
+   "RES_FOOD_10K",
+   "RES_FOOD_100K",
+   "RES_FOOD_1M",
+   "RES_WOOD_10",
+   "RES_WOOD_100",
+   "RES_WOOD_1K",
+   "RES_WOOD_10K",
+   "RES_WOOD_100K",
+   "RES_WOOD_1M",
+   "RES_STEEL_10",
+   "RES_STEEL_100",
+   "RES_STEEL_1K",
+   "RES_STEEL_10K",
+   "RES_STEEL_100K",
+   "RES_STEEL_1M",
+   "SHIELD_1H",
+   "SHIELD_8H",
+   "SHIELD_24H",
+   "SHIELD_3D",
+   "SHIELD_7D",
+   "RELOCATE",
+   "HERO_XP_S",
+   "HERO_XP_L"
+  ],
+  "JoinMode": [
+   "OPEN",
+   "REQUEST"
+  ],
+  "MapObjectKind": [
+   "BASE",
+   "ZOMBIE",
+   "NEST",
+   "FIELD",
+   "OUTPOST"
+  ],
+  "MarchKind": [
+   "ATTACK",
+   "GATHER",
+   "SCOUT",
+   "REINFORCE",
+   "RALLY",
+   "GARRISON"
+  ],
+  "MarchState": [
+   "OUTBOUND",
+   "GATHERING",
+   "STATIONED",
+   "WAITING",
+   "RETURNING"
+  ],
+  "Plot": [
+   "HQ",
+   "MAUER",
+   "LAGER",
+   "KASERNE",
+   "FABRIK",
+   "SCHIESSSTAND",
+   "LAZARETT",
+   "LABOR",
+   "SAMMELPUNKT",
+   "ALLIANZ",
+   "R1",
+   "R2",
+   "R3",
+   "R4",
+   "R5",
+   "R6",
+   "R7",
+   "R8",
+   "R9",
+   "R10"
+  ],
+  "RallyState": [
+   "WAITING",
+   "MARCHING",
+   "DONE",
+   "CANCELLED"
+  ],
+  "ReportKind": [
+   "BATTLE",
+   "SCOUT",
+   "GATHER",
+   "SYSTEM"
+  ],
+  "ReportPayload": [
+   "battle",
+   "gather",
+   "scout",
+   "system"
+  ],
+  "Resource": [
+   "FOOD",
+   "WOOD",
+   "STEEL"
+  ],
+  "Role": [
+   "PLAYER",
+   "ADMIN"
+  ],
+  "Tech": [
+   "AGRICULTURE",
+   "WOODWORKING",
+   "METALLURGY",
+   "STORAGE",
+   "CONSTRUCTION",
+   "RESEARCH_METHODS",
+   "GATHERING",
+   "LOGISTICS",
+   "DRILL",
+   "ARMOR",
+   "BALLISTICS",
+   "FIELD_MEDICINE",
+   "TRAINING_METHODS",
+   "MARCH_ORDER",
+   "ZOMBIOLOGY"
+  ],
+  "TimerKind": [
+   "BUILD",
+   "RESEARCH",
+   "TRAIN",
+   "HEAL"
+  ],
+  "UnitType": [
+   "INFANTRY",
+   "VEHICLE",
+   "SHOOTER"
+  ],
+  "WsEvent": [
+   "alliance_changed",
+   "battle",
+   "chat",
+   "incoming",
+   "map_changed",
+   "notice",
+   "report",
+   "session_ended",
+   "state_changed"
+  ]
+ },
+ "answers": [
+  {
+   "type": "PlayerState",
+   "content": {
+    "serverTime": 1790863260000,
+    "playerId": 1,
+    "name": "anna",
+    "role": "PLAYER",
+    "resources": [
+     {
+      "resource": "FOOD",
+      "amount": 45700,
+      "capacity": 46085,
+      "protectedAmount": 11521,
+      "perHour": 732
+     },
+     {
+      "resource": "WOOD",
+      "amount": 44847,
+      "capacity": 46085,
+      "protectedAmount": 11521,
+      "perHour": 0
+     },
+     {
+      "resource": "STEEL",
+      "amount": 48324,
+      "capacity": 46085,
+      "protectedAmount": 11521,
+      "perHour": 0
+     }
+    ],
+    "buildings": [
+     {
+      "plot": "HQ",
+      "type": "HQ",
+      "level": 10
+     },
+     {
+      "plot": "MAUER",
+      "type": "WALL",
+      "level": 10
+     },
+     {
+      "plot": "LAGER",
+      "type": "WAREHOUSE",
+      "level": 9
+     },
+     {
+      "plot": "KASERNE",
+      "type": "BARRACKS",
+      "level": 10
+     },
+     {
+      "plot": "FABRIK",
+      "type": "FACTORY",
+      "level": 10
+     },
+     {
+      "plot": "SCHIESSSTAND",
+      "type": "RANGE",
+      "level": 10
+     },
+     {
+      "plot": "LAZARETT",
+      "type": "HOSPITAL",
+      "level": 10
+     },
+     {
+      "plot": "LABOR",
+      "type": "LAB",
+      "level": 10
+     },
+     {
+      "plot": "SAMMELPUNKT",
+      "type": "RALLY_POINT",
+      "level": 10
+     },
+     {
+      "plot": "ALLIANZ",
+      "type": "ALLIANCE_CENTER",
+      "level": 10
+     },
+     {
+      "plot": "R1",
+      "type": "FARM",
+      "level": 5
+     },
+     {
+      "plot": "R2",
+      "type": "FARM",
+      "level": 5
+     },
+     {
+      "plot": "R3",
+      "type": "FARM",
+      "level": 5
+     }
+    ],
+    "timers": [
+     {
+      "id": 3,
+      "kind": "TRAIN",
+      "target": "BARRACKS",
+      "startedAt": 1790863200000,
+      "endsAt": 1790863300000,
+      "totalMs": 100000,
+      "helpRequested": false,
+      "helpCount": 0,
+      "helpMax": 0,
+      "unitType": "INFANTRY",
+      "tier": 1,
+      "count": 10,
+      "units": [],
+      "cost": {
+       "food": 300,
+       "wood": 200,
+       "steel": 50
+      }
+     },
+     {
+      "id": 2,
+      "kind": "RESEARCH",
+      "target": "AGRICULTURE",
+      "startedAt": 1790863200000,
+      "endsAt": 1790863500000,
+      "totalMs": 300000,
+      "helpRequested": true,
+      "helpCount": 0,
+      "helpMax": 10,
+      "level": 1,
+      "tech": "AGRICULTURE",
+      "units": [],
+      "cost": {
+       "food": 1000,
+       "wood": 1000,
+       "steel": 500
+      }
+     },
+     {
+      "id": 1,
+      "kind": "BUILD",
+      "target": "LAGER",
+      "startedAt": 1790863200000,
+      "endsAt": 1790863837000,
+      "totalMs": 637000,
+      "helpRequested": false,
+      "helpCount": 0,
+      "helpMax": 0,
+      "plot": "LAGER",
+      "buildingType": "WAREHOUSE",
+      "level": 10,
+      "units": [],
+      "cost": {
+       "food": 4132,
+       "wood": 6198,
+       "steel": 2066
+      }
+     }
+    ],
+    "research": [
+     {
+      "tech": "AGRICULTURE",
+      "level": 0
+     },
+     {
+      "tech": "WOODWORKING",
+      "level": 0
+     },
+     {
+      "tech": "METALLURGY",
+      "level": 0
+     },
+     {
+      "tech": "STORAGE",
+      "level": 0
+     },
+     {
+      "tech": "CONSTRUCTION",
+      "level": 0
+     },
+     {
+      "tech": "RESEARCH_METHODS",
+      "level": 0
+     },
+     {
+      "tech": "GATHERING",
+      "level": 0
+     },
+     {
+      "tech": "LOGISTICS",
+      "level": 0
+     },
+     {
+      "tech": "DRILL",
+      "level": 0
+     },
+     {
+      "tech": "ARMOR",
+      "level": 0
+     },
+     {
+      "tech": "BALLISTICS",
+      "level": 0
+     },
+     {
+      "tech": "FIELD_MEDICINE",
+      "level": 0
+     },
+     {
+      "tech": "TRAINING_METHODS",
+      "level": 0
+     },
+     {
+      "tech": "MARCH_ORDER",
+      "level": 0
+     },
+     {
+      "tech": "ZOMBIOLOGY",
+      "level": 0
+     }
+    ],
+    "troops": [
+     {
+      "type": "INFANTRY",
+      "tier": 1,
+      "home": 200,
+      "wounded": 0
+     },
+     {
+      "type": "INFANTRY",
+      "tier": 3,
+      "home": 308,
+      "wounded": 642
+     }
+    ],
+    "heroes": [
+     {
+      "hero": "RHEA",
+      "level": 1,
+      "xp": 50,
+      "xpNext": 100,
+      "marchId": 6,
+      "unlocked": true,
+      "unlockHq": 1
+     },
+     {
+      "hero": "VIKTOR",
+      "level": 1,
+      "xp": 0,
+      "xpNext": 100,
+      "marchId": 5,
+      "unlocked": true,
+      "unlockHq": 4
+     },
+     {
+      "hero": "KAYA",
+      "level": 1,
+      "xp": 0,
+      "xpNext": 100,
+      "unlocked": false,
+      "unlockHq": 15
+     },
+     {
+      "hero": "BROCK",
+      "level": 1,
+      "xp": 0,
+      "xpNext": 100,
+      "unlocked": false,
+      "unlockHq": 35
+     },
+     {
+      "hero": "NOVA",
+      "level": 1,
+      "xp": 0,
+      "xpNext": 100,
+      "unlocked": false,
+      "unlockHq": 50
+     },
+     {
+      "hero": "HERMES",
+      "level": 1,
+      "xp": 0,
+      "xpNext": 100,
+      "unlocked": false,
+      "unlockHq": 75
+     },
+     {
+      "hero": "ZEUS",
+      "level": 1,
+      "xp": 0,
+      "xpNext": 100,
+      "unlocked": false,
+      "unlockHq": 100
+     }
+    ],
+    "items": [
+     {
+      "item": "SPEED_5M",
+      "count": 8
+     },
+     {
+      "item": "SPEED_15M",
+      "count": 1
+     },
+     {
+      "item": "RES_FOOD_100",
+      "count": 4
+     },
+     {
+      "item": "RES_WOOD_100",
+      "count": 4
+     },
+     {
+      "item": "RES_STEEL_10",
+      "count": 6
+     },
+     {
+      "item": "RES_STEEL_100",
+      "count": 1
+     },
+     {
+      "item": "RELOCATE",
+      "count": 2
+     },
+     {
+      "item": "HERO_XP_S",
+      "count": 1
+     }
+    ],
+    "marches": [
+     {
+      "id": 5,
+      "playerId": 1,
+      "kind": "GATHER",
+      "state": "GATHERING",
+      "fromX": 30,
+      "fromY": 40,
+      "toX": 32,
+      "toY": 43,
+      "departAt": 1790863200000,
+      "arriveAt": 1790863244000,
+      "troopCount": 50,
+      "heroId": "VIKTOR",
+      "playerName": "anna",
+      "targetId": 998,
+      "troops": [
+       {
+        "type": "INFANTRY",
+        "tier": 3,
+        "count": 50
+       }
+      ],
+      "cargo": {
+       "food": 0,
+       "wood": 0,
+       "steel": 0
+      },
+      "gatherEndAt": 1790864156600,
+      "gatherRatePerHour": 4000.0,
+      "gatherStartAt": 1790863244000,
+      "load": 1014
+     },
+     {
+      "id": 6,
+      "playerId": 1,
+      "kind": "RALLY",
+      "state": "WAITING",
+      "fromX": 30,
+      "fromY": 40,
+      "toX": 30,
+      "toY": 40,
+      "departAt": 1790863200000,
+      "arriveAt": 1790865000000,
+      "troopCount": 50,
+      "heroId": "RHEA",
+      "playerName": "anna",
+      "rallyId": 1,
+      "troops": [
+       {
+        "type": "INFANTRY",
+        "tier": 3,
+        "count": 50
+       }
+      ],
+      "cargo": {
+       "food": 0,
+       "wood": 0,
+       "steel": 0
+      },
+      "load": 1014
+     }
+    ],
+    "base": {
+     "x": 30,
+     "y": 40
+    },
+    "protectionUntil": 0,
+    "shieldUntil": 0,
+    "offlineUntil": 0,
+    "donationsLeft": 20,
+    "badges": 0,
+    "shopBought": {},
+    "alliance": {
+     "id": 1,
+     "name": "Die Ersten",
+     "tag": "ERS",
+     "rank": "LEADER"
+    },
+    "daily": [
+     {
+      "task": "ZOMBIE_HUNT",
+      "progress": 1,
+      "target": 5,
+      "claimed": false
+     },
+     {
+      "task": "BUILDER",
+      "progress": 1,
+      "target": 1,
+      "claimed": false
+     },
+     {
+      "task": "DRILL",
+      "progress": 10,
+      "target": 200,
+      "claimed": false
+     },
+     {
+      "task": "GATHERER",
+      "progress": 500,
+      "target": 20000,
+      "claimed": false
+     },
+     {
+      "task": "COMRADE",
+      "progress": 0,
+      "target": 5,
+      "claimed": false
+     },
+     {
+      "task": "BONUS",
+      "progress": 0,
+      "target": 4,
+      "claimed": false
+     }
+    ],
+    "nextDailyResetAt": 1790906400000,
+    "achievements": [
+     {
+      "id": "HQ_2",
+      "progress": 2,
+      "target": 2,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "FIRST_ZOMBIE",
+      "progress": 1,
+      "target": 1,
+      "completed": true,
+      "claimed": false
+     },
+     {
+      "id": "FIRST_GATHER",
+      "progress": 1,
+      "target": 1,
+      "completed": true,
+      "claimed": false
+     },
+     {
+      "id": "HQ_3",
+      "progress": 3,
+      "target": 3,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "FIRST_RESEARCH",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "TRAIN_500",
+      "progress": 0,
+      "target": 500,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "JOIN_ALLIANCE",
+      "progress": 1,
+      "target": 1,
+      "completed": true,
+      "claimed": false
+     },
+     {
+      "id": "HQ_5",
+      "progress": 5,
+      "target": 5,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIE_5",
+      "progress": 1,
+      "target": 5,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "SCOUT_PLAYER",
+      "progress": 1,
+      "target": 1,
+      "completed": true,
+      "claimed": false
+     },
+     {
+      "id": "RALLY_FIGHT",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_10",
+      "progress": 10,
+      "target": 10,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIE_10",
+      "progress": 1,
+      "target": 10,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "DEFENSE_WIN",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "NEST_3",
+      "progress": 0,
+      "target": 3,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_15",
+      "progress": 10,
+      "target": 15,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIE_15",
+      "progress": 1,
+      "target": 15,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIES_200",
+      "progress": 1,
+      "target": 200,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIE_20",
+      "progress": 1,
+      "target": 20,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_20",
+      "progress": 10,
+      "target": 20,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_30",
+      "progress": 10,
+      "target": 30,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIE_30",
+      "progress": 1,
+      "target": 30,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_40",
+      "progress": 10,
+      "target": 40,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_50",
+      "progress": 10,
+      "target": 50,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_60",
+      "progress": 10,
+      "target": 60,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIE_40",
+      "progress": 1,
+      "target": 40,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_70",
+      "progress": 10,
+      "target": 70,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_80",
+      "progress": 10,
+      "target": 80,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_90",
+      "progress": 10,
+      "target": 90,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "ZOMBIE_50",
+      "progress": 1,
+      "target": 50,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "HQ_100",
+      "progress": 10,
+      "target": 100,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "OUTPOST",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false
+     }
+    ],
+    "cosmetics": {
+     "unlocked": [
+      "SKIN_DEFAULT",
+      "FRAME_DEFAULT"
+     ],
+     "skin": "SKIN_DEFAULT",
+     "frame": "FRAME_DEFAULT"
+    },
+    "maxZombieLevel": 1,
+    "zombiesDefeated": 1,
+    "unreadReports": 4,
+    "power": 45923,
+    "incoming": [],
+    "openAllianceHelps": 0,
+    "openGifts": 1,
+    "limits": {
+     "buildQueues": 3,
+     "marchSize": 4100,
+     "hospitalCapacity": 2235,
+     "reinforceCapacity": 11000,
+     "reinforcementsStationed": 0,
+     "freeHeroes": 0,
+     "maxZombieAttackLevel": 2
+    },
+    "allianceBlockUntil": 0,
+    "devMode": true,
+    "gameSpeed": 1.0,
+    "allianceBonuses": {},
+    "relocationLockedUntil": 1790852796000,
+    "newHqGifts": [
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8,
+     9,
+     10
+    ],
+    "openChatReports": 0
+   }
+  },
+  {
+   "type": "MapSnapshot",
+   "content": {
+    "width": 100,
+    "height": 100,
+    "objects": [
+     {
+      "id": 1,
+      "kind": "OUTPOST",
+      "x": 20,
+      "y": 20,
+      "level": 1,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 1,
+      "hordes": 0
+     },
+     {
+      "id": 2,
+      "kind": "OUTPOST",
+      "x": 80,
+      "y": 20,
+      "level": 1,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 2,
+      "hordes": 0
+     },
+     {
+      "id": 10,
+      "kind": "ZOMBIE",
+      "x": 55,
+      "y": 16,
+      "level": 7,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0
+     },
+     {
+      "id": 11,
+      "kind": "ZOMBIE",
+      "x": 94,
+      "y": 71,
+      "level": 3,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0
+     },
+     {
+      "id": 310,
+      "kind": "FIELD",
+      "x": 93,
+      "y": 52,
+      "level": 2,
+      "resType": "STEEL",
+      "amount": 30000,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0
+     },
+     {
+      "id": 311,
+      "kind": "FIELD",
+      "x": 6,
+      "y": 79,
+      "level": 1,
+      "resType": "WOOD",
+      "amount": 30000,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0
+     },
+     {
+      "id": 660,
+      "kind": "NEST",
+      "x": 76,
+      "y": 48,
+      "level": 2,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0
+     },
+     {
+      "id": 661,
+      "kind": "NEST",
+      "x": 35,
+      "y": 35,
+      "level": 1,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0
+     },
+     {
+      "id": 991,
+      "kind": "BASE",
+      "x": 30,
+      "y": 40,
+      "level": 0,
+      "playerId": 1,
+      "playerName": "anna",
+      "allianceId": 1,
+      "allianceTag": "ERS",
+      "skin": "SKIN_DEFAULT",
+      "shielded": false,
+      "offline": false,
+      "hq": 10,
+      "site": 0,
+      "hordes": 0
+     },
+     {
+      "id": 992,
+      "kind": "BASE",
+      "x": 34,
+      "y": 40,
+      "level": 0,
+      "playerId": 2,
+      "playerName": "bert",
+      "allianceId": 1,
+      "allianceTag": "ERS",
+      "skin": "SKIN_DEFAULT",
+      "shielded": false,
+      "offline": false,
+      "hq": 10,
+      "site": 0,
+      "hordes": 0
+     }
+    ],
+    "marches": [
+     {
+      "id": 5,
+      "playerId": 1,
+      "kind": "GATHER",
+      "state": "GATHERING",
+      "fromX": 30,
+      "fromY": 40,
+      "toX": 32,
+      "toY": 43,
+      "departAt": 1790863200000,
+      "arriveAt": 1790863244000,
+      "troopCount": 50,
+      "heroId": "VIKTOR",
+      "playerName": "anna",
+      "allianceId": 1,
+      "allianceTag": "ERS",
+      "targetId": 998,
+      "troops": [
+       {
+        "type": "INFANTRY",
+        "tier": 3,
+        "count": 50
+       }
+      ],
+      "cargo": {
+       "food": 0,
+       "wood": 0,
+       "steel": 0
+      },
+      "gatherEndAt": 1790864156600,
+      "gatherRatePerHour": 4000.0,
+      "gatherStartAt": 1790863244000,
+      "load": 1014
+     }
+    ]
+   }
+  },
+  {
+   "type": "ReportDto",
+   "content": {
+    "id": 5,
+    "kind": "BATTLE",
+    "createdAt": 1790852496000,
+    "read": true,
+    "title": "Niederlage gegen carl",
+    "payload": {
+     "type": "battle",
+     "at": 1790852496000,
+     "x": 38,
+     "y": 40,
+     "marchKind": "ATTACK",
+     "targetKind": "BASE",
+     "targetLevel": 0,
+     "isAttacker": true,
+     "won": false,
+     "attackerWon": false,
+     "fought": true,
+     "rounds": 9,
+     "attackers": [
+      {
+       "playerId": 1,
+       "name": "anna",
+       "hero": "RHEA",
+       "heroLevel": 1,
+       "heroXp": 0,
+       "stacks": [
+        {
+         "type": "INFANTRY",
+         "tier": 3,
+         "before": 600,
+         "wounded": 600,
+         "dead": 0,
+         "survived": 0
+        }
+       ],
+       "reinforcement": false
+      }
+     ],
+     "defenders": [
+      {
+       "playerId": 3,
+       "name": "carl",
+       "hero": "RHEA",
+       "heroLevel": 1,
+       "heroXp": 3600,
+       "stacks": [
+        {
+         "type": "INFANTRY",
+         "tier": 1,
+         "before": 200,
+         "wounded": 41,
+         "dead": 0,
+         "survived": 159
+        },
+        {
+         "type": "INFANTRY",
+         "tier": 3,
+         "before": 1000,
+         "wounded": 174,
+         "dead": 0,
+         "survived": 826
+        }
+       ],
+       "reinforcement": false
+      }
+     ],
+     "loot": {
+      "food": 0,
+      "wood": 0,
+      "steel": 0
+     },
+     "drops": [],
+     "rewards": {
+      "food": 0,
+      "wood": 0,
+      "steel": 0
+     },
+     "againstGatherer": false,
+     "lucky": false,
+     "attackerLuck": 0.9736923771353558,
+     "defenderLuck": 1.004111633418075,
+     "firstWin": []
+    }
+   }
+  },
+  {
+   "type": "ReportDto",
+   "content": {
+    "id": 4,
+    "kind": "GATHER",
+    "createdAt": 1790849318000,
+    "read": true,
+    "title": "Sammeln: 500 heimgebracht",
+    "payload": {
+     "type": "gather",
+     "at": 1790849318000,
+     "x": 32,
+     "y": 42,
+     "resource": "WOOD",
+     "amount": 500
+    }
+   }
+  },
+  {
+   "type": "ReportDto",
+   "content": {
+    "id": 2,
+    "kind": "SCOUT",
+    "createdAt": 1790848832000,
+    "read": true,
+    "title": "Aufklärung: carl",
+    "payload": {
+     "type": "scout",
+     "at": 1790848832000,
+     "targetId": 3,
+     "targetName": "carl",
+     "x": 38,
+     "y": 40,
+     "resources": [
+      {
+       "resource": "FOOD",
+       "amount": 52000,
+       "plunderable": 40479
+      },
+      {
+       "resource": "WOOD",
+       "amount": 52000,
+       "plunderable": 40479
+      },
+      {
+       "resource": "STEEL",
+       "amount": 51000,
+       "plunderable": 39479
+      }
+     ],
+     "troopsHome": [
+      {
+       "type": "INFANTRY",
+       "tier": 1,
+       "count": 200
+      },
+      {
+       "type": "INFANTRY",
+       "tier": 3,
+       "count": 1000
+      }
+     ],
+     "wallLevel": 10,
+     "reinforcementsTotal": 0,
+     "defenseHero": "RHEA",
+     "defenseHeroLevel": 1
+    }
+   }
+  },
+  {
+   "type": "ReportDto",
+   "content": {
+    "id": 1,
+    "kind": "BATTLE",
+    "createdAt": 1790848827000,
+    "read": true,
+    "title": "Sieg gegen Zombies Stufe 1",
+    "payload": {
+     "type": "battle",
+     "at": 1790848827000,
+     "x": 32,
+     "y": 41,
+     "marchKind": "ATTACK",
+     "targetKind": "ZOMBIE",
+     "targetLevel": 1,
+     "isAttacker": true,
+     "won": true,
+     "attackerWon": true,
+     "fought": true,
+     "rounds": 3,
+     "attackers": [
+      {
+       "playerId": 1,
+       "name": "anna",
+       "hero": "RHEA",
+       "heroLevel": 1,
+       "heroXp": 50,
+       "stacks": [
+        {
+         "type": "INFANTRY",
+         "tier": 3,
+         "before": 100,
+         "wounded": 2,
+         "dead": 0,
+         "survived": 98
+        }
+       ],
+       "reinforcement": false
+      }
+     ],
+     "defenders": [
+      {
+       "name": "Zombies Stufe 1",
+       "heroLevel": 0,
+       "heroXp": 0,
+       "stacks": [
+        {
+         "tier": 1,
+         "before": 60,
+         "wounded": 0,
+         "dead": 60,
+         "survived": 0
+        }
+       ],
+       "reinforcement": false
+      }
+     ],
+     "loot": {
+      "food": 0,
+      "wood": 0,
+      "steel": 0
+     },
+     "drops": [],
+     "rewards": {
+      "food": 400,
+      "wood": 400,
+      "steel": 160
+     },
+     "againstGatherer": false,
+     "lucky": false,
+     "attackerLuck": 1.0207879026932745,
+     "defenderLuck": 1.0084128842523203,
+     "firstWin": [
+      {
+       "item": "SPEED_15M",
+       "count": 1
+      },
+      {
+       "item": "HERO_XP_S",
+       "count": 1
+      }
+     ]
+    }
+   }
+  },
+  {
+   "type": "AllianceDetailDto",
+   "content": {
+    "summary": {
+     "id": 1,
+     "name": "Die Ersten",
+     "tag": "ERS",
+     "members": 2,
+     "power": 140343,
+     "joinMode": "REQUEST",
+     "leaderName": "anna",
+     "requested": false,
+     "memberLimit": 5
+    },
+    "description": "Hallo",
+    "createdAt": 1790848800000,
+    "members": [
+     {
+      "playerId": 1,
+      "name": "anna",
+      "rank": "LEADER",
+      "power": 45923,
+      "hqLevel": 10,
+      "lastLoginAt": 1790848800000,
+      "frame": "FRAME_DEFAULT"
+     },
+     {
+      "playerId": 2,
+      "name": "bert",
+      "rank": "MEMBER",
+      "power": 94420,
+      "hqLevel": 10,
+      "lastLoginAt": 1790848800000,
+      "frame": "FRAME_DEFAULT"
+     }
+    ],
+    "tech": [
+     {
+      "tech": "MEMBERS",
+      "level": 0,
+      "progress": 0,
+      "needed": 80,
+      "nextCost": {
+       "food": 500,
+       "wood": 500,
+       "steel": 0
+      }
+     },
+     {
+      "tech": "GATHER",
+      "level": 0,
+      "progress": 0,
+      "needed": 80,
+      "nextCost": {
+       "food": 750,
+       "wood": 0,
+       "steel": 0
+      }
+     },
+     {
+      "tech": "PRODUCTION",
+      "level": 0,
+      "progress": 0,
+      "needed": 80,
+      "nextCost": {
+       "food": 0,
+       "wood": 750,
+       "steel": 0
+      }
+     },
+     {
+      "tech": "ATTACK",
+      "level": 0,
+      "progress": 0,
+      "needed": 80,
+      "nextCost": {
+       "food": 375,
+       "wood": 0,
+       "steel": 375
+      }
+     },
+     {
+      "tech": "DEFENSE",
+      "level": 0,
+      "progress": 0,
+      "needed": 80,
+      "nextCost": {
+       "food": 0,
+       "wood": 375,
+       "steel": 375
+      }
+     }
+    ],
+    "memberLimit": 5
+   }
+  },
+  {
+   "type": "AllianceRequestDto",
+   "content": {
+    "playerId": 4,
+    "name": "dora",
+    "hqLevel": 10,
+    "power": 94420,
+    "createdAt": 1790848800000
+   }
+  },
+  {
+   "type": "HelpRequestDto",
+   "content": {
+    "timerId": 2,
+    "playerId": 1,
+    "playerName": "anna",
+    "kind": "RESEARCH",
+    "target": "AGRICULTURE",
+    "helpCount": 0,
+    "helpMax": 10,
+    "endsAt": 1790863500000
+   }
+  },
+  {
+   "type": "GiftDto",
+   "content": {
+    "id": 1,
+    "level": 5,
+    "createdAt": 1790863200000,
+    "expiresAt": 1791468000000
+   }
+  },
+  {
+   "type": "RallyDto",
+   "content": {
+    "id": 1,
+    "allianceId": 1,
+    "leaderId": 1,
+    "leaderName": "anna",
+    "targetId": 999,
+    "targetKind": "NEST",
+    "targetName": "Zombie-Nest",
+    "targetLevel": 1,
+    "x": 32,
+    "y": 44,
+    "launchAt": 1790865000000,
+    "state": "WAITING",
+    "participants": [
+     {
+      "playerId": 1,
+      "name": "anna",
+      "marchId": 6,
+      "units": 50,
+      "state": "WAITING",
+      "arriveAt": 1790865000000
+     }
+    ]
+   }
+  },
+  {
+   "type": "AllianceSummaryDto",
+   "content": {
+    "id": 1,
+    "name": "Die Ersten",
+    "tag": "ERS",
+    "members": 2,
+    "power": 140343,
+    "joinMode": "REQUEST",
+    "leaderName": "anna",
+    "requested": false,
+    "memberLimit": 5
+   }
+  },
+  {
+   "type": "RankingDto",
+   "content": {
+    "kind": "player-power",
+    "entries": [
+     {
+      "rank": 1,
+      "id": 2,
+      "name": "bert",
+      "value": 94420,
+      "allianceTag": "ERS",
+      "frame": "FRAME_DEFAULT"
+     },
+     {
+      "rank": 2,
+      "id": 4,
+      "name": "dora",
+      "value": 94420,
+      "frame": "FRAME_DEFAULT"
+     },
+     {
+      "rank": 3,
+      "id": 3,
+      "name": "carl",
+      "value": 80853,
+      "frame": "FRAME_DEFAULT"
+     },
+     {
+      "rank": 4,
+      "id": 1,
+      "name": "anna",
+      "value": 45923,
+      "allianceTag": "ERS",
+      "frame": "FRAME_DEFAULT"
+     }
+    ],
+    "own": {
+     "rank": 4,
+     "id": 1,
+     "name": "anna",
+     "value": 45923,
+     "allianceTag": "ERS",
+     "frame": "FRAME_DEFAULT"
+    }
+   }
+  },
+  {
+   "type": "PlayerProfileDto",
+   "content": {
+    "id": 1,
+    "name": "anna",
+    "allianceId": 1,
+    "allianceTag": "ERS",
+    "allianceName": "Die Ersten",
+    "power": 45923,
+    "hqLevel": 10,
+    "skin": "SKIN_DEFAULT",
+    "frame": "FRAME_DEFAULT",
+    "zombiesDefeated": 1,
+    "base": {
+     "x": 30,
+     "y": 40
+    },
+    "createdAt": 1790848800000
+   }
+  },
+  {
+   "type": "OutpostsDto",
+   "content": {
+    "battleFrom": 1790870400000,
+    "battleUntil": 1790881200000,
+    "hordeAt": 1791108000000,
+    "outposts": [
+     {
+      "site": 1,
+      "x": 20,
+      "y": 20,
+      "heldSince": 0,
+      "threat": 1,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 2,
+      "x": 80,
+      "y": 20,
+      "heldSince": 0,
+      "threat": 1,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 3,
+      "x": 80,
+      "y": 80,
+      "heldSince": 0,
+      "threat": 1,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 4,
+      "x": 20,
+      "y": 80,
+      "heldSince": 0,
+      "threat": 1,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 5,
+      "x": 50,
+      "y": 26,
+      "heldSince": 0,
+      "threat": 3,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 6,
+      "x": 74,
+      "y": 50,
+      "heldSince": 0,
+      "threat": 3,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 7,
+      "x": 50,
+      "y": 74,
+      "heldSince": 0,
+      "threat": 3,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 8,
+      "x": 26,
+      "y": 50,
+      "heldSince": 0,
+      "threat": 3,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     },
+     {
+      "site": 9,
+      "x": 50,
+      "y": 50,
+      "heldSince": 0,
+      "threat": 5,
+      "garrisonMarches": 0,
+      "garrisonUnits": 0,
+      "garrison": [],
+      "lockedUntil": 0,
+      "attacked": false
+     }
+    ]
+   }
+  },
+  {
+   "type": "ChatMessageDto",
+   "content": {
+    "id": 1,
+    "channel": "world",
+    "senderId": 1,
+    "senderName": "anna",
+    "frame": "FRAME_DEFAULT",
+    "text": "Hallo zusammen",
+    "createdAt": 1790863200000,
+    "deleted": false,
+    "system": false
+   }
+  },
+  {
+   "type": "AdminDto",
+   "content": {
+    "serverUrl": "http://localhost:8080",
+    "serverCode": "code",
+    "serverCodeActive": true,
+    "invites": [],
+    "players": [
+     {
+      "id": 1,
+      "name": "anna",
+      "role": "PLAYER",
+      "hqLevel": 10,
+      "power": 45923,
+      "allianceTag": "ERS",
+      "createdAt": 1790848800000,
+      "lastActiveAt": 1790848800000,
+      "bannedUntil": 0,
+      "mutedUntil": 0
+     },
+     {
+      "id": 2,
+      "name": "bert",
+      "role": "PLAYER",
+      "hqLevel": 10,
+      "power": 94420,
+      "allianceTag": "ERS",
+      "createdAt": 1790848800000,
+      "lastActiveAt": 1790848800000,
+      "bannedUntil": 0,
+      "mutedUntil": 0
+     },
+     {
+      "id": 3,
+      "name": "carl",
+      "role": "PLAYER",
+      "hqLevel": 10,
+      "power": 80853,
+      "createdAt": 1790848800000,
+      "lastActiveAt": 1790848800000,
+      "bannedUntil": 0,
+      "mutedUntil": 0
+     },
+     {
+      "id": 4,
+      "name": "dora",
+      "role": "PLAYER",
+      "hqLevel": 10,
+      "power": 94420,
+      "createdAt": 1790848800000,
+      "lastActiveAt": 1790848800000,
+      "bannedUntil": 0,
+      "mutedUntil": 0
+     }
+    ],
+    "reports": [],
+    "maxPlayers": 50
+   }
+  },
+  {
+   "type": "WsEvent",
+   "content": {
+    "type": "state_changed"
+   }
+  },
+  {
+   "type": "WsEvent",
+   "content": {
+    "type": "incoming",
+    "marchId": 1,
+    "attacker": "carl",
+    "kind": "ATTACK",
+    "arriveAt": 1790863260000
+   }
+  }
+ ]
+}

@@ -1359,6 +1359,9 @@ Alle Spielregeln liegen im `shared`-Modul und sind ohne Server testbar. Eine Sim
 | server | Abläufe: Registrierung, Bau, Uhr vorspulen, `settle`; Marsch, Kampf, Bericht, Heimkehr; Sammelangriff mit 3 Teilnehmern; Schutzregeln; Allianzhilfe; doppelte `X-Request-Id` | ktor-server-test-host, temporäre SQLite-Datei, steuerbare Uhr |
 | server | Neustart: überfällige Ereignisse werden in richtiger Reihenfolge nachgeholt | Engine zweimal starten |
 | shared | Kampfglück: gleich starke Armeen etwa ausgeglichen, sicherer Sieg ab gut 5 % mehr Truppen, Einschätzung und Verlustspanne | kotlin-test |
+| server | Ablehnungen: Jede Regel meldet den richtigen Grund, und der Spielstand bleibt unverändert | steuerbare Uhr, temporäre SQLite-Datei |
+| server | Alle Spielwerte aus `balance.json` und die daraus berechneten Kosten, Zeiten und Stärken sind in einer Datei festgehalten. Jede Abweichung lässt den Test scheitern, bis sie bewusst bestätigt ist | `numbers.txt` |
+| server | Verträglichkeit: Pfade, Datenformate und gespeicherte Antworten früherer Versionen. Alte Apps und gespeicherte Spielstände bleiben lesbar | eine Datei je Version |
 | core | Jede Aktion des Spielers: Der Knopf im Dialog ist da und schickt die richtige Anfrage. Ein neuer Befehl oder Dialog ohne Eintrag lässt den Test scheitern | die echte App ohne Fenster, nachgestellter Server |
 | core | Kein Dialog wird breiter als das Display, geprüft mit einem neuen und einem sehr weit ausgebauten Konto | die echte App ohne Fenster |
 | server | Migrationen: leere Datenbank und eine Datenbank aus 0.1.1 bis zur aktuellen Version, ohne Verlust von Spielständen | neue Datei je Test |
@@ -1575,7 +1578,7 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 7 | Rundengrenze 500 statt 20, damit bei hohen Truppenstufen nicht immer der Verteidiger gewinnt (E-75). |
 | 12, 15, 17 | Verhalten bei Verbindungsabbrüchen genauer festgelegt (E-76). |
 
-**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-81)
+**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-82)
 
 | Abschnitt | Änderung |
 | --- | --- |
@@ -1584,3 +1587,4 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 12, 17 | Dialoge werden nie breiter als das Display. Tests bedienen die echte App (E-79). |
 | 12 | Große Zahlen werden mit k und M gekürzt (E-80). |
 | 12 | Ein freies Labor zählt nicht mehr zu den Neuigkeiten bei „Mehr“ (E-81). |
+| 17 | Tests halten Spielwerte und Datenformate fest und prüfen jede Ablehnung (E-82). |

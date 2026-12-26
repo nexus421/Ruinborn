@@ -50,10 +50,12 @@ fun testConfig(dir: File, gameSpeed: Double = 1.0, maxPlayers: Int = 50, devMode
     passwordIterations = 10,
 )
 
-/** Checks that a command was refused with exactly this [code]. */
-fun assertRefused(code: ErrorCode, r: Res<*>) {
+/** Checks that a command was refused with exactly this [code] and, if given, this [text]. */
+fun assertRefused(code: ErrorCode, r: Res<*>, text: String? = null) {
     assertIs<ResultOf2.Failure<*>>(r, "Fehler $code erwartet, war $r")
-    assertEquals(code, (r.value as GameError).code)
+    val error = r.value as GameError
+    assertEquals(code, error.code, error.message)
+    text?.let { assertEquals(it, error.message) }
 }
 
 /**

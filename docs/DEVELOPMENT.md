@@ -50,6 +50,19 @@ deployment, releases and admin commands are described in [OPERATIONS.md](OPERATI
 clock. One of them plays random games and checks the basic rules after every step. `./gradlew :server:runSim` runs a balancing simulation over 60 days and writes `sim-result.csv`.
 `python3 tools/balance/longrun.py` estimates in seconds how many years the way to HQ 100 takes.
 
+Two server tests compare the game with stored files (E-82). They fail on every change and say what is different.
+
+- `GameNumbersTest` knows every value of `balance.json` and the costs, times and strengths computed from them (`numbers.txt`).
+  Confirm an intended change with the first command and check the diff before committing.
+- `CompatibilityTest` knows the paths, data formats and answers of every released version (`compat/<version>.json`). It names
+  what an older app or a saved game cannot handle. Its KDoc says what to do if such a break is intended. The second command stores a new
+  version, see [OPERATIONS.md](OPERATIONS.md#releases).
+
+```bash
+./gradlew :server:test --tests '*GameNumbersTest*' -Pruinborn.record
+./gradlew :server:test --tests '*CompatibilityTest*' -Pruinborn.record
+```
+
 ## Graphics and fonts
 
 All graphics come from code. The Python scripts in `tools/sprites` make buildings, units and icons, the Gradle module `tools` paints the landscape.

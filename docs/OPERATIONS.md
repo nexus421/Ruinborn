@@ -202,7 +202,14 @@ accounts are kept. Every player gets the starting state at the next login. Monit
 Version: `ruinborn.versionName` in `gradle.properties`, format `MAJOR.MINOR.PATCH` with minor and patch at most 99.
 `versionCode` is computed as `MAJOR * 10000 + MINOR * 100 + PATCH` (0.1.0 → 100) for Android, the
 `X-Client-Version` header and the server. The macOS package shows the `versionCode` as its version, because macOS
-refuses versions that start with 0. Nothing else has to be raised by hand.
+refuses versions that start with 0. No other number has to be raised by hand.
+
+After raising the version the build asks for the data formats of the new version. This command stores them, commit the new file
+with the version. If something changes before the release, delete the file and run it again. Never change the file of a released version.
+
+```bash
+./gradlew :server:test --tests '*CompatibilityTest*' -Pruinborn.record
+```
 
 Publishing a GitHub release with the tag `v` + version runs `.github/workflows/release.yml`. It checks the tag,
 builds and tests everything, signs the APK, runs `deploy/test/run.sh` and attaches:

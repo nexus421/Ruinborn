@@ -34,9 +34,6 @@ import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.HttpStatusCode
 import io.ktor.http.contentType
-import io.ktor.server.routing.HttpMethodRouteSelector
-import io.ktor.server.routing.RoutingNode
-import io.ktor.server.routing.getAllRoutes
 import io.ktor.server.routing.routing
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
@@ -77,17 +74,10 @@ class ApiAccessTest {
 
     private fun bodyFor(path: String) = if (path == "/api/alliance/donate") """{"tech":"GATHER"}""" else body
 
-    /** Path of a route with its parameters, e.g. `/api/timers/{id}/cancel`. */
-    private fun pathOf(node: RoutingNode): String =
-        generateSequence(node) { it.parent }.map { it.selector.toString() }.filter { it.isNotEmpty() && it.startsWith("(").not() && it != "/" }
-            .toList().reversed().joinToString("/", prefix = "/")
-
     private fun api(block: suspend ApplicationTestBuilder.() -> Unit) = testApplication {
         application {
             w.app.module(this)
-            routes += routing { }.getAllRoutes().mapNotNull { r ->
-                (r.selector as? HttpMethodRouteSelector)?.let { it.method to pathOf(r) }
-            }
+            routes += endpoints()
         }
         startApplication()
         block()
