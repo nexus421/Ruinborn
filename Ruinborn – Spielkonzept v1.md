@@ -602,7 +602,7 @@ Alle Items gibt es nur als Spielbelohnung: aus Zombies, Nestern, Allianzgeschenk
 | Umzugsgutschein | `RELOCATE` | Umzug nach Abschnitt 6 |
 | Heldenhandbuch klein, groß | `HERO_XP_S`, `HERO_XP_L` | 500 oder 2.000 Erfahrung für einen gewählten Helden |
 
-Vorratskisten können nicht geplündert werden, verfallen nie und dürfen das Lager überfüllen. Beute wird immer in möglichst wenige Kisten gepackt. Im Inventar sind sie je Ressource zusammengefasst und lassen sich gemeinsam öffnen.
+Vorratskisten können nicht geplündert werden, verfallen nie und dürfen das Lager überfüllen. Beute wird immer in möglichst wenige Kisten gepackt. Im Inventar sind sie je Ressource zusammengefasst. Öffnen lässt sich eine einzelne Kiste jeder Größe, alle Kisten einer Ressource oder alle Kisten auf einmal.
 
 Beschleuniger, Kisten und Handbücher lassen sich in beliebiger Anzahl auf einmal benutzen. Schild und Umzug werden einzeln benutzt.
 
@@ -788,6 +788,8 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 - Dialoge kommen von unten, damit der Daumen alles erreicht. Tippen auf den abgedunkelten Bereich, das ✕ und die Zurück-Taste schließen sie. Nur der Update-Dialog lässt sich nicht schließen.
 - Tippflächen sind mindestens 80 Einheiten hoch (rund 46 dp).
+- Der Inhalt eines Dialogs ist nie breiter als der Dialog, auch nicht mit den größten Zahlen und längsten Namen. Lange Texte brechen um.
+- Zahlen ab 10.000 stehen gekürzt mit höchstens einer Stelle nach dem Komma: 12,3k für Tausend, 10,7M für Millionen.
 - Truppenwerte erscheinen als Balken mit Marken der anderen beiden Truppentypen, dazu „Stark gegen“ und „Anfällig für“.
 - Die Spielhilfe hat drei Reiter: So geht’s, Was wann (aus den echten Spielwerten erzeugt, mit der eigenen Position) und Kampf (Konter, Kampfglück, Masse, Traglast).
 
@@ -803,7 +805,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 **BaseScreen**
 
 - Isometrische Ansicht, per Wischen verschiebbar, mit zwei Fingern von 0,5 bis 1,6 zoombar.
-- Die 20 Bauplätze liegen in Vierteln statt in einem Raster: Felder im Norden, Holz und Stahl im Osten, Hauptquartier und Lager in der Mitte, Labor und Lazarett im Westen, Militär im Südwesten, Fabrik und Allianzzentrum am Tor im Süden. Welcher Ressourcenplatz was trägt, bestimmt weiter der Spieler. Die App stellt gleiche Ressourcengebäude nebeneinander in ihr Viertel, für den Server ist ein Platz nur eine Nummer. Die Positionen stehen in `assets/base_layout.json` (Platz-ID, Kachel, Größe). Die Mauer ist kein Gebäude mehr, sondern umgibt die ganze Basis; Tippen auf Mauer oder Tor öffnet sie.
+- Die 20 Bauplätze liegen in Vierteln statt in einem Raster: Felder im Norden, Holz und Stahl im Osten, Hauptquartier und Lager in der Mitte, Labor und Lazarett im Westen, Kaserne, Schießstand und Fabrik im Südwesten, Sammelpunkt und Allianzzentrum am Tor im Süden. Welcher Ressourcenplatz was trägt, bestimmt weiter der Spieler. Die App stellt gleiche Ressourcengebäude nebeneinander in ihr Viertel, für den Server ist ein Platz nur eine Nummer. Die Positionen stehen in `assets/base_layout.json` (Platz-ID, Kachel, Größe). Die Mauer ist kein Gebäude mehr, sondern umgibt die ganze Basis; Tippen auf Mauer oder Tor öffnet sie.
 - Leere Plätze zeigen ein Baustellen-Symbol, gesperrte Plätze ein Schloss mit der nötigen HQ-Stufe. Gebäude im Ausbau zeigen ein Gerüst mit Restzeit.
 - Die Stufe steht am Gebäude: nur als Zahl (Standard), mit Name oder gar nicht, einstellbar. Ein grüner Pfeil zeigt, was sich gerade ausbauen lässt.
 - Die Basis verwandelt sich mit der HQ-Stufe in acht Schritten:
@@ -1094,7 +1096,7 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `POST /api/timers/{id}/cancel` | abbrechen, 50 % Erstattung |
 | `POST /api/timers/{id}/help` | Allianzhilfe anfordern |
 | `POST /api/items/use` | `{item, count, heroId?, x?, y?}` |
-| `POST /api/items/open-chests` | `{resource}`, öffnet alle Vorratskisten dieser Ressource |
+| `POST /api/items/open-chests` | `{resource?}`, öffnet alle Vorratskisten dieser Ressource, ohne Angabe die aller Ressourcen |
 | `GET /api/map` | alle Kartenobjekte und sichtbaren Märsche |
 | `POST /api/marches` | `{kind, heroId?, troops, x, y}` |
 | `POST /api/marches/{id}/recall` | Rückruf |
@@ -1357,6 +1359,8 @@ Alle Spielregeln liegen im `shared`-Modul und sind ohne Server testbar. Eine Sim
 | server | Abläufe: Registrierung, Bau, Uhr vorspulen, `settle`; Marsch, Kampf, Bericht, Heimkehr; Sammelangriff mit 3 Teilnehmern; Schutzregeln; Allianzhilfe; doppelte `X-Request-Id` | ktor-server-test-host, temporäre SQLite-Datei, steuerbare Uhr |
 | server | Neustart: überfällige Ereignisse werden in richtiger Reihenfolge nachgeholt | Engine zweimal starten |
 | shared | Kampfglück: gleich starke Armeen etwa ausgeglichen, sicherer Sieg ab gut 5 % mehr Truppen, Einschätzung und Verlustspanne | kotlin-test |
+| core | Jede Aktion des Spielers: Der Knopf im Dialog ist da und schickt die richtige Anfrage. Ein neuer Befehl oder Dialog ohne Eintrag lässt den Test scheitern | die echte App ohne Fenster, nachgestellter Server |
+| core | Kein Dialog wird breiter als das Display, geprüft mit einem neuen und einem sehr weit ausgebauten Konto | die echte App ohne Fenster |
 | server | Migrationen: leere Datenbank und eine Datenbank aus 0.1.1 bis zur aktuellen Version, ohne Verlust von Spielständen | neue Datei je Test |
 
 GitHub Actions führt bei jedem Push `./gradlew build` auf `ubuntu-latest` mit Amazon Corretto 25 aus (actions/setup-java mit distribution corretto und java-version 25).
@@ -1570,3 +1574,12 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 13, 14, 15 | Erste Migration V002, eingebaute Mindestversion der App (E-74). |
 | 7 | Rundengrenze 500 statt 20, damit bei hohen Truppenstufen nicht immer der Verteidiger gewinnt (E-75). |
 | 12, 15, 17 | Verhalten bei Verbindungsabbrüchen genauer festgelegt (E-76). |
+
+**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-80)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 10, 15 | Vorratskisten wieder einzeln öffnen, dazu alle Kisten auf einmal (E-77). |
+| 12 | Fabrik und Sammelpunkt haben die Plätze getauscht (E-78). |
+| 12, 17 | Dialoge werden nie breiter als das Display. Tests bedienen die echte App (E-79). |
+| 12 | Große Zahlen werden mit k und M gekürzt (E-80). |

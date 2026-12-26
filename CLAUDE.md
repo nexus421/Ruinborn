@@ -29,6 +29,7 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 - New DTO fields always get a default value (older clients ignore unknown fields).
 - Dialogs: after `close()`, `stage` is null. Store it in a variable first if another dialog is opened afterwards.
 - All client texts live in `assets/i18n/strings.properties` (German). The test `AssetsTest` checks that every key used exists.
+- A new command needs an entry in `PlayerActionsTest`, a new dialog one in `DialogWidthTest` (E-79). Both use the real app through `TestApp`.
 - KDoc, comments and documentation are written in English. The concept and in-game texts stay German.
 - Version: only `ruinborn.versionName` in `gradle.properties`. `versionCode` is computed from it (E-31), never add it by hand.
 - Server access goes through the reverse proxy (`proxy` in `config.json`, `ProxyGuard`, E-30). The client's session token is bound to the server address (`ServerSelection`, E-29).

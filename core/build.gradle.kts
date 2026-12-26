@@ -34,7 +34,13 @@ dependencies {
     implementation(libs.slf4j.api)
 
     testImplementation(kotlin("test"))
+    // The tests start the real app without a window (E-79).
+    testImplementation(libs.gdx.backend.headless)
+    testImplementation(variantOf(libs.gdx.platform) { classifier("natives-desktop") })
+    testImplementation(libs.ktor.client.mock)
 }
+// Loading the libGDX library needs this permission from Java 24 on.
+tasks.test { jvmArgs("--enable-native-access=ALL-UNNAMED") }
 
 // Assets live in the root directory (gdx-liftoff convention). Tests load them from the classpath.
 sourceSets.test { resources.srcDir(rootProject.file("assets")) }

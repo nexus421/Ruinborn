@@ -15,11 +15,25 @@ class FmtTest {
 
     @Test
     fun shortNumbers() {
-        assertEquals("9.999", Fmt.short(9_999))
-        assertEquals("12,3 Tsd.", Fmt.short(12_345).plain())
-        assertEquals("123 Tsd.", Fmt.short(123_456).plain())
-        assertEquals("1,23 Mio.", Fmt.short(1_234_567).plain())
+        assertEquals("0", Fmt.num(0))
+        assertEquals("9.999", Fmt.num(9_999))
+        assertEquals("10k", Fmt.num(10_000))
+        assertEquals("12,3k", Fmt.num(12_345))
+        assertEquals("123,5k", Fmt.num(123_456))
+        assertEquals("10,7M", Fmt.num(10_695_000))
+        assertEquals("1.234,6M", Fmt.num(1_234_567_890L))
         assertEquals("-1.234", Fmt.num(-1_234))
+        assertEquals("-12,3k", Fmt.num(-12_345))
+        assertEquals("12,3k", Fmt.num(12_345.5))
+    }
+
+    /** Rounding must not end in "1.000k". */
+    @Test
+    fun roundingReachesTheNextUnit() {
+        assertEquals("999,9k", Fmt.num(999_949))
+        assertEquals("1M", Fmt.num(999_950))
+        assertEquals("1M", Fmt.num(1_049_999))
+        assertEquals("1,1M", Fmt.num(1_050_000))
     }
 
     @Test
@@ -53,7 +67,7 @@ class FmtTest {
     /** Number and unit stay on one line, so there is no plain space in any of them. */
     @Test
     fun noLineBreakBetweenNumberAndUnit() {
-        listOf(Fmt.short(50_000), Fmt.short(500_000), Fmt.short(5_000_000), Fmt.percent(0.05), Fmt.percent(0.015), Fmt.duration(90_000_000), Fmt.rough(200_000_000)).forEach { s ->
+        listOf(Fmt.num(50_000), Fmt.num(5_000_000), Fmt.percent(0.05), Fmt.percent(0.015), Fmt.duration(90_000_000), Fmt.rough(200_000_000)).forEach { s ->
             assertEquals(-1, s.indexOf(' '), s)
         }
         assertEquals("1,5 %", Fmt.percent(0.015).plain())

@@ -386,7 +386,9 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         /** Background information, scrolls with the troops. */
         val more = Table()
         private val units = ui.label("", "bold")
-        private val load = ui.label("", "muted")
+
+        /** With the stock of the field the text is longer than one line. */
+        private val load = ui.label("", "muted", wrap = kind == MarchKind.GATHER)
         private var own = 0L
         private val enemy: Long? = enemyPower()
         private val ownPower = ui.label("0", "bold", align = Align.right)
@@ -413,16 +415,21 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         init {
             box.defaults().growX().padBottom(4f)
             more.defaults().growX().padBottom(8f)
-            val size = Table()
-            size.add(units).growX()
-            size.add(load).right()
-            box.add(size).row()
+            if (kind == MarchKind.GATHER) {
+                box.add(units).row()
+                box.add(load).row()
+            } else {
+                val size = Table()
+                size.add(units).growX()
+                size.add(load).right()
+                box.add(size).row()
+            }
             if (kind == MarchKind.ATTACK || kind == MarchKind.RALLY) {
                 val vs = Table()
                 fun row(name: String, share: () -> Float, color: Color, value: Label) {
                     vs.add(ui.label(name, "small")).width(130f).left()
                     vs.add(ui.bar(share, color, 22f)).growX().height(38f)
-                    vs.add(value).width(170f).right().row()
+                    vs.add(value).minWidth(170f).right().row()
                 }
                 fun share(v: Long) = v.toFloat() / maxOf(own, enemy ?: 0, 1) * 0.94f
                 row(tr("march.you"), { share(own) }, Palette.barInfo, ownPower)

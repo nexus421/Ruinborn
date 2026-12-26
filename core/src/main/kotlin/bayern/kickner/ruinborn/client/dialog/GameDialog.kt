@@ -65,7 +65,8 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         titleTable.add(pill).left().padLeft(16f)
         titleTable.add().expandX()
         add(scroll).grow().row()
-        add(footer).growX()
+        // A row that wants more than there is must not widen the dialog, otherwise both of its sides leave the display (E-79).
+        add(footer).growX().minWidth(0f)
         addListener(object : InputListener() {
             private var startedOutside = false
             private var typing = false
@@ -105,9 +106,9 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         refreshLater = false
         val y = scroll.scrollY
         content.clearChildren()
-        content.defaults().growX().padBottom(14f)
+        content.defaults().growX().minWidth(0f).padBottom(14f)
         footer.clearChildren()
-        footer.defaults().growX().padTop(12f)
+        footer.defaults().growX().minWidth(0f).padTop(12f)
         build()
         footer.invalidateHierarchy()
         content.invalidateHierarchy()

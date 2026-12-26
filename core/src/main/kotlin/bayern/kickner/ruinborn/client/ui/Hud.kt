@@ -132,8 +132,8 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             cell.add(ui.resourceIcon(r.resource, 46f)).size(46f).padRight(8f)
             val col = Table()
             val full = r.amount >= r.capacity
-            col.add(ui.label(Fmt.short(r.amount), if (full) "accent" else "bold")).left().row()
-            col.add(ui.label(if (full) tr("hud.full") else "+" + Fmt.short(r.perHour) + tr("hud.perHour"), "muted")).left().padTop(-3f)
+            col.add(ui.label(Fmt.num(r.amount), if (full) "accent" else "bold")).left().row()
+            col.add(ui.label(if (full) tr("hud.full") else "+" + Fmt.num(r.perHour) + tr("hud.perHour"), "muted")).left().padTop(-3f)
             cell.add(col).left().expandX()
             topBar.add(cell).growX().uniformX()
         }
@@ -156,7 +156,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
 
     private fun buildChips(p: PlayerState) {
         chips.clearChildren()
-        val (power, _) = chip(IconSprite.SWORD, Fmt.short(p.power), tr("hud.power"), ui.theme.bar) { MoreDialog.openGuide(game, stage, "fight") }
+        val (power, _) = chip(IconSprite.SWORD, Fmt.num(p.power), tr("hud.power"), ui.theme.bar) { MoreDialog.openGuide(game, stage, "fight") }
         chips.add(power).width(262f).height(TAP).padRight(8f)
         val shield = p.protection(game.client.api.serverTime.now())
         val open = { ShieldDialog(game).show(stage); Unit }

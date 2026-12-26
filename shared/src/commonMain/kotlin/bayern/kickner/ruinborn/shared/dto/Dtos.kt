@@ -304,9 +304,9 @@ data class SpeedupRequest(val item: ItemId, val count: Int)
 @Serializable
 data class ItemUseRequest(val item: ItemId, val count: Int = 1, val heroId: HeroId? = null, val x: Int? = null, val y: Int? = null)
 
-/** Opens all supply chests of one resource. */
+/** Opens all supply chests of one resource, without [resource] those of all (E-77). */
 @Serializable
-data class OpenChestsRequest(val resource: Resource)
+data class OpenChestsRequest(val resource: Resource? = null)
 
 @Serializable
 data class MarchRequest(val kind: MarchKind, val heroId: HeroId? = null, val troops: List<TroopCount> = emptyList(), val x: Int, val y: Int)

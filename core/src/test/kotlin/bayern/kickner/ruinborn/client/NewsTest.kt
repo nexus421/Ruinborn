@@ -10,6 +10,7 @@ import bayern.kickner.ruinborn.client.ui.claimable
 import bayern.kickner.ruinborn.client.ui.protection
 import bayern.kickner.ruinborn.client.ui.queue
 import bayern.kickner.ruinborn.client.ui.researchWaits
+import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.balance.BalanceCodec
 import bayern.kickner.ruinborn.shared.dto.AchievementDto
 import bayern.kickner.ruinborn.shared.dto.DailyDto
@@ -170,12 +171,12 @@ class NewsTest {
         val zones = rules.balance.relocation.minHqByZone
         val p = testPlayer(hq = zones.getValue(3), items = listOf(ItemCount(ItemId.RELOCATE, 1)))
         for (zone in 1..3) assertNull(relocate(p, zone), "Zone $zone")
-        assertEquals("tile.relocateForeign", relocate(p, foreign = true))
-        assertEquals("tile.relocateNeedHq", relocate(testPlayer(hq = zones.getValue(3) - 1, items = p.items), 3))
-        assertEquals("tile.relocateNoVoucher", relocate(p.copy(items = emptyList())))
-        assertEquals("tile.relocateNoVoucher", relocate(p.copy(items = listOf(ItemCount(ItemId.RELOCATE, 0)))))
+        assertEquals(tr("tile.relocateForeign"), relocate(p, foreign = true))
+        assertEquals(tr("tile.relocateNeedHq", zones.getValue(3)), relocate(testPlayer(hq = zones.getValue(3) - 1, items = p.items), 3))
+        assertEquals(tr("tile.relocateNoVoucher"), relocate(p.copy(items = emptyList())))
+        assertEquals(tr("tile.relocateNoVoucher"), relocate(p.copy(items = listOf(ItemCount(ItemId.RELOCATE, 0)))))
         val attacked = p.copy(relocationLockedUntil = 1_000)
-        assertEquals("tile.relocateLocked", relocate(attacked, now = 999))
+        assertEquals(tr("tile.relocateLocked", "00:01"), relocate(attacked, now = 999))
         assertNull(relocate(attacked, now = 1_000))
     }
 
@@ -184,14 +185,14 @@ class NewsTest {
         val p = testPlayer(items = listOf(ItemCount(ItemId.RELOCATE, 1)))
         fun with(kind: MarchKind, state: MarchState) = relocate(p.copy(marches = listOf(testMarch(1, kind, state))))
         assertNull(with(MarchKind.GARRISON, MarchState.STATIONED))
-        assertEquals("tile.relocateMarches", with(MarchKind.GARRISON, MarchState.OUTBOUND))
-        assertEquals("tile.relocateMarches", with(MarchKind.REINFORCE, MarchState.STATIONED))
-        assertEquals("tile.relocateMarches", with(MarchKind.GATHER, MarchState.GATHERING))
+        assertEquals(tr("tile.relocateMarches"), with(MarchKind.GARRISON, MarchState.OUTBOUND))
+        assertEquals(tr("tile.relocateMarches"), with(MarchKind.REINFORCE, MarchState.STATIONED))
+        assertEquals(tr("tile.relocateMarches"), with(MarchKind.GATHER, MarchState.GATHERING))
     }
 
     @Test
     fun invitationsNameTheAppOnlyIfThereIsOne() {
-        assertEquals("admin.shareText", inviteText("https://example.org", "ABCD", null))
-        assertEquals("admin.shareText\nadmin.shareApp", inviteText("https://example.org", "ABCD", "https://example.org/app"))
+        assertEquals(tr("admin.shareText", "https://example.org", "ABCD"), inviteText("https://example.org", "ABCD", null))
+        assertEquals(tr("admin.shareText", "https://example.org", "ABCD") + "\n" + tr("admin.shareApp", "https://example.org/app"), inviteText("https://example.org", "ABCD", "https://example.org/app"))
     }
 }

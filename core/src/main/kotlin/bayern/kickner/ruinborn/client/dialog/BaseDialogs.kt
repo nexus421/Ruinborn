@@ -193,22 +193,33 @@ class InventoryDialog(game: RuinbornGame) : GameDialog(game, tr("inventory.title
         if (p.items.isEmpty()) {
             empty(tr("inventory.empty")); return
         }
-        // Chests are grouped per resource, so the many sizes stay readable.
-        Resource.entries.forEach { res ->
-            val chests = p.items.filter { rules.balance.items.chests[it.item]?.resource == res && it.count > 0 }
-            if (chests.isEmpty()) return@forEach
-            val total = chests.sumOf { rules.balance.items.chests.getValue(it.item).amount * it.count }
-            val head = ui.button(tr("inventory.openAll"), "secondary") { game.client.command({ openChests(OpenChestsRequest(res)) }) }
-            content.add(ui.entry(ui.icon(resourceSprite(res)), tr("inventory.supplies", res.label(), Fmt.num(total)), chests.sortedByDescending { it.item.ordinal }.joinToString(", ") {
-                tr("inventory.chests", it.count, Fmt.short(rules.balance.items.chests.getValue(it.item).amount))
-            }, head)).row()
-        }
+        val chests = p.items.filter { it.item.isChest && it.count > 0 }.groupBy { rules.balance.items.chests.getValue(it.item).resource }
+        if (chests.size > 1) content.add(ui.button(tr("inventory.openEverything"), "secondary") { game.client.command({ openChests(OpenChestsRequest()) }) }).row()
+        Resource.entries.forEach { res -> chests[res]?.let { content.add(chestCard(rules, res, it)).row() } }
         p.items.filter { it.item.isChest.not() }.sortedBy { it.item.ordinal }.forEach { itemRow(rules, it) }
     }
 
     override fun close() {
         super.close()
         game.refreshNews()
+    }
+
+    /** The chests of one resource: all of them at once, or a single one of each size (E-77). */
+    private fun chestCard(rules: Rules, res: Resource, chests: List<ItemCount>): Table {
+        fun amount(item: ItemId) = rules.balance.items.chests.getValue(item).amount
+        val card = ui.row(14f)
+        val head = Table()
+        head.add(ui.icon(resourceSprite(res))).size(64f).padRight(16f)
+        head.add(ui.label(tr("inventory.supplies", res.label(), Fmt.num(chests.sumOf { amount(it.item) * it.count })), "bold", wrap = true)).growX()
+        head.add(ui.button(tr("inventory.openAll"), "secondary") { game.client.command({ openChests(OpenChestsRequest(res)) }) }).padLeft(12f)
+        card.add(head).growX().row()
+        chests.sortedByDescending { it.item.ordinal }.forEach { c ->
+            val row = Table()
+            row.add(ui.label(tr("inventory.chests", Fmt.num(c.count), Fmt.num(amount(c.item))), wrap = true)).growX().padLeft(80f)
+            row.add(ui.button(tr("inventory.openOne"), "secondary") { game.client.command({ useItem(ItemUseRequest(c.item, 1)) }) }).padLeft(12f)
+            card.add(row).growX().padTop(8f).row()
+        }
+        return card
     }
 
     private fun itemRow(rules: Rules, it: ItemCount) {

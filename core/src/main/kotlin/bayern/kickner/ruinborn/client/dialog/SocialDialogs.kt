@@ -193,7 +193,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
             val r = ui.row()
             val info = Table()
             info.add(ui.label("[${s.tag}] ${s.name}", "bold", wrap = true)).growX().left().row()
-            info.add(ui.label(tr("alliance.summary", s.members, s.memberLimit, Fmt.short(s.power), s.leaderName, s.joinMode.label()), "small", wrap = true)).growX().left()
+            info.add(ui.label(tr("alliance.summary", s.members, s.memberLimit, Fmt.num(s.power), s.leaderName, s.joinMode.label()), "small", wrap = true)).growX().left()
             r.add(info).growX()
             val text = if (s.requested) tr("alliance.requested") else if (s.joinMode == JoinMode.OPEN) tr("alliance.join") else tr("alliance.request")
             r.add(ui.button(text, enabled = s.requested.not()) { game.client.command({ joinAlliance(s.id) }) { reload() } }).minWidth(170f)
@@ -249,20 +249,21 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
         d.members.forEach { m ->
             val r = ui.row()
             r.add(ui.label(m.name, "bold", wrap = true).apply { color = SpriteMap.frameColor(m.frame) }).growX().left().row()
-            r.add(ui.label(tr("alliance.member", m.rank.label(), m.hqLevel, Fmt.short(m.power)), "small", wrap = true)).growX().left().row()
+            r.add(ui.label(tr("alliance.member", m.rank.label(), m.hqLevel, Fmt.num(m.power)), "small", wrap = true)).growX().left().row()
             if (m.playerId != me) {
                 val actions = mutableListOf<Pair<String, String>>()
                 if (rank == AllianceRank.LEADER) {
                     if (m.rank == AllianceRank.MEMBER) actions += "promote" to tr("alliance.promote")
                     if (m.rank == AllianceRank.OFFICER) actions += "demote" to tr("alliance.demote")
-                    actions += "make-leader" to tr("alliance.makeLeader")
                 }
                 if (rank == AllianceRank.LEADER || (rank == AllianceRank.OFFICER && m.rank == AllianceRank.MEMBER)) actions += "kick" to tr("alliance.kick")
+                // Needs a row of its own, two of these texts are wider than the display.
+                if (rank == AllianceRank.LEADER) actions += "make-leader" to tr("alliance.makeLeader")
                 val buttons = Table()
                 actions.forEachIndexed { i, (a, text) ->
                     buttons.add(ui.button(text, if (a == "kick") "danger" else "secondary") {
                         ConfirmDialog(game, text, tr("alliance.memberConfirm", text, m.name), danger = a == "kick") { game.client.command({ manageMember(m.playerId, a) }) { reload() } }.show(stage)
-                    }).growX().uniformX().pad(4f)
+                    }).growX().uniformX().pad(4f).colspan(if (a == "make-leader") 2 else 1)
                     if (i % 2 == 1) buttons.row()
                 }
                 if (actions.isNotEmpty()) r.add(buttons).growX().padTop(8f)
@@ -275,7 +276,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
         if (requests.isEmpty()) return empty(tr("alliance.noRequests"))
         requests.forEach { q ->
             val r = ui.row()
-            r.add(ui.label(tr("alliance.requestRow", q.name, q.hqLevel, Fmt.short(q.power)), "small", wrap = true)).growX().left()
+            r.add(ui.label(tr("alliance.requestRow", q.name, q.hqLevel, Fmt.num(q.power)), "small", wrap = true)).growX().left()
             r.add(ui.button(tr("alliance.accept")) { game.client.command({ answerRequest(q.playerId, true) }) { reload() } }).padRight(6f)
             r.add(ui.button(tr("alliance.reject"), "secondary") { game.client.command({ answerRequest(q.playerId, false) }) { reload() } })
             content.add(r).row()
@@ -651,7 +652,7 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
             val head = ui.row()
             head.add(ui.icon(IconSprite.HERO_RHEA, 72f).apply { color = SpriteMap.frameColor(pr.frame) }).size(72f).padRight(12f)
             val info = Table()
-            info.add(ui.label(pr.name, "large").apply { color = SpriteMap.frameColor(pr.frame) }).left().row()
+            info.add(ui.label(pr.name, "large", wrap = true).apply { color = SpriteMap.frameColor(pr.frame) }).growX().left().row()
             info.add(ui.label(tr("profile.info", pr.allianceTag?.let { "[$it] ${pr.allianceName}" } ?: tr("profile.noAlliance"), pr.hqLevel, Fmt.num(pr.power), Fmt.num(pr.zombiesDefeated)), "small", wrap = true)).growX().left()
             head.add(info).growX()
             content.add(head).row()
@@ -675,7 +676,7 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
         list.forEach { c ->
             val row = ui.row(14f)
             row.add(ui.swatch(if (c.isSkin) SpriteMap.skinTint(c) else SpriteMap.frameColor(c))).size(36f).padRight(14f)
-            row.add(ui.label(c.label(), "bold")).width(210f).left()
+            row.add(ui.label(c.label(), "bold")).width(250f).left()
             when {
                 c == current -> row.add(ui.label(tr("profile.equipped"), "good")).expandX().right()
                 c in unlocked -> row.add(ui.button(tr("profile.equip"), "secondary") { game.client.command({ equip(req(c)) }) }).expandX().right()

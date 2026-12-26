@@ -99,6 +99,14 @@ class RenderLogicTest {
         assertEquals(home, full)
     }
 
+    /** Seen from the gate, all three training buildings stand on one side, rally point and alliance center on the other (E-78). */
+    @Test
+    fun militaryAndRallyPointStandOnTheirSidesOfTheGate() {
+        fun place(plot: Plot) = layout.plots.single { it.plot == plot }
+        listOf(Plot.KASERNE, Plot.SCHIESSSTAND, Plot.FABRIK).forEach { assertTrue(place(it).x + place(it).size <= layout.gate.from, "$it steht nicht im Südwesten") }
+        listOf(Plot.SAMMELPUNKT, Plot.ALLIANZ).forEach { assertTrue(place(it).x >= layout.gate.to, "$it steht nicht im Südosten") }
+    }
+
     @Test
     fun allPlacesLieInsideTheWall() {
         fun inside(x: Float, y: Float): Boolean {

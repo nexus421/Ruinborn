@@ -136,7 +136,7 @@ class AdminDialog(game: RuinbornGame, private var tab: String = "invite") : Game
             val card = ui.tapRow { AdminPlayerDialog(game, p, this@AdminDialog).show(stage) }
             val col = Table()
             col.add(ui.label((p.allianceTag?.let { "[$it] " } ?: "") + p.name, "bold", wrap = true)).growX().row()
-            col.add(ui.label(tr("admin.playerInfo", p.hqLevel, Fmt.short(p.power), lastSeen(p, now)), "muted", wrap = true)).growX()
+            col.add(ui.label(tr("admin.playerInfo", p.hqLevel, Fmt.num(p.power), lastSeen(p, now)), "muted", wrap = true)).growX()
             card.add(col).growX()
             playerState(p, now)?.let { card.add(ui.pill(it)).padLeft(10f) }
             content.add(card).padBottom(8f).row()

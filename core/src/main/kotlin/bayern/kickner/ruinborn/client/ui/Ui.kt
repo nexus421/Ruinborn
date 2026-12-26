@@ -120,7 +120,7 @@ class Ui(val assets: Assets) {
             if (amount <= 0) return@forEach
             add(resourceIcon(r, 40f)).size(40f).padRight(6f)
             val ok = available == null || (available[r] ?: 0) >= amount
-            add(label(Fmt.short(amount), if (ok) "small" else "bad")).padRight(26f)
+            add(label(Fmt.num(amount), if (ok) "small" else "bad")).padRight(26f)
         }
     }
 

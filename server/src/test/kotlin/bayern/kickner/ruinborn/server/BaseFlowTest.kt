@@ -283,6 +283,20 @@ class BaseFlowTest {
     }
 
     @Test
+    fun openAllChestsOfAllResources() {
+        val pid = w.register("max")
+        w.run { addItem(pid, ItemId.RES_FOOD_10, 7); addItem(pid, ItemId.RES_WOOD_1K, 2); addItem(pid, ItemId.RES_STEEL_10K, 1); addItem(pid, ItemId.SHIELD_3D, 3) }
+        w.exec { openChests(pid, null) }
+        assertEquals(2_070L, w.amount(pid, Resource.FOOD))
+        assertEquals(4_000L, w.amount(pid, Resource.WOOD))
+        assertEquals(11_000L, w.amount(pid, Resource.STEEL))
+        val left = w.state(pid).items.associate { it.item to it.count }
+        assertEquals(emptySet(), left.keys.filter { it.isChest }.toSet())
+        assertEquals(3, left[ItemId.SHIELD_3D])
+        expectError(ErrorCode.NOT_ENOUGH_ITEMS, w.tryExec { openChests(pid, null) })
+    }
+
+    @Test
     fun dailyTaskClaimAndBonus() {
         val pid = w.register("max")
         w.exec { build(pid, BuildRequest(Plot.HQ)) }

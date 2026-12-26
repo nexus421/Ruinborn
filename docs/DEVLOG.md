@@ -457,6 +457,20 @@ as the service user, who may not enter that directory. The containers started in
 - A failure before the new JAR was in place could restore the JAR of an even older version. `ruinborn-server.jar.prev` is now
   written before the service stops. A new scenario covers both.
 
+## 24. Feedback on 0.2.0 (26.12.2026)
+
+- The inventory opens single supply chests again, all of one resource, or all at once (E-77).
+- Factory and rally point swapped places (E-78). The ground stays the same, both places have the same size.
+- The march dialog for gathering was up to 890 units wide with 660 available, because two texts shared a row. The same search
+  found the member list of the alliance for leaders, the profile with a long name and one name in the cosmetics list.
+- The number on "Mehr" stayed after looking at the news. Base and map have a bar of their own, and only the visible one was
+  updated. Now both are.
+- Numbers from 10,000 on are short: `12,3k`, `10,7M` (E-80).
+- New tests use the real app without a window (E-79). They found the lost button, the wide dialogs and the stale number before
+  the fixes. Adding a command or a dialog without an entry in these tests makes them fail.
+
+Known gap: the server can send a reinforcement home on behalf of its host (`send-home`), but the app never had a button for it.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

@@ -11,10 +11,24 @@ object Fmt {
     private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val time = DateTimeFormatter.ofPattern("HH:mm")
 
-    /** 12345 → "12.345" */
+    /** Up to 9.999 exact, then with one decimal: 12.345 → "12,3k", 10.695.000 → "10,7M" (E-80). */
     fun num(n: Long): String {
-        val s = kotlin.math.abs(n).toString().reversed().chunked(3).joinToString(".").reversed()
+        val v = kotlin.math.abs(n)
+        val s = when {
+            v < 10_000 -> grouped(v)
+            // From here on rounding would give 1.000k.
+            v < 999_950 -> tenths(v, 1_000) + "k"
+            else -> tenths(v, 1_000_000) + "M"
+        }
         return if (n < 0) "-$s" else s
+    }
+
+    private fun grouped(n: Long): String = n.toString().reversed().chunked(3).joinToString(".").reversed()
+
+    /** [n] in units of [unit], rounded to one decimal that is left out if it is 0. */
+    private fun tenths(n: Long, unit: Long): String {
+        val t = (n + unit / 20) / (unit / 10)
+        return grouped(t / 10) + if (t % 10 == 0L) "" else ",${t % 10}"
     }
 
     fun num(n: Int): String = num(n.toLong())
@@ -23,16 +37,7 @@ object Fmt {
     private fun decimal(v: Double, digits: Int): String = String.format(java.util.Locale.ROOT, "%.${digits}f", v).replace('.', ',')
 
     /** 24.0 → "24", 1.5 → "1,5" */
-    fun num(v: Double): String = if (v == kotlin.math.floor(v)) num(v.toLong()) else decimal(v, 1)
-
-    /** Short form for tight bars: 12.345 → "12,3 Tsd.", 1.234.567 → "1,23 Mio." */
-    fun short(n: Long): String = when {
-        n >= 10_000_000 -> decimal(n / 1_000_000.0, 1) + "\u00A0Mio."
-        n >= 1_000_000 -> decimal(n / 1_000_000.0, 2) + "\u00A0Mio."
-        n >= 100_000 -> "${n / 1000}\u00A0Tsd."
-        n >= 10_000 -> decimal(n / 1000.0, 1) + "\u00A0Tsd."
-        else -> num(n)
-    }
+    fun num(v: Double): String = if (v == kotlin.math.floor(v) || v >= 10_000) num(v.toLong()) else decimal(v, 1)
 
     /** Readable duration: "1 h 43 min", "5 min 3 s", "12 s". */
     fun duration(ms: Long): String {

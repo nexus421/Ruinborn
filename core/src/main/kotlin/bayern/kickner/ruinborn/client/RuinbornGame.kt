@@ -8,7 +8,6 @@ import bayern.kickner.ruinborn.client.screen.BaseScreen
 import bayern.kickner.ruinborn.client.screen.LoginScreen
 import bayern.kickner.ruinborn.client.screen.MapScreen
 import bayern.kickner.ruinborn.client.screen.UiScreen
-import bayern.kickner.ruinborn.client.screen.WorldScreen
 import bayern.kickner.ruinborn.client.ui.DisplayEdges
 import bayern.kickner.ruinborn.client.ui.DisplaySettings
 import bayern.kickner.ruinborn.client.ui.Palette
@@ -184,10 +183,8 @@ class RuinbornGame(
     fun showMap() = setScreen<MapScreen>()
     fun mapScreen(): MapScreen = getScreen()
 
-    /** Updates the counter of "More" after the player has looked at something new. */
-    fun refreshNews() {
-        (shownScreen as? WorldScreen)?.hud?.refreshNews()
-    }
+    /** Updates the counter of "More" after the player has looked at something new. Base and map have a bar of their own each. */
+    fun refreshNews() = listOf(getScreen<BaseScreen>(), mapScreen()).forEach { it.hud.refreshNews() }
 
     fun copy(text: String) {
         Gdx.app.clipboard.contents = text

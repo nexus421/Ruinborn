@@ -240,12 +240,12 @@ fun Ctx.useItem(pid: Long, req: ItemUseRequest): Res<Unit> {
     return OK
 }
 
-/** Opens all supply chests of [resource] at once. */
-fun Ctx.openChests(pid: Long, resource: Resource): Res<Unit> {
+/** Opens all supply chests of [resource] at once, `null` = of all resources (E-77). */
+fun Ctx.openChests(pid: Long, resource: Resource?): Res<Unit> {
     settle(pid)
-    val chests = balance.items.chests.filterValues { it.resource == resource }.mapValues { itemCount(pid, it.key) }.filterValues { it > 0 }
-    ensure(chests.isNotEmpty(), ErrorCode.NOT_ENOUGH_ITEMS) { "Du hast keine Kisten dieser Ressource." }?.let { return it }
-    credit(pid, chests.entries.fold(Cost.ZERO) { sum, (item, n) -> sum + Cost.of(resource, balance.items.chests.getValue(item).amount * n) })
+    val chests = balance.items.chests.filterValues { resource == null || it.resource == resource }.mapValues { itemCount(pid, it.key) }.filterValues { it > 0 }
+    ensure(chests.isNotEmpty(), ErrorCode.NOT_ENOUGH_ITEMS) { if (resource == null) "Du hast keine Kisten." else "Du hast keine Kisten dieser Ressource." }?.let { return it }
+    credit(pid, chests.entries.fold(Cost.ZERO) { sum, (item, n) -> sum + balance.items.chests.getValue(item).let { Cost.of(it.resource, it.amount * n) } })
     chests.forEach { (item, n) -> addItem(pid, item, -n) }
     dirty(pid)
     return OK

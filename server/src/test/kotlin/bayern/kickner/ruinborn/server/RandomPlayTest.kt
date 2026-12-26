@@ -326,7 +326,7 @@ class RandomPlayTest {
                 "abbrechen" -> pick(allTimers()).let { t -> cancelTimer(if (rnd.nextInt(5) == 0) pid else t?.playerId ?: pid, t?.id ?: 0) }
                 "beschleunigen" -> pick(allTimers()).let { t -> speedup(t?.playerId ?: pid, t?.id ?: 0, ItemId.entries.filter { it.isSpeedup || rnd.nextInt(8) == 0 }.random(rnd), rnd.nextInt(0, 3)) }
                 "benutzen" -> tile().let { (x, y) -> useItem(pid, ItemUseRequest(ItemId.entries.random(rnd), rnd.nextInt(0, 3), hero, x + rnd.nextInt(3), y)) }
-                "Kisten öffnen" -> openChests(pid, Resource.entries.random(rnd))
+                "Kisten öffnen" -> openChests(pid, Resource.entries.random(rnd).takeIf { rnd.nextInt(4) > 0 })
                 "marschieren" -> MarchKind.entries.random(rnd).let { kind ->
                     val (x, y) = when (kind) {
                         MarchKind.ATTACK -> tile(MapObjectKind.BASE, MapObjectKind.ZOMBIE, MapObjectKind.FIELD)

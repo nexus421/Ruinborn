@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.client
 
 import bayern.kickner.ruinborn.client.dialog.buildProblem
+import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.balance.BalanceCodec
 import bayern.kickner.ruinborn.shared.dto.BuildingDto
 import bayern.kickner.ruinborn.shared.dto.CosmeticsDto
@@ -36,7 +37,7 @@ class BuildProblemTest {
 
     @Test
     fun smallWarehouseIsNoObstacleWithEnoughFromChests() {
-        assertEquals("build.warehouseTooSmall", problem(rules.storageCapacity(15, 0.0)), "voll, reicht aber nicht")
+        assertEquals(tr("build.warehouseTooSmall"), problem(rules.storageCapacity(15, 0.0)), "voll, reicht aber nicht")
         assertNull(problem(1_000_000), "Kisten dürfen über das Lager hinaus füllen")
     }
 }
