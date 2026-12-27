@@ -12,8 +12,22 @@ import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.rules.Rules
 
-/** Rewards of daily tasks and achievements that only need to be picked up. */
-fun PlayerState.claimable(): Int = daily.count { it.claimed.not() && it.progress >= it.target } + achievements.count { it.completed && it.claimed.not() }
+/** Finished daily tasks whose reward only needs to be picked up. */
+fun PlayerState.claimableDaily(): Int = daily.count { it.claimed.not() && it.progress >= it.target }
+
+fun PlayerState.claimableAchievements(): Int = achievements.count { it.completed && it.claimed.not() }
+
+fun PlayerState.claimable(): Int = claimableDaily() + claimableAchievements()
+
+/** Tab of the tasks where a reward waits. Daily ones first, they expire (E-84). */
+fun PlayerState.tasksTab(): String = if (claimableDaily() == 0 && claimableAchievements() > 0) "achievements" else "daily"
+
+/** Tab of the alliance the number in the bottom bar is about (E-84). */
+fun PlayerState.allianceTab(): String = when {
+    openGifts > 0 -> "gifts"
+    openAllianceHelps > 0 -> "help"
+    else -> "overview"
+}
 
 /** The laboratory stands idle although a technology could start right now. */
 fun PlayerState.researchWaits(rules: Rules): Boolean {

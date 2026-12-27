@@ -38,16 +38,16 @@ class DisplaySettings(private val store: KeyValueStore) {
     private inline fun <reified E : Enum<E>> read(key: String, default: E): E = enumValues<E>().firstOrNull { it.name == store.get(key) } ?: default
 
     companion object {
-        const val DAY_FROM = 8f
         const val NIGHT_FROM = 20f
+        const val NIGHT_UNTIL = 8f
 
-        /** Dusk and dawn end exactly at the full hour. */
+        /** Dusk before and dawn after the night, in hours. The night itself is never shortened (E-83). */
         const val TRANSITION = 0.5f
 
         fun nightAt(hour: Float): Float = when {
-            hour >= NIGHT_FROM || hour < DAY_FROM - TRANSITION -> 1f
+            hour >= NIGHT_FROM || hour < NIGHT_UNTIL -> 1f
             hour >= NIGHT_FROM - TRANSITION -> (hour - NIGHT_FROM + TRANSITION) / TRANSITION
-            hour < DAY_FROM -> (DAY_FROM - hour) / TRANSITION
+            hour < NIGHT_UNTIL + TRANSITION -> (NIGHT_UNTIL + TRANSITION - hour) / TRANSITION
             else -> 0f
         }
     }

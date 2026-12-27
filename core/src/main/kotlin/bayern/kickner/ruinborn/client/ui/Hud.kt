@@ -189,14 +189,15 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         if (goal != null || claimable > 0) {
             val t = Table()
             t.background = ui.theme.bar
-            t.pad(10f, 20f, 12f, 10f)
-            t.touchable = Touchable.enabled
-            t.onClick { TasksDialog(game, if (goal != null) "achievements" else "daily").show(stage) }
+            // Only the text can be tapped, not the whole bar: a tap on the button would count twice (E-84).
             val col = Table()
+            col.pad(10f, 20f, 12f, 10f)
+            col.touchable = Touchable.enabled
+            col.onClick { TasksDialog(game, if (claimable == 0 && goal != null) "achievements" else null).show(stage) }
             col.add(ui.label(tr("hud.nextGoal"), "muted")).left().row()
             col.add(ui.label(goal?.let { tr("achievement.${it.id.name}") } ?: tr("hud.allGoals"), "default", wrap = true)).growX().padTop(2f)
             t.add(col).growX()
-            if (claimable > 0) t.add(ui.mainButton(tr("hud.claimable", claimable), IconSprite.GIFT) { TasksDialog(game, if (p.dailyReady()) "daily" else "achievements").show(stage) }).padLeft(12f)
+            if (claimable > 0) t.add(ui.mainButton(tr("hud.claimable", claimable), IconSprite.GIFT) { TasksDialog(game).show(stage) }).pad(10f, 2f, 12f, 10f)
             banners.add(t).row()
         }
         offlineShown = offline()
@@ -318,5 +319,3 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
 }
 
 private const val OFFLINE_SHOWN_AFTER_MS = 1_500L
-
-private fun PlayerState.dailyReady() = daily.any { it.claimed.not() && it.progress >= it.target }

@@ -491,6 +491,13 @@ Harmless additions (optional fields, new events, new error codes) pass.
 
 Pictures are still not compared. A drawing mistake on the base or the map only shows up on screen.
 
+## 26. More feedback on 0.2.0 (27.12.2026)
+
+- The light at 7:48 looked like day. The clock was right, but dawn ended at 8:00 instead of starting then (E-83). Checked with
+  screenshots at eleven times of the day.
+- "1 abholen" opened two dialogs, the wrong one in front. The tasks in the menu always opened the daily ones, and the number at
+  the alliance always led to the overview. Now every hint opens its tab (E-84). `NewsTargetTest` taps all of them.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

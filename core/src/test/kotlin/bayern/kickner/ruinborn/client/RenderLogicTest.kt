@@ -315,10 +315,10 @@ class RenderLogicTest {
 
     @Test
     fun nightIsFromEightInTheEveningToEightInTheMorning() {
-        listOf(20f, 23.9f, 0f, 3f, 7.4f).forEach { assertEquals(1f, DisplaySettings.nightAt(it), "um $it Uhr") }
-        listOf(8f, 12f, 19.4f).forEach { assertEquals(0f, DisplaySettings.nightAt(it), "um $it Uhr") }
+        listOf(20f, 23.9f, 0f, 3f, 7.4f, 7.8f, 7.99f).forEach { assertEquals(1f, DisplaySettings.nightAt(it), "um $it Uhr") }
+        listOf(8.5f, 12f, 19.4f).forEach { assertEquals(0f, DisplaySettings.nightAt(it), "um $it Uhr") }
         assertTrue(DisplaySettings.nightAt(19.75f) in 0.4f..0.6f)
-        assertTrue(DisplaySettings.nightAt(7.75f) in 0.4f..0.6f)
+        assertTrue(DisplaySettings.nightAt(8.25f) in 0.4f..0.6f)
         // No jump of the light at any moment of the day.
         (0 until 24 * 60).map { DisplaySettings.nightAt(it / 60f) }.zipWithNext().forEach { (a, b) -> assertTrue(abs(a - b) < 0.05f) }
     }

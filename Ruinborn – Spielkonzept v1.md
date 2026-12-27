@@ -799,6 +799,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe.
 - Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
 - „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
+- Jeder Hinweis öffnet genau das, was er ankündigt: Aufgaben und Erfolge den Tab mit der abholbaren Belohnung, die Zahl an „Allianz“ den Tab „Geschenke“, ohne offene Geschenke den Tab „Hilfe“.
 - Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf.
 - Aktionen, die länger als 1 h dauern oder sich gegen Spieler richten, fordern eine Bestätigung.
 
@@ -823,7 +824,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 - Auch Gebäude verändern sich beim Ausbau: Das Hauptquartier hat 8 Formen im selben Takt, die Farm 7 (1, 4, 10, 20, 35, 60, 90: erst ein Beet, dann mehr Anbaufläche, Gewächshäuser, zuletzt eine Turmfarm). Kaserne, Fabrik und Schießstand haben 8 Formen, jede genau dann neu, wenn es die nächste Truppenstufe gibt. Sägewerk, Stahlwerk, Lager, Lazarett und Labor haben 3 (1, 10, 40).
 - In der Basis laufen Bewohner, Arbeiter und Soldaten auf den Wegen, Feuer flackern. Außerhalb der Mauer ist es düster, dort streifen Zombies.
-- Licht: automatisch nach der Uhr des Geräts, Nacht ab 20:00, Tag ab 8:00, mit je einer halben Stunde Übergang davor. Einstellbar: Automatisch, Tag, Nacht.
+- Licht: automatisch nach der Uhr des Geräts, von 20:00 bis 8:00 volle Nacht, davor und danach je eine halbe Stunde Dämmerung (19:30 bis 20:00 und 8:00 bis 8:30). Einstellbar: Automatisch, Tag, Nacht.
 - Akku sparen (Einstellung, normal aus): höchstens 30 Bilder pro Sekunde und keine Bewegung in der Landschaft. Ohne diese Einstellung gibt es keine Grenze außer der des Displays.
 
 **MapScreen**
@@ -1578,7 +1579,7 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 7 | Rundengrenze 500 statt 20, damit bei hohen Truppenstufen nicht immer der Verteidiger gewinnt (E-75). |
 | 12, 15, 17 | Verhalten bei Verbindungsabbrüchen genauer festgelegt (E-76). |
 
-**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-82)
+**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-84)
 
 | Abschnitt | Änderung |
 | --- | --- |
@@ -1588,3 +1589,5 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 12 | Große Zahlen werden mit k und M gekürzt (E-80). |
 | 12 | Ein freies Labor zählt nicht mehr zu den Neuigkeiten bei „Mehr“ (E-81). |
 | 17 | Tests halten Spielwerte und Datenformate fest und prüfen jede Ablehnung (E-82). |
+| 12 | Die Nacht dauert volle zwölf Stunden, es wird erst ab 8:00 hell (E-83). |
+| 12 | Hinweise öffnen den Tab, um den es geht (E-84). |

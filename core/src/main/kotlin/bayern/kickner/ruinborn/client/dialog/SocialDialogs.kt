@@ -12,6 +12,10 @@ import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.tiles
 import bayern.kickner.ruinborn.client.ui.tr
+import bayern.kickner.ruinborn.client.ui.allianceTab
+import bayern.kickner.ruinborn.client.ui.claimableAchievements
+import bayern.kickner.ruinborn.client.ui.claimableDaily
+import bayern.kickner.ruinborn.client.ui.tasksTab
 import bayern.kickner.ruinborn.shared.balance.Reward
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceDetailDto
@@ -57,8 +61,10 @@ fun rewardText(r: Reward, dailyAmount: Long? = null): String = when {
 
 // ---------------------------------------------------------------- Alliance
 
-class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDialog(game, tr("alliance.title")) {
-    private var tab = startTab
+/** Without [startTab] it opens where something waits for the player. */
+class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(game, tr("alliance.title")) {
+    /** `null` until the dialog knows the state of the player. */
+    private var chosen: String? = startTab
     private var detail: AllianceDetailDto? = null
     private var requests: List<AllianceRequestDto> = emptyList()
     private var helps: List<HelpRequestDto> = emptyList()
@@ -70,7 +76,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
     private var version = -1
 
     override fun onState(s: GameState) {
-        if (s.allianceVersion != version) {
+        if (s.player != null && s.allianceVersion != version) {
             version = s.allianceVersion
             reload()
         }
@@ -92,11 +98,11 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
     }
 
     override fun build() {
+        val p = state.player ?: return
         if (version < 0) {
             version = state.allianceVersion
             reload()
         }
-        val p = state.player ?: return
         val a = p.alliance
         if (a == null) {
             buildNoAlliance(p); return
@@ -108,7 +114,8 @@ class AllianceDialog(game: RuinbornGame, startTab: String = "overview") : GameDi
             "rallies" to tr("alliance.tab.rallies") + if (rallies.isNotEmpty()) " (${rallies.size})" else "",
             "gifts" to tr("alliance.tab.gifts") + if (gifts.isNotEmpty()) " (${gifts.size})" else "")
         if (a.rank != AllianceRank.MEMBER) opts.add(2, "requests" to tr("alliance.tab.requests") + if (requests.isNotEmpty()) " (${requests.size})" else "")
-        content.add(ui.segments(opts, tab) { tab = it; refresh() }).row()
+        val tab = chosen ?: p.allianceTab().also { chosen = it }
+        content.add(ui.segments(opts, tab) { chosen = it; refresh() }).row()
         when (tab) {
             "overview" -> overview(a.rank)
             "members" -> members(p.playerId, a.rank)
@@ -558,16 +565,21 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
 
 // ---------------------------------------------------------------- Tasks and achievements
 
-class TasksDialog(game: RuinbornGame, private var tab: String = "daily") : GameDialog(game, tr("tasks.title")) {
+/** Without [startTab] it opens where a reward waits. */
+class TasksDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(game, tr("tasks.title")) {
+    /** `null` until the dialog knows the state of the player. */
+    private var chosen: String? = startTab
+
     override fun build() {
         val p = state.player ?: return
         val rules = state.rules ?: return
         fun name(key: String, open: Int) = tr("tasks.$key") + if (open > 0) " ($open)" else ""
         val tabs = listOf(
-            "daily" to name("daily", p.daily.count { it.claimed.not() && it.progress >= it.target }),
-            "achievements" to name("achievements", p.achievements.count { it.completed && it.claimed.not() }),
+            "daily" to name("daily", p.claimableDaily()),
+            "achievements" to name("achievements", p.claimableAchievements()),
         )
-        content.add(ui.segments(tabs, tab) { tab = it; refresh() }).row()
+        val tab = chosen ?: p.tasksTab().also { chosen = it }
+        content.add(ui.segments(tabs, tab) { chosen = it; refresh() }).row()
         if (tab == "daily") {
             hint(tr("tasks.reset", Fmt.dateTime(p.nextDailyResetAt)))
             p.daily.forEach { d ->

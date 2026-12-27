@@ -46,6 +46,17 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 - A new refusal (`ensure`, `fail`) needs a test that triggers it, in `RejectionTest` if no other test fits.
 - Migrations: new file `server/src/main/resources/db/V00N__….sql` and an entry in `db/index.txt`. Never change `V001` once a server runs with it.
 
+## Tests (binding)
+
+- Every change is covered by tests: new functions, bug fixes, changed rules, everything. Write the test first and watch it fail for the
+  right reason. If something cannot be tested, say so and why.
+- Existing tests are only changed after the user has explicitly approved it. Ask before editing: name the test, what should change and why.
+  This also covers removing, disabling and loosening a test, and helpers if they change what existing tests check.
+- A test that fails after a change means the change is wrong until the user has decided otherwise.
+- Adding tests, and adding entries to the lists in existing ones (`PlayerActionsTest`, `DialogWidthTest`), needs no approval.
+- `numbers.txt` and `compat/`: a change of numbers or a new version the user asked for includes the approval to record it (see above).
+  Any other difference needs approval like every test.
+
 ## Common commands
 
 ```bash

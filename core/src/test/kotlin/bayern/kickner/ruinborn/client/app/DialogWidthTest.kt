@@ -42,7 +42,9 @@ import bayern.kickner.ruinborn.shared.model.Role
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.Group
+import com.badlogic.gdx.scenes.scene2d.ui.Button
 import com.badlogic.gdx.scenes.scene2d.ui.Label
+import com.badlogic.gdx.scenes.scene2d.utils.ClickListener
 import java.io.File
 import java.lang.reflect.Modifier
 import kotlin.test.Test
@@ -114,7 +116,7 @@ class DialogWidthTest {
 
     private val Label.ellipsis: Boolean get() = ELLIPSIS.get(this) != null
 
-    private fun Actor.describe() = (this as? Label)?.let { "„${it.shown().take(60)}“" } ?: "${this::class.simpleName} mit „${texts().joinToString(" | ") { it.shown() }.take(80)}“"
+    private fun Actor.describe() = (this as? Label)?.let { "„${it.shown().take(60)}“" } ?: "${this::class.simpleName ?: "Knopf"} mit „${texts().joinToString(" | ") { it.shown() }.take(80)}“"
 
     private fun check(world: World) {
         TestApp.start(world.state, world::answer)
@@ -143,6 +145,23 @@ class DialogWidthTest {
 
     @Test
     fun fitsForANewAccount() = check(emptyWorld)
+
+    /** A tap on such a button also counts for the row around it, then two things happen at once. */
+    @Test
+    fun noButtonSitsInARowThatCanBeTapped() {
+        fun Group.nested(where: String) = all().filterIsInstance<Button>().filter { b ->
+            generateSequence(b.parent) { it.parent }.any { p -> p.listeners.any { it is ClickListener } }
+        }.map { "$where: ${it.describe()}" }.toList()
+        val world = normalWorld
+        TestApp.start(world.state, world::answer)
+        val base = TestApp.stage.root.nested("Leisten der Basis")
+        TestApp.showMap()
+        val problems = base + TestApp.stage.root.nested("Leisten der Karte") + dialogs.flatMap { (name, create) ->
+            TestApp.start(world.state, world::answer)
+            TestApp.open(create).nested(name)
+        }
+        assertTrue(problems.isEmpty(), problems.joinToString("\n"))
+    }
 
     /** A new dialog has to be added to the list above, otherwise nobody measures it. */
     @Test
