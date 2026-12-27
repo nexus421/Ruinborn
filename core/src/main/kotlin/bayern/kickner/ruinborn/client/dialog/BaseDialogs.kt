@@ -209,7 +209,7 @@ class InventoryDialog(game: RuinbornGame) : GameDialog(game, tr("inventory.title
         game.refreshNews()
     }
 
-    /** The chests of one resource: all of them at once, or a single one of each size (E-77). */
+    /** The chests of one resource: all of them at once, all of one size, or a single one (E-77, E-97). */
     private fun chestCard(rules: Rules, res: Resource, chests: List<ItemCount>): Table {
         fun amount(item: ItemId) = rules.balance.items.chests.getValue(item).amount
         val card = ui.row(14f)
@@ -218,10 +218,12 @@ class InventoryDialog(game: RuinbornGame) : GameDialog(game, tr("inventory.title
         head.add(ui.label(tr("inventory.supplies", res.label(), Fmt.num(chests.sumOf { amount(it.item) * it.count })), "bold", wrap = true)).growX()
         head.add(ui.button(tr("inventory.openAll"), "secondary") { game.client.command({ openChests(OpenChestsRequest(res)) }) }).padLeft(12f)
         card.add(head).growX().row()
+        fun use(item: ItemId, n: Int) = game.client.command({ useItem(ItemUseRequest(item, n)) })
         chests.sortedByDescending { it.item.ordinal }.forEach { c ->
             val row = Table()
             row.add(ui.label(tr("inventory.chests", Fmt.num(c.count), Fmt.num(amount(c.item))), wrap = true)).growX().padLeft(80f)
-            row.add(ui.button(tr("inventory.openOne"), "secondary") { game.client.command({ useItem(ItemUseRequest(c.item, 1)) }) }).padLeft(12f)
+            row.add(ui.button(tr("inventory.openOne"), "secondary") { use(c.item, 1) }).padLeft(12f)
+            if (c.count > 1) row.add(ui.button(tr("inventory.openSize"), "secondary") { use(c.item, c.count) }).padLeft(8f)
             card.add(row).growX().padTop(8f).row()
         }
         return card

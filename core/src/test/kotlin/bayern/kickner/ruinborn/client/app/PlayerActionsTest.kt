@@ -91,6 +91,7 @@ class PlayerActionsTest {
 
     private fun items() {
         can(ApiClient::useItem, """POST /api/items/use {"item":"RES_STEEL_1M","count":1}""", ::InventoryDialog) { tap("1 öffnen", near = "Stahl") }
+        can(ApiClient::useItem, """POST /api/items/use {"item":"RES_STEEL_1M","count":9}""", ::InventoryDialog) { tap("Alle", near = "Stahl") }
         can(ApiClient::openChests, """POST /api/items/open-chests {"resource":"STEEL"}""", ::InventoryDialog) { tap("Alle öffnen", near = "Stahl") }
         can(ApiClient::openChests, "POST /api/items/open-chests {}", ::InventoryDialog) { tap("Alle Kisten öffnen") }
         can(ApiClient::useItem, """POST /api/items/use {"item":"SHIELD_8H","count":1}""", ::InventoryDialog) { tap("Benutzen", near = "Friedensschild 8 h"); tap("Ja") }

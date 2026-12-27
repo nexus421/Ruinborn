@@ -606,7 +606,7 @@ Alle Items gibt es nur als Spielbelohnung: aus Zombies, Nestern, Allianzgeschenk
 | Umzugsgutschein | `RELOCATE` | Umzug nach Abschnitt 6 |
 | Heldenhandbuch klein, groß | `HERO_XP_S`, `HERO_XP_L` | 500 oder 2.000 Erfahrung für einen gewählten Helden |
 
-Vorratskisten können nicht geplündert werden, verfallen nie und dürfen das Lager überfüllen. Beute wird immer in möglichst wenige Kisten gepackt. Im Inventar sind sie je Ressource zusammengefasst. Öffnen lässt sich eine einzelne Kiste jeder Größe, alle Kisten einer Ressource oder alle Kisten auf einmal.
+Vorratskisten können nicht geplündert werden, verfallen nie und dürfen das Lager überfüllen. Beute wird immer in möglichst wenige Kisten gepackt. Im Inventar sind sie je Ressource zusammengefasst. Öffnen lässt sich eine einzelne Kiste jeder Größe, alle Kisten einer Größe, alle Kisten einer Ressource oder alle Kisten auf einmal.
 
 Beschleuniger, Kisten und Handbücher lassen sich in beliebiger Anzahl auf einmal benutzen. Schild und Umzug werden einzeln benutzt.
 
@@ -1629,3 +1629,9 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | Abschnitt | Änderung |
 | --- | --- |
 | 16 | Einrichtung und Update sind derselbe eine Befehl. Ein Verbindungsabbruch lässt den Server nicht mehr stehen (E-96). |
+
+**Änderungen vom 27.12.2026: Rückmeldungen zu 0.3.0** (E-97)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 10 | Alle Vorratskisten einer Größe auf einmal öffnen (E-97). |

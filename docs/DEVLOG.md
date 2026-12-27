@@ -554,6 +554,10 @@ A local stand-in for GitHub served the files. Docker was not available, so this 
 - A connection lost right after the service was stopped left the server off. Fixed (E-96) with a new scenario.
 - The client code of 0.2.0 registered, built, fought, chatted and read its reports on the new server.
 
+## 31. Feedback on 0.3.0 (27.12.2026)
+
+- The inventory opens all supply chests of one size at once (E-97, `InventoryTest`).
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in
