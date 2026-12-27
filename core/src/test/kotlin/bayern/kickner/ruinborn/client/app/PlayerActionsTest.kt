@@ -115,6 +115,7 @@ class PlayerActionsTest {
             tap("Sammeln"); tap("Artemis"); tap("Maximum"); tap("Leeren"); tap("+", near = "Schützen T1"); tap("Sammeln")
         }
         can(ApiClient::recall, "POST /api/marches/81/recall", { MarchActionDialog(it, GATHER_MARCH) }) { tap("Zurückrufen") }
+        can(ApiClient::emergencyRecall, "POST /api/marches/emergency-recall", { QueueDialog(it, QueueKind.MARCHES) }, normalWorld.with { it.copy(emergencyRecallAt = 0) }) { tap("Rückruf"); tap("Rückruf") }
         can(ApiClient::rally, """POST /api/rallies {"x":42,"y":41,"waitMinutes":10,"heroId":"RHEA",$troops}""", tile(NEST)) { tap("Sammelangriff starten"); tap("10 min"); tap("Maximum"); tap("Starten") }
         can(ApiClient::joinRally, """POST /api/rallies/32/join {"heroId":"RHEA",$troops}""", alliance("rallies")) { tap("Beitreten"); tap("Maximum"); tap("Beitreten") }
         can(ApiClient::cancelRally, "POST /api/rallies/31/cancel", alliance("rallies")) { tap("Abbrechen", near = "max") }

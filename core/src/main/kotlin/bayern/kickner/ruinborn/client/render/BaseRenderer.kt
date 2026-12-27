@@ -23,6 +23,7 @@ import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.Plot
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.g2d.Batch
 import com.badlogic.gdx.graphics.g2d.TextureAtlas
@@ -64,6 +65,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     private val labels = Labels(assets)
     private val glow = sprites.shape("glow").keyFrames[0]
     private val white = sprites.white
+    private val disc = sprites.shape("disc").keyFrames[0]
     private val flame = sprites.shape("flame", FLAMES)
     private val light = LightMap(glow, white)
     private val atlas = TextureAtlas(Gdx.files.internal("base/base.atlas"))
@@ -236,6 +238,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
             st.data.lamps.forEach { l -> light.halo(batch, Iso.screenX(l.x, l.y) + l.dx, Iso.screenY(l.x, l.y) + l.z, 18f) }
             st.data.fires.forEach { f -> light.halo(batch, Iso.screenX(f.x, f.y), Iso.screenY(f.x, f.y) + f.z, 34f) }
         }
+        warn(batch, c, look)
         if (look.battle || look.alarm) alarm(batch, cam, look)
         badges(batch, cam, c, look)
     }
@@ -270,6 +273,34 @@ class BaseRenderer(private val assets: Assets) : Disposable {
             val x = gate.from - 1.5f + (round * 7 + i * 3) % 6
             batch.drawAt(sprites, FxSprite.EXPLOSION.def, Iso.screenX(x, gate.y + 0.6f), Iso.screenY(x, gate.y + 0.6f) + 20f, (t - round) * 0.9f, 1.1f)
         }
+    }
+
+    /** Two lamps on the roof of the hospital when it gets tight, with their shine on the ground. */
+    private fun warn(batch: Batch, c: BaseContent, look: BaseLook) {
+        val state = c.hospital?.state?.takeIf { it != HospitalState.CALM } ?: return
+        val s = c.spots.firstOrNull { it.type == BuildingType.HOSPITAL && it.level > 0 } ?: return
+        val x = Iso.screenX(s.place.cx, s.place.cy)
+        val y = Iso.screenY(s.place.cx, s.place.cy)
+        val looks = BaseSprite.HOSPITAL.looks
+        HOSPITAL_LAMPS[looks.indexOfLast { s.level >= it.level }.coerceAtLeast(0)].forEachIndexed { i, l ->
+            val power = WarningLight.power(state, look.time, i, look.lively)
+            val lx = x + l.x
+            val ly = y + l.y
+            fun shine(cx: Float, cy: Float, rx: Float, ry: Float) = batch.draw(glow, cx - rx, cy - ry, rx * 2, ry * 2)
+            batch.color = Labels.DARK
+            batch.draw(white, lx - 5f, ly - 2f, 10f, 4f)
+            batch.setColor(state.color.r, state.color.g, state.color.b, 0.5f + 0.5f * power)
+            batch.drawCentered(disc, lx, ly + 4f, LAMP_SIZE)
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE)
+            batch.setColor(state.color.r, state.color.g, state.color.b, power * state.shine * (0.42f + 0.18f * look.night))
+            shine(x + l.x * 1.15f, y - 30f, 125f, 62f)
+            batch.setColor(state.color.r, state.color.g, state.color.b, power * state.shine)
+            shine(lx, ly + 4f, 46f, 46f)
+            batch.setColor(1f, 1f, 0.92f, power)
+            shine(lx, ly + 4f, 11f, 11f)
+            batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+        }
+        batch.color = Color.WHITE
     }
 
     /** Red shine at the edges of the screen. */
@@ -342,6 +373,11 @@ class BaseRenderer(private val assets: Assets) : Disposable {
                 }
                 s.upgradable -> labels.upArrow(batch, x, y)
             }
+            // Under the level, and under the countdown while the hospital is being upgraded.
+            c.hospital?.takeIf { s.type == BuildingType.HOSPITAL && s.level > 0 }?.let { h ->
+                val power = maxOf(WarningLight.power(h.state, look.time, 0, look.lively), WarningLight.power(h.state, look.time, 1, look.lively))
+                labels.wounded(batch, x, y - (if (s.timer != null) 62f else 33f) * z, h, power)
+            }
             val t = s.timer ?: return@forEach
             val left = t.endsAt - look.now
             val total = (t.endsAt - t.startedAt).coerceAtLeast(1)
@@ -399,6 +435,9 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         /** The biggest building with scaffold and the jeep reach this far from their middle. */
         const val BUILDING_REACH = 420f
         const val PERSON_REACH = 90f
+
+        /** The shape `disc` as a small lamp. */
+        const val LAMP_SIZE = 0.09f
 
         private val DAY = Color(0.925f, 0.91f, 0.87f, 1f)
         private val NIGHT = Color(0.29f, 0.33f, 0.48f, 1f)

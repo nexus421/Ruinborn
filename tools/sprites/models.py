@@ -1064,6 +1064,13 @@ def _icon_body(sc, name):  # noqa: F811 (extends the base set with Ruinborn icon
             y = -7 + k * 4.6
             sc.box(-2, y - 1.8, 10, 2, y + 1.8, 20 - abs(k - 1.5) * 2, P["skin"])
         sc.box(-5, 9, 2, 5, 14, 12, P["skin"])
+    elif name == "siren":
+        sc.prism(0, 0, 0, 5, 13, P["metal_dk"], n=16, top=P["metal"])
+        sc.prism(0, 0, 5, 20, 9.5, P["red"], n=16, r_top=8.5, emissive=True)
+        sc.sphere(0, 0, 20, 8.5, (232, 84, 70), n=16, rings=6, z_scale=0.75)
+        # Rays to both sides and to the top.
+        for y, z, dy, dz in ((14, 14, 8, 0), (12, 24, 6, 5), (-14, 14, -8, 0), (-12, 24, -6, 5), (0, 31, 0, 7)):
+            sc.beam((0, y, z), (0, y + dy, z + dz), 2.6, 2.6, P["yellow"])
     elif name == "power":
         with sc.push(Rz(45)):
             for sgn in (-1, 1):
@@ -1075,5 +1082,5 @@ def _icon_body(sc, name):  # noqa: F811 (extends the base set with Ruinborn icon
 
 
 ICONS += ["shield", "crate", "book", "relocate", "sword", "clock", "scout", "chat", "report", "alliance", "gear",
-          "lock", "research", "hospital", "gift", "star", "trophy", "task", "map", "base", "troops", "help", "power",
+          "lock", "research", "hospital", "gift", "star", "trophy", "task", "map", "base", "troops", "help", "power", "siren",
           "hero_rhea", "hero_viktor", "hero_kaya", "hero_brock", "hero_nova", "hero_hermes", "hero_zeus"]

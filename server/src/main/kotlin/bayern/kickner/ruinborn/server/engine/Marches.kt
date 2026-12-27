@@ -362,6 +362,26 @@ fun Ctx.recall(pid: Long, marchId: Long): Res<Unit> {
     return OK
 }
 
+/** Brings all attack and gathering marches home within seconds (E-98). Nobody gets slower by it. */
+fun Ctx.emergencyRecall(pid: Long): Res<Unit> {
+    settle(pid)
+    val need = balance.marches.emergencyRecall.unlockHq
+    ensure(hqOf(pid) >= need, ErrorCode.REQUIREMENT_NOT_MET) { "Den Notfall-Rückruf gibt es ab HQ $need." }?.let { return it }
+    val readyAt = rules.emergencyRecallReadyAt(player(pid).emergencyRecallAt)
+    ensure(now >= readyAt, ErrorCode.REQUIREMENT_NOT_MET) { "Der Notfall-Rückruf ist erst ab ${formatTime(readyAt)} wieder bereit." }?.let { return it }
+    val coming = marchesOf(pid).filter { rules.emergencyRecallable(it.kind, it.state, it.arriveAt, now) }
+    ensure(coming.isNotEmpty(), ErrorCode.TARGET_INVALID) { "Es ist kein Marsch unterwegs, den der Notfall-Rückruf heimholen kann." }?.let { return it }
+    coming.forEach { m ->
+        if (m.state == MarchState.GATHERING) finishGathering(m)
+        val (x, y) = m.positionAt(now)
+        val normal = if (m.state == MarchState.OUTBOUND) now - m.departAt else rules.emergencyReturnMs
+        startReturn(m.id, x, y, minOf(rules.emergencyReturnMs, normal))
+    }
+    PlayerT.update({ PlayerT.id eq pid }) { it[emergencyRecallAt] = now }
+    dirty(pid)
+    return OK
+}
+
 /** Host sends a reinforcement home. */
 fun Ctx.sendHome(hostPid: Long, marchId: Long): Res<Unit> {
     val m = march(marchId)

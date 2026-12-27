@@ -557,6 +557,8 @@ A local stand-in for GitHub served the files. Docker was not available, so this 
 ## 31. Feedback on 0.3.0 (27.12.2026)
 
 - The inventory opens all supply chests of one size at once (E-97, `InventoryTest`).
+- Emergency recall: brings attack and gathering marches home within 3 seconds (E-98, `EmergencyRecallTest` on both sides).
+- The hospital in the base shows its wounded and warns when space runs out (E-99, `HospitalTest`).
 
 ## Open items (after the v1 scope of this stage)
 

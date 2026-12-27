@@ -92,6 +92,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     /** When the connection was lost. Short interruptions are not worth a message. */
     private var offlineSince = 0L
     private var offlineShown = false
+    private var recallShown = false
 
     init {
         banners.defaults().growX().padTop(8f)
@@ -207,12 +208,18 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         }
         offlineShown = offline()
         if (offlineShown) banners.add(banner(tr("hud.reconnecting"), ui.theme.bannerYellow)).row()
+        recallShown = recallHelps(s)
+        val recallAt = if (recallShown) p.attackOnMe() else null
         p.incoming.forEach { inc ->
             val row = banner("", ui.theme.bannerRed)
             val l = row.cells.first().actor as Label
             countdowns += Countdown(l, inc.arriveAt) { left ->
                 // A waiting rally has not started yet, the countdown runs to its start.
                 tr(if (inc.launchAt != null) "hud.incomingWaiting" else "hud.incoming", inc.target?.let { tr("hud.incomingOutpost", it) } ?: inc.kind.label(), inc.attacker, Fmt.countdown(left))
+            }
+            if (inc === recallAt) {
+                row.row()
+                row.add(ui.mainButton(tr("recall.all"), IconSprite.SIREN) { askEmergencyRecall(game, stage) }).growX().padTop(10f)
             }
             banners.add(row).row()
         }
@@ -225,6 +232,12 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         if (latest > BuildInfo.VERSION_CODE) {
             banners.add(banner(tr("hud.updateAvailable"), ui.theme.bannerBlue) { game.updateUrl?.let { Gdx.net.openURI(it) } }).row()
         }
+    }
+
+    /** The emergency recall would help against an attack right now (E-98). */
+    private fun recallHelps(s: GameState): Boolean {
+        val p = s.player ?: return false
+        return p.attackOnMe() != null && s.rules?.let { p.canRecallAll(it, game.client.api.serverTime.now()) } == true
     }
 
     // ---------------------------------------------------------------- Queues
@@ -310,7 +323,8 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             c.label.setText(c.format(left))
             if (left <= 0 && refreshedFor.add(c.endsAt)) game.client.refreshState()
         }
-        if (offline() != offlineShown) last?.let { s -> last = null; update(s) }
+        // The recall gets ready, or the last march gets home, without a new game state.
+        if (offline() != offlineShown || last?.let { recallHelps(it) != recallShown } == true) last?.let { s -> last = null; update(s) }
     }
 
     /** The bars start inside the safe area, base and map still fill the whole display behind them. */

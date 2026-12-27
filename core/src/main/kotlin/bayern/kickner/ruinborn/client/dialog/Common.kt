@@ -16,7 +16,8 @@ import kotlinx.coroutines.launch
 
 /** Question with two answers. [danger] = something is lost for good. */
 class ConfirmDialog(
-    game: RuinbornGame, title: String, private val text: String, private val yes: String = tr("common.yes"), private val danger: Boolean = false, private val onYes: () -> Unit,
+    game: RuinbornGame, title: String, private val text: String, private val yes: String = tr("common.yes"), private val danger: Boolean = false,
+    private val no: String = tr("common.no"), private val onYes: () -> Unit,
 ) : GameDialog(game, title) {
     override val rebuildOnState = false
     override val popup = true
@@ -24,7 +25,7 @@ class ConfirmDialog(
         content.add(ui.label(text, wrap = true)).row()
         val buttons = Table()
         buttons.defaults().growX().uniformX()
-        buttons.add(ui.button(tr("common.no"), "secondary") { close() }).padRight(12f)
+        buttons.add(ui.button(no, "secondary") { close() }).padRight(12f)
         buttons.add(ui.button(yes, if (danger) "danger" else "default") { close(); onYes() })
         content.add(buttons).padTop(8f).row()
     }

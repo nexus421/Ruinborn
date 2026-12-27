@@ -72,7 +72,7 @@ class Spot(
 }
 
 /** Content of the base view, only rebuilt when the game state changes. */
-class BaseContent(val hq: Int, val spots: List<Spot>) {
+class BaseContent(val hq: Int, val spots: List<Spot>, val hospital: HospitalLoad? = null) {
     companion object {
         /** [requiredHq] and [upgradable] come from the rules, so this stays free of numbers. */
         fun of(p: PlayerState, layout: BaseLayout, requiredHq: (Plot) -> Int, upgradable: (Plot, BuildingType, Int) -> Boolean): BaseContent {
@@ -89,7 +89,7 @@ class BaseContent(val hq: Int, val spots: List<Spot>) {
                     lockedUntilHq = if (b == null && t == null) requiredHq(place.plot).takeIf { it > hq } ?: 0 else 0,
                     upgradable = b != null && t == null && upgradable(place.plot, b.type, b.level + 1),
                 )
-            })
+            }, HospitalLoad.of(p))
         }
 
         /** A finished base for the login screen. */

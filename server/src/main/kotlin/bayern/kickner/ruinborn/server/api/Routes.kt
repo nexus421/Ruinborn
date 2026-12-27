@@ -41,6 +41,7 @@ import bayern.kickner.ruinborn.server.engine.deleteReport
 import bayern.kickner.ruinborn.server.engine.demolish
 import bayern.kickner.ruinborn.server.engine.disbandAlliance
 import bayern.kickner.ruinborn.server.engine.donate
+import bayern.kickner.ruinborn.server.engine.emergencyRecall
 import bayern.kickner.ruinborn.server.engine.ensure
 import bayern.kickner.ruinborn.server.engine.equipCosmetics
 import bayern.kickner.ruinborn.server.engine.fail
@@ -403,6 +404,7 @@ fun Application.apiRoutes(app: App) {
             val id = call.longParam("id") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Marsch.")
             stateCmd { recall(it.accountId, id) }
         }
+        post("/api/marches/emergency-recall") { stateCmd { emergencyRecall(it.accountId) } }
         post("/api/marches/{id}/send-home") {
             val id = call.longParam("id") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Marsch.")
             stateCmd { sendHome(it.accountId, id) }

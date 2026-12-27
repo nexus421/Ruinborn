@@ -147,6 +147,12 @@ class DialogWidthTest {
     @Test
     fun fitsForANewAccount() = check(emptyWorld)
 
+    /** The banner of an attack with its button, and the list of marches with the emergency recall. */
+    @Test
+    fun fitsWithTheEmergencyRecall() = listOf(0L, System.currentTimeMillis() + 14_000_000).forEach { ready ->
+        check(hugeWorld.with { p -> p.copy(emergencyRecallAt = ready, incoming = p.incoming.map { it.copy(target = null) }) })
+    }
+
     /** A tap on such a button also counts for the row around it, then two things happen at once. */
     @Test
     fun noButtonSitsInARowThatCanBeTapped() {

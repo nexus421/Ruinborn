@@ -259,6 +259,11 @@ fun Balance.validate(): List<String> {
     nonNeg("relocation.lockAfterAttackMin", relocation.lockAfterAttackMin)
 
     pos("marches.maxScouts", marches.maxScouts); pos("marches.minUnits", marches.minUnits)
+    marches.emergencyRecall.let {
+        pos("marches.emergencyRecall.unlockHq", it.unlockHq)
+        nonNeg("marches.emergencyRecall.cooldownHours", it.cooldownHours)
+        pos("marches.emergencyRecall.returnSec", it.returnSec)
+    }
 
     // combat
     pos("combat.maxRounds", combat.maxRounds); pos("combat.counterMultiplier", combat.counterMultiplier)

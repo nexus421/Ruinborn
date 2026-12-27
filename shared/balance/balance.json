@@ -128,7 +128,7 @@
     ]
   },
   "relocation": { "minHqByZone": { "1": 1, "2": 8, "3": 14 }, "lockAfterAttackMin": 5 },
-  "marches": { "maxScouts": 1, "minUnits": 1 },
+  "marches": { "maxScouts": 1, "minUnits": 1, "emergencyRecall": { "unlockHq": 10, "cooldownHours": 4, "returnSec": 3 } },
   "combat": {
     "maxRounds": 500,
     "counterMultiplier": 1.25,

@@ -13,6 +13,8 @@ import bayern.kickner.ruinborn.server.engine.createRally
 import bayern.kickner.ruinborn.server.engine.deleteOwnAccount
 import bayern.kickner.ruinborn.server.engine.disbandAlliance
 import bayern.kickner.ruinborn.server.engine.donate
+import bayern.kickner.ruinborn.server.engine.emergencyRecall
+import bayern.kickner.ruinborn.server.engine.formatTime
 import bayern.kickner.ruinborn.server.engine.heal
 import bayern.kickner.ruinborn.server.engine.joinAlliance
 import bayern.kickner.ruinborn.server.engine.joinRally
@@ -190,6 +192,25 @@ class RejectionTest {
         w.run { saveStock(a, food(price)) }
         send(a, MarchKind.SCOUT, 44 to 40)
         assertEquals(0L, w.amount(a, Resource.FOOD))
+    }
+
+    @Test
+    fun emergencyRecallWithoutTheLevelWithoutMarchesAndTooOften() {
+        val a = player("anna", 40, 40)
+        val none = "Es ist kein Marsch unterwegs, den der Notfall-Rückruf heimholen kann."
+        val zombies = w.placeObject(a, MapObjectKind.ZOMBIE, 1, 5)
+        send(a, MarchKind.ATTACK, zombies)
+        w.advance(10_000)
+        refused(a, ErrorCode.REQUIREMENT_NOT_MET, "Den Notfall-Rückruf gibt es ab HQ 10.") { emergencyRecall(a) }
+        w.setLevels(a, Plot.HQ to 10)
+        w.exec { emergencyRecall(a) }
+        val ready = w.state(a).emergencyRecallAt!!
+        val time = w.exec { ok(formatTime(ready)) }
+        refused(a, ErrorCode.REQUIREMENT_NOT_MET, "Der Notfall-Rückruf ist erst ab $time wieder bereit.") { emergencyRecall(a) }
+        w.run { PlayerT.update({ PlayerT.id eq a }) { it[emergencyRecallAt] = 0 } }
+        refused(a, ErrorCode.TARGET_INVALID, none) { emergencyRecall(a) }
+        w.advance(3_000)
+        refused(a, ErrorCode.TARGET_INVALID, none) { emergencyRecall(a) }
     }
 
     @Test

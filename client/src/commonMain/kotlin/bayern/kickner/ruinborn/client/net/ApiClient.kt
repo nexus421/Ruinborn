@@ -275,6 +275,7 @@ class ApiClient(
     suspend fun map() = get("/api/map", MapSnapshot.serializer())
     suspend fun march(r: MarchRequest) = state("/api/marches", r)
     suspend fun recall(marchId: Long) = state("/api/marches/$marchId/recall")
+    suspend fun emergencyRecall() = state("/api/marches/emergency-recall")
     suspend fun sendHome(marchId: Long) = state("/api/marches/$marchId/send-home")
     suspend fun outposts() = get("/api/outposts", OutpostsDto.serializer())
     suspend fun giveUpOutpost(site: Int) = state("/api/outposts/$site/give-up")

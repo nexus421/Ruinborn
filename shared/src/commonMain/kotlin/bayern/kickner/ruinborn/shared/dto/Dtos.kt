@@ -218,6 +218,8 @@ data class PlayerState(
     val newHqGifts: List<Int> = emptyList(),
     /** Only for admins: reported chat messages waiting for a decision (E-71). */
     val openChatReports: Int = 0,
+    /** The emergency recall is ready from this time on, `null` before its HQ level (E-98). Older servers do not send it. */
+    val emergencyRecallAt: Long? = null,
 )
 
 // ---------------------------------------------------------------- Map

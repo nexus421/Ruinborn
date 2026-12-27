@@ -353,6 +353,16 @@ data class RelocationBalance(
 data class MarchesBalance(
     val maxScouts: Int,
     val minUnits: Int,
+    val emergencyRecall: EmergencyRecallBalance,
+)
+
+/** Brings attack and gathering marches home at once (E-98). Real time, the game speed does not matter. */
+@Serializable
+data class EmergencyRecallBalance(
+    val unlockHq: Int,
+    val cooldownHours: Double,
+    /** How long the way home takes at most. */
+    val returnSec: Double,
 )
 
 @Serializable

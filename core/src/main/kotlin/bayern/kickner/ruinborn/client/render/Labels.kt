@@ -22,6 +22,7 @@ class Labels(private val assets: Assets) {
     private val discLine = sprites.shape("disc-line").keyFrames[0]
     private val up = sprites.shape("up").keyFrames[0]
     private val white = sprites.white
+    private val glow = sprites.shape("glow").keyFrames[0]
     private val left = TextureRegion(disc, DISC_EDGE, DISC_EDGE, DISC_R, DISC_R * 2)
     private val right = TextureRegion(disc, DISC_EDGE + DISC_R, DISC_EDGE, DISC_R, DISC_R * 2)
 
@@ -75,6 +76,33 @@ class Labels(private val assets: Assets) {
         text(batch, x, y, text, 17f)
     }
 
+    /** Plate of the hospital: how many wounded lie there, with a bar for the used room. [power] = how bright a warning shines right now. */
+    fun wounded(batch: Batch, x: Float, y: Float, load: HospitalLoad, power: Float) {
+        val text = load.text()
+        val h = 25f * scale
+        val w = maxOf(78f * scale, width(text, 17f) + 42f * scale)
+        val c = load.state.color
+        val warns = load.state != HospitalState.CALM
+        if (warns) {
+            batch.setColor(c.r, c.g, c.b, 0.6f * power * load.state.shine)
+            batch.draw(glow, x - w * 0.85f, y - h * 1.5f, w * 1.7f, h * 3f)
+            batch.color = Color.WHITE
+        }
+        plate(batch, x, y, w, h, c)
+        batch.setColor(c.r, c.g, c.b, if (warns) 0.35f + 0.3f * power else 0.3f)
+        batch.draw(white, x - w / 2 + h / 4, y - h / 2, (w - h / 2) * load.fraction.coerceIn(0f, 1f), h)
+        batch.color = Color.WHITE
+        val cx = x - w / 2 + 13f * scale
+        val arm = 5f * scale
+        val half = 1.8f * scale
+        batch.drawCentered(disc, cx, y, 8f * scale / DISC_R)
+        batch.color = CROSS
+        batch.draw(white, cx - arm, y - half, arm * 2, half * 2)
+        batch.draw(white, cx - half, y - arm, half * 2, arm * 2)
+        batch.color = Color.WHITE
+        text(batch, x + 12f * scale, y, text, 17f)
+    }
+
     fun hexShape(batch: Batch, x: Float, y: Float, line: Color, fill: Color = DARK) {
         batch.color = fill
         batch.drawCentered(hex, x, y, scale / 2)
@@ -125,6 +153,7 @@ class Labels(private val assets: Assets) {
         val DARK_BLUE = Color(0.07f, 0.12f, 0.17f, 1f)
         val GOLD = Color(0.91f, 0.69f, 0.29f, 1f)
         val BLUE = Color(0.35f, 0.65f, 0.91f, 1f)
+        private val CROSS = Color(0.83f, 0.18f, 0.16f, 1f)
         val FAINT = Color(0.55f, 0.52f, 0.45f, 1f)
     }
 }

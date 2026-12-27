@@ -12,6 +12,8 @@ import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.ItemId
+import bayern.kickner.ruinborn.shared.model.MarchKind
+import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
@@ -340,6 +342,22 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     /** No relocation until this time after an attack on a player at [attackAt] (0 = never attacked). */
     fun relocationLockedUntil(attackAt: Long): Long =
         if (attackAt <= 0) 0 else attackAt + floorSafe(balance.relocation.lockAfterAttackMin * 60 * MS_PER_SEC)
+
+    /** Longest way home after an emergency recall (E-98). */
+    val emergencyReturnMs: Long get() = floorSafe(balance.marches.emergencyRecall.returnSec * MS_PER_SEC)
+
+    /** The emergency recall is ready again at this time after its use at [usedAt] (0 = never used). */
+    fun emergencyRecallReadyAt(usedAt: Long): Long = if (usedAt <= 0) 0 else usedAt + hoursMs(balance.marches.emergencyRecall.cooldownHours)
+
+    /**
+     * Whether the emergency recall brings this march home (E-98). Others rely on garrisons, reinforcements and rallies, so they
+     * stay. On the way back everybody comes who is not home sooner anyway.
+     */
+    fun emergencyRecallable(kind: MarchKind, state: MarchState, arriveAt: Long, now: Long): Boolean = when (state) {
+        MarchState.OUTBOUND, MarchState.GATHERING -> kind == MarchKind.ATTACK || kind == MarchKind.GATHER
+        MarchState.RETURNING -> kind != MarchKind.SCOUT && arriveAt > now + emergencyReturnMs
+        MarchState.STATIONED, MarchState.WAITING -> false
+    }
 
     fun inBounds(x: Int, y: Int): Boolean = x in 0 until balance.map.width && y in 0 until balance.map.height
 

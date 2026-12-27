@@ -305,6 +305,7 @@ enum class IconSprite(val def: SpriteDef) {
     TROOPS(SpriteDef("icon/troops", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     HELP(SpriteDef("icon/help", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     POWER(SpriteDef("icon/power", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
+    SIREN(SpriteDef("icon/siren", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     HERO_RHEA(SpriteDef("icon/hero_rhea", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     HERO_VIKTOR(SpriteDef("icon/hero_viktor", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     HERO_KAYA(SpriteDef("icon/hero_kaya", 1, 1.0f, false, 128, 128, 64, 64, 2f)),

@@ -6,6 +6,8 @@ import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.QueueKind
+import bayern.kickner.ruinborn.client.ui.askEmergencyRecall
+import bayern.kickner.ruinborn.client.ui.emergencyMarches
 import bayern.kickner.ruinborn.client.ui.icon
 import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.live
@@ -39,6 +41,7 @@ import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.Rules
+import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 
 // ---------------------------------------------------------------- Research
@@ -319,6 +322,7 @@ class QueueDialog(game: RuinbornGame, private val kind: QueueKind) : GameDialog(
 
     private fun marches(p: PlayerState, free: Boolean) {
         val scouts = kind == QueueKind.SCOUTS
+        if (scouts.not()) p.emergencyRecallAt?.let { content.add(recallCard(p, it)).row() }
         p.marches.filter { (it.kind == MarchKind.SCOUT) == scouts }.sortedBy { it.arriveAt }.forEach { content.add(marchCard(it)).row() }
         if (free) hint(tr(if (scouts) "queue.freeScout" else "queue.freeMarch"))
         p.heroes.filter { it.unlocked.not() }.minByOrNull { it.unlockHq }?.let { if (scouts.not()) hint(tr("queue.nextMarch", it.hero.label(), it.unlockHq)) }
@@ -326,6 +330,25 @@ class QueueDialog(game: RuinbornGame, private val kind: QueueKind) : GameDialog(
 }
 
 /** Card of an own march with remaining time. Tapping opens the actions. */
+/** The emergency recall above the marches (E-98): a button if it would bring somebody home, otherwise when it is ready. */
+private fun QueueDialog.recallCard(p: PlayerState, readyAt: Long): Table {
+    val rules = state.rules!!
+    val server = game.client.api.serverTime
+    val coming = p.emergencyMarches(rules, server.now()).size
+    val seconds = Fmt.num(rules.balance.marches.emergencyRecall.returnSec)
+    fun card(text: String, right: Actor) = ui.entry(ui.icon(IconSprite.SIREN), tr("recall.title"), text, right)
+    if (readyAt > server.now()) {
+        val left = ui.label("", "accent")
+        return card(tr("recall.readyIn"), left).apply {
+            left.live { (readyAt - server.now()).let { if (it > 0) left.setText(Fmt.countdown(it)) else refresh() } }
+        }
+    }
+    return when (coming) {
+        0 -> card(tr("recall.text", seconds), ui.label(tr("recall.ready"), "bold").apply { color = Palette.good })
+        else -> card(if (coming == 1) tr("recall.soonOne", seconds) else tr("recall.soon", coming, seconds), ui.button(tr("recall.go")) { askEmergencyRecall(game, stage) })
+    }
+}
+
 private fun GameDialog.marchCard(m: MarchDto) = ui.tapRow { MarchActionDialog(game, m.id).show(stage) }.apply {
     val server = game.client.api.serverTime
     add(ui.icon(marchIcon(m, state.map), 56f)).size(56f).padRight(16f)

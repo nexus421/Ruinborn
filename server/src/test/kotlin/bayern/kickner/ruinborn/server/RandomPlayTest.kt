@@ -45,6 +45,7 @@ import bayern.kickner.ruinborn.server.engine.credit
 import bayern.kickner.ruinborn.server.engine.demolish
 import bayern.kickner.ruinborn.server.engine.disbandAlliance
 import bayern.kickner.ruinborn.server.engine.donate
+import bayern.kickner.ruinborn.server.engine.emergencyRecall
 import bayern.kickner.ruinborn.server.engine.ensureHeroes
 import bayern.kickner.ruinborn.server.engine.fail
 import bayern.kickner.ruinborn.server.engine.giveAllianceGifts
@@ -339,6 +340,7 @@ class RandomPlayTest {
                     startMarch(pid, req)
                 }
                 "zurückrufen" -> pick(allMarches()).let { m -> recall(if (rnd.nextInt(5) == 0) pid else m?.playerId ?: pid, m?.id ?: 0) }
+                "Notfall-Rückruf" -> emergencyRecall(pid)
                 "heimschicken" -> pick(allMarches().filter { it.hostId != null }).let { m -> sendHome(if (rnd.nextInt(5) == 0) pid else m?.hostId ?: pid, m?.id ?: 0) }
                 "Sammelangriff" -> tile(MapObjectKind.NEST, MapObjectKind.OUTPOST, MapObjectKind.BASE).let { (x, y) -> createRally(pid, RallyRequest(x, y, balance.rally.waitMinutes.random(rnd), hero, army()).also { args = "$it" }) }
                 "mitmachen" -> joinRally(pid, pick(alliRallies(pid))?.id ?: 0, RallyJoinRequest(hero, army()).also { args = "$it" })
@@ -484,7 +486,7 @@ class RandomPlayTest {
 
         val EXPECTED = setOf(
             "bauen", "abreißen", "forschen", "ausbilden", "heilen", "abbrechen", "beschleunigen", "benutzen", "Kisten öffnen",
-            "marschieren", "zurückrufen", "heimschicken", "Sammelangriff", "mitmachen", "Sammelangriff absagen", "Besatzung heimschicken", "Außenposten aufgeben",
+            "marschieren", "zurückrufen", "Notfall-Rückruf", "heimschicken", "Sammelangriff", "mitmachen", "Sammelangriff absagen", "Besatzung heimschicken", "Außenposten aufgeben",
             "Allianz gründen", "beitreten", "Anfrage beantworten", "austreten", "auflösen", "Mitglied verwalten", "Hilfe anfordern", "helfen", "spenden",
             "einkaufen", "Tagesaufgabe", "Erfolg", "Geschenk",
         )

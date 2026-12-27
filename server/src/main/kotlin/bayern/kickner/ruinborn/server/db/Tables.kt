@@ -94,6 +94,7 @@ object PlayerT : Table("player") {
     val combatBadges = long("combat_badges")
     val lastAttackAt = long("last_attack_at").default(0)
     val hqGiftSeen = integer("hq_gift_seen").default(1)
+    val emergencyRecallAt = long("emergency_recall_at").default(0)
     override val primaryKey = PrimaryKey(id)
 }
 

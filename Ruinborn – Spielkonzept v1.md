@@ -410,6 +410,8 @@ T = \left\lceil \frac{d \cdot s}{(1 + B_{Marsch}) \cdot g} \right\rceil
 
 **Rückruf:** Aus UNTERWEGS kehrt der Marsch sofort um und braucht zurück so lange, wie er schon gelaufen ist. Aus SAMMELT, STATIONIERT und WARTET startet der Rückweg sofort vom aktuellen Ort. Im RÜCKWEG und nach dem Start eines Sammelangriffs ist kein Rückruf möglich.
 
+**Notfall-Rückruf** (ab HQ 10, alle 4 h): Alle eigenen Angriffs- und Sammelmärsche sind innerhalb von 3 Sekunden zu Hause, egal ob UNTERWEGS, SAMMELT oder RÜCKWEG. Beute und bis dahin Gesammeltes kommen mit. Besatzungen, Verstärkungen, alles, was zu einem Sammelangriff gehört, und Späher bleiben. Wer schon auf dem RÜCKWEG ist, kommt immer mit, auch eine zurückgerufene Verstärkung. Ein Marsch, der ohnehin früher ankommt, wird nicht langsamer. Ist kein passender Marsch unterwegs, wird der Rückruf nicht verbraucht. Die Zeiten sind Echtzeit und hängen nicht von der Spielgeschwindigkeit ab. Laufende Kämpfe gibt es nicht, sie sind bei der Ankunft entschieden.
+
 **Sammeln**
 
 - Traglast eines Marschs = Summe über alle Einheiten aus Anzahl × Traglast, mal (1 + Traglast-Boni).
@@ -800,11 +802,11 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 **Layout**
 
 - Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Darunter Kampfkraft und Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
-- Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe.
+- Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe. Ist der Notfall-Rückruf bereit und kann er Märsche heimholen, trägt das erste Angriffsbanner den Knopf „Alle zurückbeordern“. Aufklärungen und Angriffe auf Außenposten zählen dabei nicht, dort helfen Truppen zu Hause nicht.
 - Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
 - „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
 - Jeder Hinweis öffnet genau das, was er ankündigt: Aufgaben und Erfolge den Tab mit der abholbaren Belohnung, die Zahl an „Allianz“ den Tab „Geschenke“, ohne offene Geschenke den Tab „Hilfe“.
-- Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf. Bei Sammelmärschen steht dort die Ressource, auf dem Hinweg („Holz sammeln“) wie auf dem Feld („Sammelt Holz“).
+- Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf. Bei Sammelmärschen steht dort die Ressource, auf dem Hinweg („Holz sammeln“) wie auf dem Feld („Sammelt Holz“). Ab HQ 10 steht über den Märschen der Notfall-Rückruf: mit dem Knopf „Rückruf“, wenn er etwas bewirkt, sonst „Bereit“ oder die Restzeit. Beide Knöpfe fragen nach und nennen, wer heimkommt und wer bleibt.
 - Aktionen, die länger als 1 h dauern oder sich gegen Spieler richten, fordern eine Bestätigung.
 
 **BaseScreen**
@@ -813,6 +815,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Die 20 Bauplätze liegen in Vierteln statt in einem Raster: Felder im Norden, Holz und Stahl im Osten, Hauptquartier und Lager in der Mitte, Labor und Lazarett im Westen, Kaserne, Schießstand und Fabrik im Südwesten, Sammelpunkt und Allianzzentrum am Tor im Süden. Welcher Ressourcenplatz was trägt, bestimmt weiter der Spieler. Die App stellt gleiche Ressourcengebäude nebeneinander in ihr Viertel, für den Server ist ein Platz nur eine Nummer. Die Positionen stehen in `assets/base_layout.json` (Platz-ID, Kachel, Größe). Die Mauer ist kein Gebäude mehr, sondern umgibt die ganze Basis; Tippen auf Mauer oder Tor öffnet sie.
 - Leere Plätze zeigen ein Baustellen-Symbol, gesperrte Plätze ein Schloss mit der nötigen HQ-Stufe. Gebäude im Ausbau zeigen ein Gerüst mit Restzeit.
 - Die Stufe steht am Gebäude: nur als Zahl (Standard), mit Name oder gar nicht, einstellbar. Ein grüner Pfeil zeigt, was sich gerade ausbauen lässt.
+- Liegen Verwundete im Lazarett, steht unter seiner Stufe ein Schild mit ihrer Anzahl und einem Balken für den belegten Platz, auch wenn die Stufen ausgeschaltet sind. Sind weniger als 20 % der Plätze frei, blinken zwei Lampen auf dem Dach und das Schild ruhig orange. Ist es voll, blitzen sie rot und das Schild sagt „voll“. Mit „Akku sparen“ leuchten sie, ohne zu blinken.
 - Die Basis verwandelt sich mit der HQ-Stufe in acht Schritten:
 
 | HQ | Name | Aussehen |
@@ -1023,7 +1026,7 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 34 Tabellen. Verschachtelte Wer
 | `account` | id, username (unique, nocase), pw\_hash (Format v1$salt$hash), role, created\_at, last\_login\_at, banned\_until, ban\_reason, muted\_until, invite\_code | Konten; `invite_code` ist der Code, mit dem das Konto entstanden ist |
 | `invite_code` | code (PK), note, max\_uses, uses, expires\_at, revoked, created\_at, created\_by | in der App erstellte Einladungscodes; ohne `max_uses` oder `expires_at` ohne Grenze |
 | `session` | token\_hash (PK), account\_id, created\_at, expires\_at | Sitzungen |
-| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until, last\_attack\_at, hq\_gift\_seen | Spielstand je Spieler; `last_attack_at` für die Umzugssperre, `hq_gift_seen` für das Geschenkfenster |
+| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until, last\_attack\_at, hq\_gift\_seen, emergency\_recall\_at | Spielstand je Spieler; `last_attack_at` für die Umzugssperre, `hq_gift_seen` für das Geschenkfenster, `emergency_recall_at` für den Notfall-Rückruf |
 | `building` | player\_id, plot, type, level; PK (player\_id, plot) | Gebäude |
 | `timer` | id, player\_id, kind (BUILD, RESEARCH, TRAIN, HEAL), target, payload, cost, started\_at, ends\_at, total\_ms, help\_max, help\_count | laufende Aufträge |
 | `timer_help` | timer\_id, helper\_id; PK beide | geleistete Hilfen |
@@ -1107,6 +1110,7 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `GET /api/map` | alle Kartenobjekte und sichtbaren Märsche |
 | `POST /api/marches` | `{kind, heroId?, troops, x, y}` |
 | `POST /api/marches/{id}/recall` | Rückruf |
+| `POST /api/marches/emergency-recall` | Notfall-Rückruf aller Angriffs- und Sammelmärsche |
 | `POST /api/marches/{id}/send-home` | Gastgeber schickt Verstärkung heim |
 | `GET /api/outposts` | alle Außenposten, Kampfzeit und nächste Horde |
 | `POST /api/outposts/{site}/give-up` | Außenposten aufgeben |
@@ -1630,8 +1634,10 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | --- | --- |
 | 16 | Einrichtung und Update sind derselbe eine Befehl. Ein Verbindungsabbruch lässt den Server nicht mehr stehen (E-96). |
 
-**Änderungen vom 27.12.2026: Rückmeldungen zu 0.3.0** (E-97)
+**Änderungen vom 27.12.2026: Rückmeldungen zu 0.3.0** (E-97 bis E-99)
 
 | Abschnitt | Änderung |
 | --- | --- |
 | 10 | Alle Vorratskisten einer Größe auf einmal öffnen (E-97). |
+| 7, 12, 14, 15 | Notfall-Rückruf ab HQ 10: Angriffs- und Sammelmärsche sind in 3 Sekunden zu Hause (E-98). |
+| 12 | Das Lazarett in der Basis zeigt Verwundete und warnt, wenn der Platz knapp wird (E-99). |
