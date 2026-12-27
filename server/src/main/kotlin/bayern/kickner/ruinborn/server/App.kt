@@ -25,6 +25,8 @@ import io.ktor.server.application.Application
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
+import io.ktor.server.plugins.PayloadTooLargeException
+import io.ktor.server.plugins.bodylimit.RequestBodyLimit
 import io.ktor.server.plugins.contentnegotiation.ContentNegotiation
 import io.ktor.server.plugins.statuspages.StatusPages
 import io.ktor.server.request.path
@@ -66,6 +68,9 @@ class App(
     val tokenLimiter = RateLimiter(20, 1_000, clock::now)
     val loginLimiter = RateLimiter(5, 60_000, clock::now)
 
+    /** Wrong passwords per name, from wherever they come (E-88). One address alone does not get this far, so it cannot lock anybody out. */
+    val guessLimiter = RateLimiter(20, 60_000, clock::now)
+
     /** Registrations are limited per IP so the invite code cannot be brute-forced. */
     val registerLimiter = RateLimiter(10, 60_000, clock::now)
 
@@ -94,10 +99,14 @@ class App(
         install(WebSockets) {
             pingPeriod = 30.seconds
             timeout = 60.seconds
+            // The client sends nothing. Ktor reserves the announced size at once, even for somebody without a login (E-87).
+            maxFrameSize = MAX_FRAME_BYTES
             // Without a limit Ktor would collect everything for a client that takes nothing. This way WsHub notices it.
             channels { outgoing = bounded(8, ChannelOverflow.SUSPEND) }
         }
+        install(RequestBodyLimit) { bodyLimit { MAX_BODY_BYTES } }
         install(StatusPages) {
+            exception<PayloadTooLargeException> { call, _ -> call.respondError(HttpStatusCode.PayloadTooLarge, ErrorCode.VALIDATION, "Die Anfrage ist zu groß.") }
             exception<BadRequestException> { call, _ -> call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.") }
             exception<SerializationException> { call, _ -> call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.") }
             exception<Throwable> { call, e ->
@@ -110,6 +119,12 @@ class App(
         install(ProxyGuardPlugin(this@App))
         install(ServerTimeAndVersionPlugin(this@App))
         apiRoutes(this@App)
+    }
+
+    private companion object {
+        /** Far above the largest request of the app, a march with all kinds of troops. */
+        const val MAX_BODY_BYTES = 64 * 1024L
+        const val MAX_FRAME_BYTES = 4 * 1024L
     }
 }
 

@@ -269,6 +269,13 @@ fun Application.apiRoutes(app: App) {
     suspend fun ApplicationCall.adminCmd(p: Principal, block: Ctx.() -> Res<AdminDto>) =
         respondOut(engine.http(p.accountId, requestId(), AdminDto.serializer()) { markActive(p.accountId); block() })
 
+    /** A stolen session must not be enough to guess the password, whichever way (E-88). Responds itself if there were too many attempts. */
+    suspend fun ApplicationCall.mayTryPassword(p: Principal): Boolean {
+        if (app.loginLimiter.tryAcquire("account:" + p.accountId)) return true
+        respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
+        return false
+    }
+
     fun ApplicationCall.longParam(name: String): Long? = parameters[name]?.toLongOrNull()
 
     routing {
@@ -291,7 +298,7 @@ fun Application.apiRoutes(app: App) {
             } else call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Noch keine App hinterlegt.")
         }
         post("/api/auth/register") {
-            if (app.registerLimiter.tryAcquire("ip:" + call.clientIp(app)).not()) {
+            if (app.registerLimiter.tryAcquire("ip:" + call.limitKey(app)).not()) {
                 return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
             }
             val req = call.receive<RegisterRequest>()
@@ -308,22 +315,29 @@ fun Application.apiRoutes(app: App) {
             })
         }
         post("/api/auth/login") {
-            if (app.loginLimiter.tryAcquire("ip:" + call.clientIp(app)).not()) {
+            if (app.loginLimiter.tryAcquire("ip:" + call.limitKey(app)).not()) {
                 return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
             }
             val req = call.receive<LoginRequest>()
+            // Taken before the check, so that many attempts at once do not slip through. Hashed because the name can be anything.
+            val guess = Tokens.hashOf(req.username.lowercase())
+            if (app.guessLimiter.tryAcquire(guess).not()) {
+                return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
+            }
             val acc = withContext(Dispatchers.IO) { transaction(app.db.read) { accountByName(req.username) } }
-            val valid = acc != null && withContext(Dispatchers.Default) { app.hasher.verify(req.password, acc.pwHash) }
-            if (valid.not()) return@post call.respondError(HttpStatusCode.Unauthorized, ErrorCode.UNAUTHORIZED, "Name oder Passwort falsch.")
+            val valid = withContext(Dispatchers.Default) { app.hasher.verify(req.password, acc?.pwHash) }
+            if (acc == null || valid.not()) return@post call.respondError(HttpStatusCode.Unauthorized, ErrorCode.UNAUTHORIZED, "Name oder Passwort falsch.")
+            app.guessLimiter.giveBack(guess)
             call.respondOut(engine.http(null, null, TokenResponse.serializer()) { login(acc.id).let { r ->
                 if (r is ResultOf2.Success) ok(TokenResponse(r.value)) else r as ResultOf2.Failure
             } })
         }
 
         // ------------------------------------------------ Account
-        post("/api/auth/logout") { cmd(OkResponse.serializer()) { p -> logout(p.tokenHash).orReturn { return@cmd it }; ok(OkResponse()) } }
+        post("/api/auth/logout") { cmd(OkResponse.serializer()) { p -> logout(p.accountId, p.tokenHash).orReturn { return@cmd it }; ok(OkResponse()) } }
         post("/api/auth/password") {
             val p = call.principal() ?: return@post
+            if (call.mayTryPassword(p).not()) return@post
             val req = call.receive<PasswordChangeRequest>()
             Validation.password(req.newPassword)?.let { return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, it) }
             val acc = withContext(Dispatchers.IO) { transaction(app.db.read) { accountById(p.accountId) } }!!
@@ -339,10 +353,7 @@ fun Application.apiRoutes(app: App) {
 
         post("/api/auth/delete") {
             val p = call.principal() ?: return@post
-            // A stolen session must not be enough to guess the password.
-            if (app.loginLimiter.tryAcquire("delete:" + p.accountId).not()) {
-                return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Zu viele Versuche, bitte warten.")
-            }
+            if (call.mayTryPassword(p).not()) return@post
             val req = call.receive<DeleteAccountRequest>()
             val acc = withContext(Dispatchers.IO) { transaction(app.db.read) { accountById(p.accountId) } }!!
             val valid = withContext(Dispatchers.Default) { app.hasher.verify(req.password, acc.pwHash) }
@@ -574,7 +585,7 @@ fun Application.apiRoutes(app: App) {
                 close(CloseReason(CloseReason.Codes.VIOLATED_POLICY, "Nicht angemeldet"))
                 return@webSocket
             }
-            val conn = WsHub.Conn(p.accountId, this)
+            val conn = WsHub.Conn(p.accountId, p.tokenHash, this)
             app.hub.register(conn)
             val pump = launch { conn.pump() }
             runCatching { for (frame in incoming) { /* The client sends nothing. Ktor handles pings. */ } }
@@ -585,6 +596,6 @@ fun Application.apiRoutes(app: App) {
     }
 }
 
-/** Caller IP for rate limits, see [ProxyGuard.clientIp] (E-30). */
-private fun ApplicationCall.clientIp(app: App): String =
-    ProxyGuard.clientIp(request.local.remoteAddress, ProxyGuard.joinForwarded(request.headers.getAll("X-Forwarded-For")), app.config.proxy)
+/** Caller for rate limits, see [ProxyGuard.clientIp] (E-30) and [ProxyGuard.limitKey]. */
+private fun ApplicationCall.limitKey(app: App): String =
+    ProxyGuard.limitKey(ProxyGuard.clientIp(request.local.remoteAddress, ProxyGuard.joinForwarded(request.headers.getAll("X-Forwarded-For")), app.config.proxy))

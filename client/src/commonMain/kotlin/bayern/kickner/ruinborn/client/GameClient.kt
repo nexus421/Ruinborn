@@ -76,6 +76,10 @@ class GameClient(
 
     @kotlin.concurrent.Volatile
     private var online = false
+
+    /** While logging out other requests may already be refused. That is no session that ran out (E-89). */
+    @kotlin.concurrent.Volatile
+    private var leaving = false
     private var rest: Job? = null
     private var pausedAt = 0L
     private val socket = GameSocket(api, io, { events.trySend(it) }, ::onSocketConnected, ::onSocketDisconnected)
@@ -97,6 +101,7 @@ class GameClient(
         io.launch { for (e in events) if (api.token != null) handle(e) }
         api.listener = object : ApiListener {
             override fun onUnauthorized() {
+                if (leaving) return
                 io.launch { withContext(ui) { endSession("Bitte erneut anmelden.") } }
             }
 
@@ -152,9 +157,13 @@ class GameClient(
 
     /** Works without a network as well, the session on the server then runs out by itself. */
     fun logout() {
+        leaving = true
         io.launch {
             withTimeoutOrNull(LOGOUT_WAIT_MS) { api.logout() }
-            withContext(ui) { endSession(null) }
+            withContext(ui) {
+                endSession(null)
+                leaving = false
+            }
         }
     }
 

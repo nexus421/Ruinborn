@@ -26,6 +26,12 @@ class RateLimiter(private val capacity: Int, private val periodMs: Long, private
         }
     }
 
+    /** Takes back a [tryAcquire] that turned out not to count. */
+    fun giveBack(key: String) {
+        val b = buckets[key] ?: return
+        synchronized(b) { b.tokens = minOf(capacity.toDouble(), b.tokens + 1.0) }
+    }
+
     private fun sweep(t: Long) {
         if (t - lastSweep < 60_000) return
         lastSweep = t

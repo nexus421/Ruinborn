@@ -18,6 +18,7 @@ import java.util.Base64
 import kotnexlib.crypto.HashAlgorithm
 import kotnexlib.crypto.hash
 import kotnexlib.crypto.hashIter
+import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.neq
@@ -45,7 +46,12 @@ class PasswordHasher(private val iterations: Int) {
         return "v1\$" + saltText + "\$" + compute(saltText, password)
     }
 
-    fun verify(password: String, stored: String): Boolean {
+    /** Without a [stored] hash the answer is no, but takes as long. Otherwise the time would tell which names exist (E-88). */
+    fun verify(password: String, stored: String?): Boolean {
+        if (stored == null) {
+            compute(NO_SALT, password)
+            return false
+        }
         val parts = stored.split('$')
         if (parts.size != 3 || parts[0] != "v1") return false
         val expected = parts[2].toByteArray(Charsets.US_ASCII)
@@ -54,6 +60,11 @@ class PasswordHasher(private val iterations: Int) {
     }
 
     private fun compute(salt: String, password: String): String = "$salt:$password".hashIter(HashAlgorithm.SHA_256, iterations)
+
+    private companion object {
+        /** As long as a real salt. */
+        val NO_SALT: String = Base64.getEncoder().encodeToString(ByteArray(16))
+    }
 }
 
 object Tokens {
@@ -124,27 +135,31 @@ fun Ctx.markActive(pid: Long) {
     }
 }
 
-fun Ctx.changePassword(accountId: Long, newHash: String, keepTokenHash: String?): Res<Unit> {
+/** Ends all sessions but [keepTokenHash] together with their WebSocket (E-89). */
+fun Ctx.changePassword(accountId: Long, newHash: String, keepTokenHash: String): Res<Unit> {
     AccountT.update({ AccountT.id eq accountId }) { it[pwHash] = newHash }
-    if (keepTokenHash != null) SessionT.deleteWhere { (SessionT.accountId eq accountId) and (tokenHash neq keepTokenHash) }
-    else SessionT.deleteWhere { SessionT.accountId eq accountId }
+    SessionT.deleteWhere { (SessionT.accountId eq accountId) and (tokenHash neq keepTokenHash) }
+    onCommit { game.notifier.endOtherSessions(accountId, keepTokenHash, "Passwort geändert") }
     return OK
 }
 
-fun Ctx.logout(tokenHash: String): Res<Unit> {
+fun Ctx.logout(accountId: Long, tokenHash: String): Res<Unit> {
     SessionT.deleteWhere { SessionT.tokenHash eq tokenHash }
+    onCommit { game.notifier.endSession(accountId, tokenHash) }
     return OK
 }
 
-/** Accounts whose name is listed in `config.json` become admins, also if they existed before (E-71). */
-fun Ctx.promoteAdmins() {
-    AccountT.selectAll().filter { config.isAdmin(it[AccountT.username]) && it[AccountT.role] != Role.ADMIN }.forEach { row ->
-        AccountT.update({ AccountT.id eq row[AccountT.id] }) { it[role] = Role.ADMIN }
+/** `config.json` decides who is an admin, also for accounts that existed before (E-71). Whoever is no longer listed loses the role (E-89). */
+fun Ctx.syncAdmins() {
+    fun wanted(row: ResultRow) = if (config.isAdmin(row[AccountT.username])) Role.ADMIN else Role.PLAYER
+    AccountT.selectAll().filter { it[AccountT.role] != wanted(it) }.forEach { row ->
+        val role = wanted(row)
+        AccountT.update({ AccountT.id eq row[AccountT.id] }) { it[AccountT.role] = role }
         AuditLogT.insert {
             it[adminId] = null
             it[action] = "admin"
             it[target] = row[AccountT.username]
-            it[details] = "steht in config.json"
+            it[details] = if (role == Role.ADMIN) "steht in config.json" else "steht nicht mehr in config.json"
             it[createdAt] = now
         }
         dirty(row[AccountT.id])

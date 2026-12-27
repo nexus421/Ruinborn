@@ -106,7 +106,7 @@ ruinborn.example.com {
 | `backupDir`, `backupKeep` | backup directory, number of daily backups kept | required, `14` |
 | `apkPath` | current app | required |
 | `inviteCode` | first invite code for registration. It has no limit and is valid until an admin switches it off in the app | required |
-| `admins` | user names with the admin role, also for accounts that already exist | `[]` |
+| `admins` | user names with the admin role, also for accounts that already exist. Whoever is removed here loses the role at the next start | `[]` |
 | `maxPlayers` | maximum number of accounts | `50` |
 | `gameSpeed` | divides all durations, multiplies rates (protection, reset and jobs excluded) | `1.0` |
 | `timezone`, `dailyResetTime` | day boundary | `Europe/Berlin`, `04:00` |

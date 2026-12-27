@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.server.api
 
+import java.net.Inet6Address
 import java.net.InetAddress
 
 /**
@@ -53,4 +54,13 @@ object ProxyGuard {
         if (isProxy(a, p).not()) return peer
         return forwardedFor?.split(',')?.lastOrNull()?.trim()?.takeIf { it.isNotEmpty() } ?: peer
     }
+
+    /** What counts as one caller for rate limits: an IPv4 address, or the /64 network one IPv6 line gets with all its addresses (E-88). */
+    fun limitKey(ip: String): String = when (val a = parseIp(ip)) {
+        null -> ip
+        is Inet6Address -> a.address.take(NETWORK_BYTES).joinToString("") { "%02x".format(it) } + "/64"
+        else -> a.hostAddress
+    }
+
+    private const val NETWORK_BYTES = 8
 }

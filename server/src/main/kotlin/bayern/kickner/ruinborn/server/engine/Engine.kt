@@ -224,7 +224,7 @@ class Engine(private val game: Game) {
         runTx(game.clock.now()) {
             // The admin may have changed the outposts or the time of the horde. A horde missed during downtime still comes.
             placeOutposts()
-            promoteAdmins()
+            syncAdmins()
             payOldHqRewards()
             if (game.events.all().any { it.type == EventType.HORDE && it.dueAt > now && it.dueAt != nextHorde() }) {
                 cancelEvents(EventType.HORDE) { true }

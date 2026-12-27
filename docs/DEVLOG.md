@@ -500,6 +500,23 @@ Pictures are still not compared. A drawing mistake on the base or the map only s
 - Handbooks can be given one by one or all together (E-85). Before, the button gave one but read as if it gave all.
 - Gathering marches name the resource and show its icon (E-86).
 
+## 27. Security audit (27.12.2026)
+
+An audit of server, apps and install script found seven gaps, all reproduced against the built server or found in the code.
+`SecurityTest` has a test for each of them that failed before the fix.
+
+- One request or WebSocket message without a login could end the server, it ran out of memory (E-87).
+- Ktor 3.6.0 accepts requests with two contradicting lengths. Raised to 3.6.3 (E-87).
+- The login limit did not work for IPv6, and there was no limit per name. The old password could be guessed with a stolen
+  session, and the duration of a login told which names exist (E-88).
+- Former admins kept their role, and a WebSocket stayed open after its session had ended (E-89).
+
+The tests for this found one more mistake: with a slow connection, logging out could show "Bitte erneut anmelden." Another
+request was refused before the answer to the logout arrived. The app now ignores that while it logs out.
+
+Not changed: a WebSocket without a login is still opened and then closed with code 1008. The apps in use and `ApiAccessTest`
+rely on it, and with the limit for its size it does no harm.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

@@ -17,7 +17,7 @@ import java.util.concurrent.CopyOnWriteArraySet
  * connection has its own outgoing buffer so the engine never waits for the network.
  */
 class WsHub : Notifier {
-    class Conn(val playerId: Long, val session: DefaultWebSocketSession) {
+    class Conn(val playerId: Long, val tokenHash: String, val session: DefaultWebSocketSession) {
         private val out = Channel<String>(capacity = 512)
 
         /**
@@ -65,10 +65,18 @@ class WsHub : Notifier {
     }
 
     override fun endSessions(playerId: Long, reason: String) {
-        val text = ApiJson.encodeToString(WsEvent.serializer(), WsEvent.SessionEnded(reason))
-        conns[playerId]?.forEach {
-            it.offer(text)
-            it.offer(CLOSE)
+        end(playerId, reason) { true }
+    }
+
+    override fun endOtherSessions(playerId: Long, keepTokenHash: String, reason: String) = end(playerId, reason) { it.tokenHash != keepTokenHash }
+
+    override fun endSession(playerId: Long, tokenHash: String) = end(playerId, reason = null) { it.tokenHash == tokenHash }
+
+    private fun end(playerId: Long, reason: String?, which: (Conn) -> Boolean) {
+        val text = reason?.let { ApiJson.encodeToString(WsEvent.serializer(), WsEvent.SessionEnded(it)) }
+        conns[playerId]?.filter(which)?.forEach { c ->
+            text?.let(c::offer)
+            c.offer(CLOSE)
         }
     }
 

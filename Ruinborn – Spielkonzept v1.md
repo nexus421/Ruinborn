@@ -741,7 +741,7 @@ Ranglisten zeigen die Top 100 und die eigene Position. Der Server berechnet sie 
 - `/gift <item-id> <anzahl> [text]` gibt allen Konten gleichzeitig dieselben Items (1 bis 100) mit einem Bericht, steht im Audit-Log und braucht kein `devMode`.
 - Konten ohne Login seit 120 Tagen werden beim täglichen Aufräumen gelöscht, außer Admins. Bei gesperrten Konten zählen die 120 Tage ab Ende einer befristeten Sperre bzw. ab Beginn einer Dauersperre. Der Name wird danach frei.
 
-- Rollen: `PLAYER` und `ADMIN`. Admins werden in der Serverkonfiguration per Benutzername festgelegt. Steht dort der Name eines Kontos, das es schon gibt, wird es beim nächsten Serverstart Admin.
+- Rollen: `PLAYER` und `ADMIN`. Admins werden in der Serverkonfiguration per Benutzername festgelegt. Steht dort der Name eines Kontos, das es schon gibt, wird es beim nächsten Serverstart Admin. Fehlt der Name eines Admins dort, verliert das Konto die Rolle beim nächsten Serverstart.
 - Verwaltung in der App: Admins haben unter „Mehr“ eine zusätzliche Kachel mit vier Reitern, damit der Alltag ohne Zugriff auf den Server geht. **Einladen:** den Code des Servers und selbst erstellte Codes kopieren oder teilen, neue Codes mit Notiz, Anzahl und Ablaufdatum erstellen und sperren. **Spieler:** Liste aller Konten mit HQ, letztem Login und Status; sperren, stummschalten, umbenennen, neues Passwort; offene Meldungen aus dem Chat. **Geschenk:** ein Item an alle Spieler. **Durchsage:** Text an alle. Alles läuft über dieselben Befehle wie im Chat und steht im Audit-Log.
 - Einladungscodes: Der Code aus der Serverkonfiguration gilt ohne Grenze weiter, bis ein Admin ihn in der App abschaltet. Selbst erstellte Codes gelten für 1 bis 100 Personen oder ohne Grenze und auf Wunsch nur bis zu einem Datum.
 - Konto selbst löschen: Unter Einstellungen. Erst das Passwort eingeben, dann den eigenen Spielernamen abtippen. Danach ist alles sofort und endgültig weg, der Name wird frei. Die Anführung einer Allianz geht vorher automatisch weiter. Admin-Konten lassen sich so nicht löschen, weil sonst der nächste Spieler mit diesem Namen Admin wäre.
@@ -901,7 +901,7 @@ Ein Gradle-Projekt mit sechs Modulen, komplett in Kotlin. Der Server verarbeitet
 **Bibliotheken (abschließende Liste)**
 
 - kotlinx.serialization-json und kotlinx.coroutines.
-- Ktor Server: `ktor-server-core`, `ktor-server-cio`, `ktor-server-websockets`, `ktor-server-content-negotiation`, `ktor-serialization-kotlinx-json`, `ktor-server-status-pages`.
+- Ktor Server: `ktor-server-core`, `ktor-server-cio`, `ktor-server-websockets`, `ktor-server-content-negotiation`, `ktor-serialization-kotlinx-json`, `ktor-server-status-pages`, `ktor-server-body-limit`.
 - Ktor Client: `ktor-client-core`, `ktor-client-websockets`, `ktor-client-content-negotiation`; als Engine `ktor-client-okhttp` auf Android und `ktor-client-cio` auf dem Desktop.
 - Datenbank: `org.xerial:sqlite-jdbc` ab Version 3.51.3.0 (enthält den Fix für den WAL-Reset-Fehler von SQLite) und Exposed nur als DSL (`exposed-core`, `exposed-jdbc`).
 - Eigene Bibliotheken aus `https://maven.kickner.bayern/releases`: `bayern.kickner:Klogger:0.1.0` für das Logging in Server und Client, `bayern.kickner:KotNexLib:4.3.0` für Hashing, nur im Server.
@@ -911,7 +911,7 @@ Ein Gradle-Projekt mit sechs Modulen, komplett in Kotlin. Der Server verarbeitet
 - Tests: `kotlin-test` (JUnit 5) und `ktor-server-test-host`.
 - Bewusst nicht verwendet: Migrations-Framework, DI-Framework, Logback, slf4j-simple, Firebase, Argon2, FreeType zur Laufzeit.
 
-Alle Versionen stehen in `gradle/libs.versions.toml` und werden nur bewusst angehoben. Stand 25.09.2026: Kotlin 2.4.20, Ktor 3.6.0, libGDX 1.14.2 mit der KTX-Version, die gdx-liftoff 1.14.2.2 einträgt, Gradle 9.7.1, sqlite-jdbc 3.53.4.0 und Exposed 1.x (stabile API innerhalb von 1.x; gepinnt wird die beim Projektstart aktuelle 1.x-Version). Gebaut wird mit Amazon Corretto 25 als Gradle-Toolchain (`languageVersion = 25`, `vendor = AMAZON`). `shared`, `core` und `android` erzeugen Bytecode für JVM 17 wegen Android, `server` für JVM 25.
+Alle Versionen stehen in `gradle/libs.versions.toml` und werden nur bewusst angehoben. Stand 25.09.2026: Kotlin 2.4.20, Ktor 3.6.0 (seit 27.12.2026 3.6.3 wegen CVE-2026-123318), libGDX 1.14.2 mit der KTX-Version, die gdx-liftoff 1.14.2.2 einträgt, Gradle 9.7.1, sqlite-jdbc 3.53.4.0 und Exposed 1.x (stabile API innerhalb von 1.x; gepinnt wird die beim Projektstart aktuelle 1.x-Version). Gebaut wird mit Amazon Corretto 25 als Gradle-Toolchain (`languageVersion = 25`, `vendor = AMAZON`). `shared`, `core` und `android` erzeugen Bytecode für JVM 17 wegen Android, `server` für JVM 25.
 
 **Spiel-Engine (Single-Writer)**
 
@@ -991,7 +991,9 @@ Die Standardwerte stecken im Programm (`shared/balance/balance.json`). Die Datei
 - Sitzungs-Token: 32 Byte aus `SecureRandom`, Base64url. Die Datenbank speichert nur den SHA-256-Hash (`hash(HashAlgorithm.SHA_256)` aus KotNexLib). Gültig 30 Tage ab letzter Nutzung.
 - Registrierung nur mit einem gültigen Einladungscode (aus der Serverkonfiguration oder von einem Admin in der App erstellt, Abschnitt 11) und nur, solange weniger als maxPlayers Konten existieren (sonst Fehler SERVER\_FULL).
 - HTTPS terminiert Caddy. Der Server lauscht nur im internen Netz auf Port 8080.
-- Rate-Limits über einen eigenen Token-Bucket im Speicher: 20 Anfragen pro Sekunde je Token, 5 Login-Versuche pro Minute je IP (aus `X-Forwarded-For` von Caddy), Chat wie in Abschnitt 11.
+- Rate-Limits über einen eigenen Token-Bucket im Speicher: 20 Anfragen pro Sekunde je Token, 5 Login-Versuche pro Minute je IP (aus `X-Forwarded-For` von Caddy), Chat wie in Abschnitt 11. IPv6-Adressen zählen je /64-Netz, weil ein Anschluss beliebig viele davon hat.
+- Passwörter raten: höchstens 20 falsche Anmeldungen pro Minute je Name, egal von wo. Danach wird bis zum Nachfüllen auch das richtige Passwort abgelehnt. Eine einzelne IP erreicht diese Grenze nicht und kann so niemanden aussperren. Passwort ändern und Konto löschen teilen sich 5 Versuche pro Minute je Konto. Die Anmeldung dauert bei unbekannten Namen genauso lange wie bei bekannten.
+- Größen: Eine Anfrage darf höchstens 64 KB groß sein, eine WebSocket-Nachricht des Clients höchstens 4 KB. Größere lehnt der Server ab (413 bzw. Close-Code 1009), statt sie in den Speicher zu laden.
 - Jede Eingabe wird serverseitig geprüft: Längen, Zeichensätze, Mengen größer 0, Bestände, Besitz, erlaubte Ziele.
 - Cheat-Schutz: Da der Server alles entscheidet, kann ein manipulierter Client nur erlaubte Befehle senden. Später möglich ist eine Auswertung auffälliger Befehlsraten im Log.
 
@@ -1144,7 +1146,7 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `POST /api/admin/command` | nur Admin: `{text}` führt einen Admin-Befehl aus |
 | `GET /ws` | WebSocket, Anmeldung per `Authorization`-Header |
 
-Zusätzlich ändert `POST /api/auth/password` mit `{oldPassword, newPassword}` das eigene Passwort und beendet alle anderen Sitzungen. `POST /api/auth/delete` mit `{password, name}` löscht das eigene Konto sofort und endgültig (Abschnitt 11).
+Zusätzlich ändert `POST /api/auth/password` mit `{oldPassword, newPassword}` das eigene Passwort und beendet alle anderen Sitzungen. `POST /api/auth/delete` mit `{password, name}` löscht das eigene Konto sofort und endgültig (Abschnitt 11). Mit einer Sitzung endet auch ihr WebSocket: bei der Passwortänderung die der anderen Sitzungen mit `session_ended`, bei der Abmeldung nur der eigene und ohne Ereignis.
 
 **WebSocket-Ereignisse** (Server an Client, JSON mit Feld `type`; Ping alle 30 s)
 
@@ -1158,7 +1160,7 @@ Zusätzlich ändert `POST /api/auth/password` mit `{oldPassword, newPassword}` d
 | `battle` | Ort, Ziel mit Stufe, Angreifer, Marsch-IDs, Ausgang | Kampf rund 4 s zeigen |
 | `alliance_changed` | keiner | Allianzdaten neu laden |
 | `notice` | Text einer Durchsage | Banner anzeigen |
-| `session_ended` | Grund (Abmeldung, Sperre) | zum Login |
+| `session_ended` | Grund (Sperre, Passwort geändert, Konto gelöscht) | zum Login |
 
 Jede WebSocket-Nachricht ist ein JSON-Objekt mit `type` und den Feldern der Tabelle, z. B. `{"type":"incoming","marchId":12,"attacker":"Max","kind":"ATTACK","arriveAt":1790000000000}`.
 
@@ -1594,3 +1596,11 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 12 | Hinweise öffnen den Tab, um den es geht (E-84). |
 | 5, 12 | Handbücher einzeln oder alle auf einmal geben (E-85). |
 | 12 | Sammelmärsche zeigen, was sie sammeln (E-86). |
+
+**Änderungen vom 27.12.2026: Sicherheit** (E-87 bis E-89)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 13 | Höchstgrößen für Anfragen und WebSocket-Nachrichten, Ktor 3.6.3, neue Bibliothek `ktor-server-body-limit` (E-87). |
+| 13 | IPv6 zählt je /64-Netz, Grenze für falsche Anmeldungen je Name, Grenze beim Ändern des Passworts, gleiche Dauer bei unbekannten Namen (E-88). |
+| 11, 15 | Wer nicht mehr in `admins` steht, verliert die Rolle. Passwortänderung und Abmeldung trennen auch den WebSocket (E-89). |

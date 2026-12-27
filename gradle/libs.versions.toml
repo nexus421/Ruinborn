@@ -4,7 +4,8 @@
 kotlin = "2.4.20"
 serialization = "1.11.0"
 coroutines = "1.11.0"
-ktor = "3.6.0"
+# At least 3.6.1: older versions accept requests with two contradicting lengths (CVE-2026-123318, E-87).
+ktor = "3.6.3"
 exposed = "1.5.0"
 sqlite = "3.53.4.0"
 slf4j = "2.0.20"
@@ -28,6 +29,7 @@ ktor-server-cio = { module = "io.ktor:ktor-server-cio", version.ref = "ktor" }
 ktor-server-websockets = { module = "io.ktor:ktor-server-websockets", version.ref = "ktor" }
 ktor-server-content-negotiation = { module = "io.ktor:ktor-server-content-negotiation", version.ref = "ktor" }
 ktor-server-status-pages = { module = "io.ktor:ktor-server-status-pages", version.ref = "ktor" }
+ktor-server-body-limit = { module = "io.ktor:ktor-server-body-limit", version.ref = "ktor" }
 ktor-server-test-host = { module = "io.ktor:ktor-server-test-host", version.ref = "ktor" }
 ktor-serialization-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }

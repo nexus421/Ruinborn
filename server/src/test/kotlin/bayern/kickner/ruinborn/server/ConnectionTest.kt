@@ -470,6 +470,16 @@ class ConnectionTest {
         phone.ready()
     }
 
+    /** The server cuts the connection before its answer arrives (E-89). The app must not take that for a session that ran out. */
+    @Test
+    fun slowLogoutShowsNoReason() {
+        val phone = online()
+        net.hold = "POST /api/auth/logout"
+        phone.client.logout()
+        until("abgemeldet", 4) { phone.loggedOut.isNotEmpty() }
+        assertEquals(listOf<String?>(null), phone.loggedOut.toList())
+    }
+
     // ---------------------------------------------------------------- Events
 
     private fun thing(id: Long, level: Int) = MapObjectDto(id = id, kind = MapObjectKind.ZOMBIE, x = 1, y = 1, level = level)

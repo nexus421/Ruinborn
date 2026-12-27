@@ -19,6 +19,12 @@ interface Notifier {
     fun broadcast(event: WsEvent)
     fun endSessions(playerId: Long, reason: String)
 
+    /** Ends the connections of all sessions of the player but one (password change). */
+    fun endOtherSessions(playerId: Long, keepTokenHash: String, reason: String) {}
+
+    /** Ends the connections of a single session without telling a reason (logout). */
+    fun endSession(playerId: Long, tokenHash: String) {}
+
     object None : Notifier {
         override fun send(playerId: Long, event: WsEvent) {}
         override fun broadcast(event: WsEvent) {}
