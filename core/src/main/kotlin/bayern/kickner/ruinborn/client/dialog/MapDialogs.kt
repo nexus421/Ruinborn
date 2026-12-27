@@ -20,6 +20,8 @@ import bayern.kickner.ruinborn.client.ui.marchTitle
 import bayern.kickner.ruinborn.client.ui.protection
 import bayern.kickner.ruinborn.client.ui.tiles
 import bayern.kickner.ruinborn.client.ui.tr
+import bayern.kickner.ruinborn.shared.combat.FightForecast
+import bayern.kickner.ruinborn.shared.combat.guardForecast
 import bayern.kickner.ruinborn.shared.combat.zombieForecast
 import bayern.kickner.ruinborn.shared.dto.HeroDto
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
@@ -44,6 +46,7 @@ import bayern.kickner.ruinborn.shared.model.ReportKind
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.Bonuses
+import bayern.kickner.ruinborn.shared.rules.MonsterStats
 import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.g2d.Batch
@@ -111,9 +114,7 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                 val r = rules.zombieReward(o.level)
                 titleLabel.setText(tr("tile.zombies"))
                 pill(tr("common.level", o.level))
-                val best = rules.zombieForecast(strongest(p.healthyTroops(), p.limits.marchSize), p.bonuses(rules), o.level)?.rating
-                val rating = ui.label(best?.label() ?: tr("tile.noTroops"), "bold").apply { color = best.color() }
-                content.add(ui.entry(ui.icon(IconSprite.SWORD), tr("tile.power", Fmt.num(z.power)), tr("tile.zombieCount", Fmt.num(z.count)), rating)).row()
+                enemy(z, rules.zombieForecast(strongest(p.healthyTroops(), p.limits.marchSize), p.bonuses(rules), o.level))
                 rewards(tr("tile.rewards"), r.value, tr("tile.rewardXp", Fmt.num(r.heroXp)))
                 firstWinCard(p, rules, o.level)?.let { content.add(it).row() }
                 if (o.level > p.limits.maxZombieAttackLevel) hint(tr("tile.zombieLocked", p.limits.maxZombieAttackLevel))
@@ -193,9 +194,8 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
         val held = all.outposts.count { mine != null && it.allianceId == mine }
         val battle = now in all.battleFrom until all.battleUntil
         if (d.allianceId == null) {
-            val n = rules.nest(d.threat)
             section(tr("outpost.zombies", d.threat))
-            content.add(ui.entry(ui.icon(IconSprite.SWORD), tr("tile.power", Fmt.num(n.power)), tr("tile.zombieCount", Fmt.num(n.count)))).row()
+            enemy(rules.nest(d.threat), rules.guardForecast(strongest(p.healthyTroops(), p.limits.marchSize), p.bonuses(rules), d.threat))
         } else {
             section(tr("outpost.holder", d.allianceTag ?: "?", d.allianceName ?: "?"))
             content.add(ui.label(tr("outpost.garrison", d.garrisonMarches, limits.maxGarrison, Fmt.num(d.garrisonUnits), Fmt.percent(level.defenseBonus)), "small", wrap = true)).row()
@@ -228,13 +228,20 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
             d.lockedUntil > now -> hint(tr("outpost.locked", Fmt.dateTime(d.lockedUntil)))
             d.allianceId == null -> {
                 hint(tr("outpost.takeHint"))
-                action(tr("tile.rally"), "default", rally)
+                action(tr("tile.attack"), "default") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
+                action(tr("tile.rally"), "secondary", rally)
             }
             d.attacked -> hint(tr("outpost.attacked"))
             officer.not() -> hint(tr("outpost.officersOnly"))
             battle.not() -> hint(tr("outpost.onlyBattleTime"))
             else -> action(tr("tile.rally"), "danger", rally)
         }
+    }
+
+    /** Strength of zombies and how the strongest own march would do. */
+    private fun enemy(zombies: MonsterStats, forecast: FightForecast?) {
+        val rating = ui.label(forecast?.rating?.label() ?: tr("tile.noTroops"), "bold").apply { color = forecast?.rating.color() }
+        content.add(ui.entry(ui.icon(IconSprite.SWORD), tr("tile.power", Fmt.num(zombies.power)), tr("tile.zombieCount", Fmt.num(zombies.count)), rating)).row()
     }
 
     /** Supply chests and whatever comes on top. */
@@ -296,6 +303,10 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
 
     private val kind: MarchKind get() = (mode as? MarchMode.Normal)?.kind ?: MarchKind.RALLY
     private val target: MapObjectDto? get() = state.map.byTile[x to y]
+
+    /** Level of the zombies that hold the outpost, `null` for every other target. */
+    private fun guardLevel(rules: Rules): Int? =
+        target?.takeIf { it.kind == MapObjectKind.OUTPOST && it.allianceId == null }?.let { o -> rules.outpostSite(o.site)?.let { rules.outpostThreat(it, o.hordes) } }
 
     override fun build() {
         val p = state.player ?: return
@@ -390,6 +401,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         /** With the stock of the field the text is longer than one line. */
         private val load = ui.label("", "muted", wrap = kind == MarchKind.GATHER)
         private var own = 0L
+        private val guards = guardLevel(rules)
         private val enemy: Long? = enemyPower()
         private val ownPower = ui.label("0", "bold", align = Align.right)
         private val gauge = Array(FightRating.entries.size) { false }
@@ -407,6 +419,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             return when {
                 o.kind == MapObjectKind.ZOMBIE -> rules.zombie(o.level).power
                 o.kind == MapObjectKind.NEST -> rules.nest(o.level).power
+                guards != null -> rules.nest(guards).power
                 o.kind == MapObjectKind.BASE -> scout?.takeIf { it.targetId == o.playerId }?.let { rules.power(it.troopsHome) }
                 else -> null
             }
@@ -442,12 +455,12 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
                 box.add(g).row()
                 box.add(rating).row()
                 box.add(losses).minHeight(losses.style.font.lineHeight).row()
-                firstWinCard(p, rules, target!!.level)?.let { more.add(it).row() }
+                if (guards == null) firstWinCard(p, rules, target!!.level)?.let { more.add(it).row() }
             } else if (target?.kind == MapObjectKind.BASE && (kind == MarchKind.ATTACK || kind == MarchKind.RALLY)) scoutInfo()
             else if (kind == MarchKind.RALLY && target?.kind == MapObjectKind.NEST) more.add(ui.label(tr("march.nestHint"), "muted", wrap = true)).row()
         }
 
-        private fun zombies() = kind == MarchKind.ATTACK && target?.kind == MapObjectKind.ZOMBIE
+        private fun zombies() = kind == MarchKind.ATTACK && (target?.kind == MapObjectKind.ZOMBIE || guards != null)
 
         /** Nobody knows the outcome against a player. The scout report is all there is, and it gets old (E-64). */
         private fun scoutInfo() {
@@ -479,7 +492,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             load.setText(if (kind == MarchKind.GATHER) tr("march.loadOf", carried, Fmt.num(target?.amount ?: 0)) else tr("march.load", carried))
             ownPower.setText(Fmt.num(own))
             if (zombies()) {
-                val f = rules.zombieForecast(t, bon, target!!.level)
+                val f = if (guards != null) rules.guardForecast(t, bon, guards) else rules.zombieForecast(t, bon, target!!.level)
                 gauge.indices.forEach { gauge[it] = it == f?.rating?.ordinal }
                 rating.setText(f?.rating?.label() ?: tr("march.choose"))
                 rating.color = f?.rating.color().takeIf { f != null } ?: Palette.muted
@@ -528,8 +541,9 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
     /** Ends the own protection. */
     private fun isPvp(): Boolean {
         val o = target
-        return kind == MarchKind.SCOUT || (kind == MarchKind.ATTACK && o?.kind != MapObjectKind.ZOMBIE) ||
-            (kind == MarchKind.RALLY && (o?.kind == MapObjectKind.BASE || o?.kind == MapObjectKind.OUTPOST && o.allianceId != null))
+        val zombies = o?.kind == MapObjectKind.ZOMBIE || o?.kind == MapObjectKind.OUTPOST && o.allianceId == null
+        return kind == MarchKind.SCOUT || (kind == MarchKind.ATTACK && zombies.not()) ||
+            (kind == MarchKind.RALLY && zombies.not() && (o?.kind == MapObjectKind.BASE || o?.kind == MapObjectKind.OUTPOST))
     }
 
     private fun send() {

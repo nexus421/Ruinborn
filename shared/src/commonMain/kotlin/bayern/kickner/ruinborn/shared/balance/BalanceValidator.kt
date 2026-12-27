@@ -365,6 +365,7 @@ fun Balance.validate(): List<String> {
             pos("outposts.levels.$l.radius", v.radius); nonNeg("outposts.levels.$l.gatherBonus", v.gatherBonus)
             nonNeg("outposts.levels.$l.defenseBonus", v.defenseBonus)
             if (v.threat !in nests.minLevel..maxThreat) p += "outposts.levels.$l.threat muss zwischen ${nests.minLevel} und $maxThreat liegen (ist ${v.threat})"
+            if (v.maxThreat < v.threat) p += "outposts.levels.$l.maxThreat darf nicht kleiner als threat (${v.threat}) sein (ist ${v.maxThreat})"
         }
         if (battleStartHour !in 0..23 || battleHours < 1 || battleStartHour + battleHours > 24) p += "outposts: Kampfzeit muss innerhalb eines Tages liegen"
         if (hordeDay !in 1..7) p += "outposts.hordeDay muss zwischen 1 und 7 liegen (ist $hordeDay)"

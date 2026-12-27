@@ -163,7 +163,7 @@ class RejectionTest {
         val nest = w.placeObject(a, MapObjectKind.NEST, 1)
         val outpost = w.exec { ok(mapObject(outposts().first().objectId)!!.let { it.x to it.y }) }
         refusedMarch(a, MarchKind.ATTACK, nest, ErrorCode.TARGET_INVALID, "Zombie-Nester sind nur per Sammelangriff angreifbar.")
-        refusedMarch(a, MarchKind.ATTACK, outpost, ErrorCode.TARGET_INVALID, "Außenposten sind nur per Sammelangriff angreifbar.")
+        refusedMarch(a, MarchKind.ATTACK, outpost, ErrorCode.NOT_IN_ALLIANCE, "Außenposten kann nur eine Allianz einnehmen.")
         refusedMarch(a, MarchKind.RALLY, nest, ErrorCode.VALIDATION, "Sammelangriffe werden über das Allianzmenü gestartet.")
         refusedMarch(a, MarchKind.ATTACK, 40 to 40, ErrorCode.TARGET_INVALID, "Die eigene Basis kann nicht angegriffen werden.")
     }

@@ -569,7 +569,7 @@ data class OutpostsBalance(
     val maxPerAlliance: Int,
     /** Garrison marches per outpost, one per player. */
     val maxGarrison: Int,
-    /** Highest level of guards and hordes. */
+    /** Highest level of guards and hordes anywhere. The levels have lower limits of their own, apps up to 0.2.0 only know this one. */
     val maxThreat: Int,
     /** Whoever loses an outpost to the zombies cannot attack it for this long. */
     val retakeHours: Double,
@@ -594,4 +594,6 @@ data class OutpostLevel(
     val defenseBonus: Double,
     /** Nest level of the guards and the first horde. */
     val threat: Int,
+    /** Highest level hordes and guards reach here, so an outpost can be held for good (E-94). */
+    val maxThreat: Int,
 )

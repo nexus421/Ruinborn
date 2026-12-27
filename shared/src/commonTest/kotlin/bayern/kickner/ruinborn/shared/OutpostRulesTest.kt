@@ -47,8 +47,8 @@ class OutpostRulesTest {
     fun threatRisesWithHordesUpToTheLimit() {
         val outer = balance.outposts.sites.first { it.level == 1 }
         assertEquals(1, rules.outpostThreat(outer, 0))
-        assertEquals(4, rules.outpostThreat(outer, 3))
-        assertEquals(15, rules.outpostThreat(outer, 50))
+        assertEquals(3, rules.outpostThreat(outer, 3))
+        assertEquals(3, rules.outpostThreat(outer, 50))
         assertEquals(5, rules.outpostThreat(balance.outposts.sites.first { it.level == 3 }, 0))
     }
 

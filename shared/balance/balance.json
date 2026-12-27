@@ -281,9 +281,9 @@
     "battleStartHour": 18, "battleHours": 3,
     "hordeDay": 7, "hordeHour": 12,
     "levels": {
-      "1": { "radius": 9,  "gatherBonus": 0.10, "defenseBonus": 0.15, "threat": 1 },
-      "2": { "radius": 8,  "gatherBonus": 0.15, "defenseBonus": 0.15, "threat": 3 },
-      "3": { "radius": 10, "gatherBonus": 0.20, "defenseBonus": 0.15, "threat": 5 }
+      "1": { "radius": 9,  "gatherBonus": 0.10, "defenseBonus": 0.15, "threat": 1, "maxThreat": 3 },
+      "2": { "radius": 8,  "gatherBonus": 0.15, "defenseBonus": 0.15, "threat": 3, "maxThreat": 5 },
+      "3": { "radius": 10, "gatherBonus": 0.20, "defenseBonus": 0.15, "threat": 5, "maxThreat": 8 }
     },
     "sites": [
       { "id": 1, "name": "Großfarm",          "x": 20, "y": 20, "level": 1, "bonus": { "PROD_FOOD": 0.05 } },

@@ -5,6 +5,7 @@ import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.shared.dto.AllianceTechDto
 import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.model.AllianceTech
+import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -87,6 +88,8 @@ fun Ctx.donate(pid: Long, tech: AllianceTech): Res<Unit> {
         it[donations] = balance.allianceTech.donationsPerDay - left + 1
     }
     addBadges(pid, balance.badges.perDonation)
+    // Without other members there is nobody to help (E-95).
+    addDaily(pid, DailyTask.COMRADE, 1)
     val members = allianceMembers(m.allianceId).map { it.playerId }
     val levelUp = progress + 1 >= c.donationsPerLevel[level]
     if (levelUp) members.forEach { settle(it) }

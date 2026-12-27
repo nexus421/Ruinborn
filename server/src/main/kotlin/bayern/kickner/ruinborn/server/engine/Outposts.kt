@@ -36,7 +36,8 @@ import java.time.Instant
 import java.time.LocalTime
 
 /*
- * Alliance territory (concept section 9, E-55 ff.): outposts that alliances take by rally, garrison and lose again.
+ * Alliance territory (concept section 9, E-55 ff.): outposts that alliances take, garrison and lose again. Zombies can be attacked by
+ * rally or by a single march (E-93), other alliances only by rally.
  */
 
 /**
@@ -178,7 +179,7 @@ fun Ctx.nextHorde(at: Long = now): Long {
         .first { Instant.ofEpochMilli(it).atZone(config.zone).dayOfWeek.value == o.hordeDay }
 }
 
-// ---------------------------------------------------------------- Attack by rally
+// ---------------------------------------------------------------- Attack
 
 /** Attacks on this outpost that count for "one per evening": rallies against an alliance since the battle time began. */
 private fun Ctx.attackedInThisBattleTime(o: OutpostRow, allianceId: Long): Boolean {
@@ -187,14 +188,17 @@ private fun Ctx.attackedInThisBattleTime(o: OutpostRow, allianceId: Long): Boole
         .any { it[RallyT.state] != RallyState.CANCELLED && it[RallyT.launchAt] >= from }
 }
 
-/** Outposts an alliance holds or is attacking right now, without [except]. */
+/** Outposts an alliance holds or is attacking right now, by rally or with single marches, without [except]. */
 private fun Ctx.claimedOutposts(allianceId: Long, except: OutpostRow): Int {
-    val attacked = RallyT.selectAll().where { (RallyT.allianceId eq allianceId) and (RallyT.state inList listOf(RallyState.WAITING, RallyState.MARCHING)) }
-        .map { it[RallyT.targetId] }.toSet()
+    val members = allianceMembers(allianceId).map { it.playerId }.toSet()
+    val marching = allMarches().filter { it.kind == MarchKind.ATTACK && it.state == MarchState.OUTBOUND && it.playerId in members }.mapNotNull { it.targetId }
+    val rallied = RallyT.selectAll().where { (RallyT.allianceId eq allianceId) and (RallyT.state inList listOf(RallyState.WAITING, RallyState.MARCHING)) }
+        .map { it[RallyT.targetId] }
+    val attacked = (marching + rallied).toSet()
     return outposts().count { it.site != except.site && (it.allianceId == allianceId || it.objectId in attacked) }
 }
 
-/** Why the player's alliance cannot attack the outpost. [starting]: including the rules that only count for starting a rally. */
+/** Why the player's alliance cannot attack the outpost. [starting]: including the rules that only count for starting an attack. */
 fun Ctx.outpostProblem(pid: Long, o: OutpostRow, starting: Boolean): ResultFailure? {
     val m = membership(pid) ?: return fail(ErrorCode.NOT_IN_ALLIANCE, "Außenposten kann nur eine Allianz einnehmen.")
     ensure(o.allianceId != m.allianceId, ErrorCode.TARGET_INVALID) { "Der Außenposten gehört bereits deiner Allianz." }?.let { return it }
@@ -216,22 +220,46 @@ fun Ctx.outpostProblem(pid: Long, o: OutpostRow, starting: Boolean): ResultFailu
     }
 }
 
-/** Reason why a rally that is already under way must turn back, or `null`. The world may have changed since it was started. */
-fun Ctx.outpostRallyObsolete(r: RallyRow, marches: List<MarchRow>, o: OutpostRow): String? = when {
-    marches.none { allianceIdOf(it.playerId) == r.allianceId } -> "Die Allianz gibt es nicht mehr."
-    o.allianceId == r.allianceId -> "Der Außenposten gehört bereits deiner Allianz."
-    r.versusAlliance && o.allianceId == null -> "Der Außenposten gehört inzwischen den Zombies."
-    r.versusAlliance.not() && o.allianceId != null -> "Der Außenposten gehört inzwischen einer Allianz."
-    outpostLock(o, r.allianceId) != null -> "Deine Allianz hat den Außenposten gerade erst verloren."
-    outpostsOf(r.allianceId).size >= balance.outposts.maxPerAlliance -> "Eine Allianz kann höchstens ${balance.outposts.maxPerAlliance} Außenposten halten."
+/** Why the player cannot attack the outpost with a single march (E-93). */
+fun Ctx.outpostAttackProblem(pid: Long, o: OutpostRow): ResultFailure? {
+    val mine = allianceIdOf(pid)
+    ensure(mine == null || o.allianceId == null || o.allianceId == mine, ErrorCode.TARGET_INVALID) {
+        "Außenposten einer anderen Allianz sind nur per Sammelangriff angreifbar."
+    }?.let { return it }
+    return outpostProblem(pid, o, starting = true)
+}
+
+/** Reason why a rally that is already under way must turn back, or `null`. */
+fun Ctx.outpostRallyObsolete(r: RallyRow, marches: List<MarchRow>, o: OutpostRow): String? =
+    if (marches.none { allianceIdOf(it.playerId) == r.allianceId }) "Die Allianz gibt es nicht mehr." else outpostObsolete(r.allianceId, r.versusAlliance, o)
+
+/** Reason why an attack of the alliance that is already under way must turn back, or `null`. The world may have changed since it was started. */
+private fun Ctx.outpostObsolete(allianceId: Long, versusAlliance: Boolean, o: OutpostRow): String? = when {
+    o.allianceId == allianceId -> "Der Außenposten gehört bereits deiner Allianz."
+    versusAlliance && o.allianceId == null -> "Der Außenposten gehört inzwischen den Zombies."
+    versusAlliance.not() && o.allianceId != null -> "Der Außenposten gehört inzwischen einer Allianz."
+    outpostLock(o, allianceId) != null -> "Deine Allianz hat den Außenposten gerade erst verloren."
+    outpostsOf(allianceId).size >= balance.outposts.maxPerAlliance -> "Eine Allianz kann höchstens ${balance.outposts.maxPerAlliance} Außenposten halten."
     else -> null
 }
 
 /** Members of the holding alliance, for warnings. */
 fun Ctx.holdersOf(o: OutpostRow): List<Long> = o.allianceId?.let { a -> allianceMembers(a).map { it.playerId } } ?: emptyList()
 
-/** Joint attack on an outpost. The guards leave no loot. The victorious marches stay as the garrison. */
-fun Ctx.battleOutpost(r: RallyRow, marches: List<MarchRow>, target: MapObjectRow) {
+/** Arrival of a single march at an outpost. `false` if there is none any more, otherwise it fights or turns back with a reason. */
+fun Ctx.attackOutpost(m: MarchRow, target: MapObjectRow): Boolean {
+    val o = outpostOf(target.id) ?: return false
+    val mine = allianceIdOf(m.playerId)
+    if (mine == null) targetUnavailable(m, "Du bist in keiner Allianz mehr.")
+    else outpostObsolete(mine, versusAlliance = false, o)?.let { targetUnavailable(m, it) } ?: fightForOutpost(mine, MarchKind.ATTACK, listOf(m), target)
+    return true
+}
+
+/** Joint attack on an outpost. */
+fun Ctx.battleOutpost(r: RallyRow, marches: List<MarchRow>, target: MapObjectRow) = fightForOutpost(r.allianceId, MarchKind.RALLY, marches, target)
+
+/** Attack of the alliance [attacker] on an outpost. The guards leave no loot. The victorious marches stay as the garrison. */
+private fun Ctx.fightForOutpost(attacker: Long, kind: MarchKind, marches: List<MarchRow>, target: MapObjectRow) {
     val o = outpostOf(target.id) ?: return
     val site = siteOf(o)
     val garrison = garrisonOf(o.objectId)
@@ -248,7 +276,7 @@ fun Ctx.battleOutpost(r: RallyRow, marches: List<MarchRow>, target: MapObjectRow
     marches.zip(attackers).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     if (held) garrison.zip(defenders).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     if (out.result.fought) {
-        marches.forEach { addCombatBadges(it.playerId, balance.badges.perRally) }
+        if (kind == MarchKind.RALLY) marches.forEach { addCombatBadges(it.playerId, balance.badges.perRally) }
         if (held) {
             garrison.forEach { addCombatBadges(it.playerId, balance.badges.perReinforcement) }
             if (out.attackerWon) pvpXp(defenders).let { xp -> attackers.forEach { awardXp(it, xp) } } else pvpXp(attackers).let { xp -> defenders.forEach { awardXp(it, xp) } }
@@ -257,13 +285,13 @@ fun Ctx.battleOutpost(r: RallyRow, marches: List<MarchRow>, target: MapObjectRow
 
     val involved = (marches + garrison).map { it.playerId }.toSet()
     fun report(attacker: Boolean) = BattleReport(
-        at = now, x = target.x, y = target.y, marchKind = MarchKind.RALLY, targetKind = MapObjectKind.OUTPOST, targetLevel = if (held) 0 else threat,
+        at = now, x = target.x, y = target.y, marchKind = kind, targetKind = MapObjectKind.OUTPOST, targetLevel = if (held) 0 else threat,
         isAttacker = attacker, won = attacker == out.attackerWon, attackerWon = out.attackerWon, fought = out.result.fought, rounds = out.result.rounds,
         attackers = attackers.map { it.toReport() }, defenders = defenders.map { it.toReport() }, targetName = site.name,
         attackerLuck = out.attackerLuck, defenderLuck = out.defenderLuck,
     )
     val enemy = o.allianceId?.let { "[${allianceTag(it)}]" } ?: "Zombies"
-    val attackerTag = "[${allianceTag(r.allianceId)}]"
+    val attackerTag = "[${allianceTag(attacker)}]"
     marches.forEach { addReport(it.playerId, report(true), if (out.attackerWon) "${site.name} erobert" else "Niederlage bei ${site.name} gegen $enemy") }
     garrison.forEach { addReport(it.playerId, report(false), if (out.attackerWon) "${site.name} verloren gegen $attackerTag" else "${site.name} gehalten gegen $attackerTag") }
 
@@ -276,13 +304,13 @@ fun Ctx.battleOutpost(r: RallyRow, marches: List<MarchRow>, target: MapObjectRow
     }
     marches.forEach { achievementEvent(it.playerId, AchievementKind.OUTPOST_TAKEN) }
     o.allianceId?.let { informAlliance(it, "${site.name} verloren", "$attackerTag hat den Außenposten ${site.name} erobert.", involved) }
-    informAlliance(r.allianceId, "${site.name} erobert", "Deine Allianz hat den Außenposten ${site.name} erobert.", involved)
-    setOutpostOwner(o, r.allianceId)
+    informAlliance(attacker, "${site.name} erobert", "Deine Allianz hat den Außenposten ${site.name} erobert.", involved)
+    setOutpostOwner(o, attacker)
     marches.zip(attackers).forEach { (m, f) ->
-        if (f.survivors.isEmpty() || allianceIdOf(m.playerId) != r.allianceId) startReturn(m.id, target.x.toDouble(), target.y.toDouble())
+        if (f.survivors.isEmpty() || allianceIdOf(m.playerId) != attacker) startReturn(m.id, target.x.toDouble(), target.y.toDouble())
         else {
             MarchT.update({ MarchT.id eq m.id }) {
-                it[kind] = MarchKind.GARRISON
+                it[MarchT.kind] = MarchKind.GARRISON
                 it[state] = MarchState.STATIONED
                 it[rallyId] = null
             }
@@ -397,6 +425,8 @@ private fun Ctx.hordeAttack(o: OutpostRow, holder: Long) {
     if (won) {
         OutpostT.update({ OutpostT.site eq o.site }) { it[hordes] = o.hordes + 1 }
         changedObjects += o.objectId
+        // A defense everybody can win, even with no other player around (E-95).
+        garrison.forEach { achievementEvent(it.playerId, AchievementKind.DEFENSE_WIN) }
         garrison.zip(defenders).filter { (_, f) -> f.survivors.isEmpty() }.forEach { (m, _) -> startReturn(m.id, target.x.toDouble(), target.y.toDouble()) }
         giveAllianceGifts(holder, level)
         informAlliance(holder, title, "Die Besatzung hat eine Horde der Stufe $level abgewehrt. Alle Mitglieder erhalten ein Allianzgeschenk.", involved)

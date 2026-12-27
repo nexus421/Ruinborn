@@ -108,6 +108,7 @@ class PlayerActionsTest {
         can(ApiClient::march, march("GATHER", FIELD), tile(FIELD)) { tap("Sammeln"); tap("Maximum"); tap("Sammeln") }
         can(ApiClient::march, march("REINFORCE", ALLY_BASE), tile(ALLY_BASE)) { tap("Verstärken"); tap("Maximum"); tap("Verstärken") }
         can(ApiClient::march, march("GARRISON", OWN_OUTPOST), tile(OWN_OUTPOST)) { tap("Besatzung schicken"); tap("Maximum"); tap("Besatzung schicken") }
+        can(ApiClient::march, march("ATTACK", HORDE_OUTPOST), tile(HORDE_OUTPOST)) { tap("Angreifen"); tap("Maximum"); tap("Angreifen") }
         // Another hero, and fewer troops after "clear".
         can(ApiClient::march, march("GATHER", FIELD, """"heroId":"NOVA","troops":[{"type":"SHOOTER","tier":1,"count":1}]"""), tile(FIELD)) {
             tap("Sammeln"); tap("Artemis"); tap("Maximum"); tap("Leeren"); tap("+", near = "Schützen T1"); tap("Sammeln")

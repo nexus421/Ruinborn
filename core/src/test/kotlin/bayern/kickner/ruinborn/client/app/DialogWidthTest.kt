@@ -75,6 +75,7 @@ class DialogWidthTest {
         put("Marsch zum Sammeln", march(FIELD, MarchKind.GATHER))
         put("Marsch zum Aufklären", march(ENEMY_BASE, MarchKind.SCOUT))
         put("Marsch zum Verstärken", march(ALLY_BASE, MarchKind.REINFORCE))
+        put("Marsch gegen einen Außenposten", march(HORDE_OUTPOST, MarchKind.ATTACK))
         put("Marsch als Besatzung", march(OWN_OUTPOST, MarchKind.GARRISON))
         put("Sammelangriff auf Nest", march(NEST, MarchMode.RallyCreate))
         put("Sammelangriff auf Spieler", march(ENEMY_BASE, MarchMode.RallyCreate))

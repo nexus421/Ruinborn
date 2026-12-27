@@ -189,8 +189,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
 
     private fun buildBanners(s: GameState, p: PlayerState) {
         banners.clearChildren()
-        // Next goal: first achievement not yet completed
-        val goal = p.achievements.firstOrNull { it.completed.not() }
+        val goal = p.nextGoal()
         val claimable = p.claimable()
         if (goal != null || claimable > 0) {
             val t = Table()

@@ -3,8 +3,10 @@ package bayern.kickner.ruinborn.client.ui
 import bayern.kickner.ruinborn.client.KeyValueStore
 import bayern.kickner.ruinborn.client.dialog.canAfford
 import bayern.kickner.ruinborn.client.dialog.levelOf
+import bayern.kickner.ruinborn.shared.dto.AchievementDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.TimerDto
+import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.MarchKind
@@ -21,6 +23,10 @@ fun PlayerState.claimable(): Int = claimableDaily() + claimableAchievements()
 
 /** Tab of the tasks where a reward waits. Daily ones first, they expire (E-84). */
 fun PlayerState.tasksTab(): String = if (claimableDaily() == 0 && claimableAchievements() > 0) "achievements" else "daily"
+
+/** The first achievement that is still open. Scouting needs another player, so it comes last and never holds up the rest (E-95). */
+fun PlayerState.nextGoal(): AchievementDto? =
+    achievements.filter { it.completed.not() }.let { open -> open.firstOrNull { it.id != AchievementId.SCOUT_PLAYER } ?: open.firstOrNull() }
 
 /** Tab of the alliance the number in the bottom bar is about (E-84). */
 fun PlayerState.allianceTab(): String = when {

@@ -313,7 +313,7 @@ Die Welt ist ein Raster aus 100 × 100 Feldern mit drei Zonen um das Zentrum: Au
 - Beschleuniger je Sieg: 1 min (50 %), 5 min (10 %), 60 min (0,5 %), jeder einzeln gewürfelt und unabhängig von der Stufe. Beschleuniger sollen das Warten nie ersetzen.
 - Umzugsgutschein: Ab HQ 20 mit 0,5 % Chance je Sieg.
 - Erster Sieg: Wer eine Stufe zum ersten Mal besiegt, bekommt zusätzlich einen Beschleuniger und ein Heldenhandbuch: 15 min und klein für Stufe 1 bis 9, 60 min und klein für 10 bis 19, 3 h und groß für 20 bis 34, 8 h und groß für 35 bis 50. Früher besiegte Stufen zählen nicht nachträglich.
-- Einschätzung: Vor einem Angriff auf Zombies zeigt der Client die Kampfkraft beider Seiten, die Spanne der eigenen Verluste und eine grobe Einschätzung in fünf Stufen (aussichtslos, im Nachteil, knapp, im Vorteil, überlegen). Er rechnet dafür mit denselben Formeln und dem ganzen Bereich des Kampfglücks. Gegen Spieler gibt es bewusst keine Vorhersage, dort zählt der Aufklärungsbericht.
+- Einschätzung: Vor einem Angriff auf Zombies zeigt der Client die Kampfkraft beider Seiten, die Spanne der eigenen Verluste und eine grobe Einschätzung in fünf Stufen (aussichtslos, im Nachteil, knapp, im Vorteil, überlegen). Er rechnet dafür mit denselben Formeln und dem ganzen Bereich des Kampfglücks. Das gilt auch für den direkten Angriff auf einen Außenposten der Zombies. Gegen Spieler gibt es bewusst keine Vorhersage, dort zählt der Aufklärungsbericht.
 - Beispiel: Stufe 1 hat 60 Zombies, Stufe 20 hat 4.163 Zombies mit je Angriff 77, Verteidigung 69 und LP 775.
 
 **Zombie-Nest Stufe N** (1 bis 10)
@@ -348,11 +348,11 @@ Neun feste Außenposten geben einer Allianz ein eigenes Gebiet. Regeln zum Einne
 | 8 | Flugplatz | (26, 50) | 2 | +10 % Marschtempo |
 | 9 | Regierungsviertel | (50, 50) | 3 | +5 % Produktion aller Ressourcen |
 
-| Stufe | Gebiet | Sammeltempo im Gebiet | Verteidigung der Besatzung | Grundbedrohung |
-| --- | --- | --- | --- | --- |
-| 1 | 9 Felder rundherum | +10 % | +15 % | 1 |
-| 2 | 8 Felder rundherum | +15 % | +15 % | 3 |
-| 3 | 10 Felder rundherum | +20 % | +15 % | 5 |
+| Stufe | Gebiet | Sammeltempo im Gebiet | Verteidigung der Besatzung | Grundbedrohung | Höchste Bedrohung |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 9 Felder rundherum | +10 % | +15 % | 1 | 3 |
+| 2 | 8 Felder rundherum | +15 % | +15 % | 3 | 5 |
+| 3 | 10 Felder rundherum | +20 % | +15 % | 5 | 8 |
 
 - Steht an einem Ort schon etwas, wenn der Außenposten angelegt wird, rückt er auf das nächste freie Feld. Er wandert nachts nicht.
 - Gebiet hat nur, wer den Außenposten hält. Mitglieder der Allianz sammeln auf Feldern darin schneller. Andere können dort weiter sammeln, kämpfen und wohnen bleiben, aber nicht hineinziehen.
@@ -376,7 +376,7 @@ Jede Aktion auf der Karte ist ein Marsch mit fester Laufzeit. Kämpfe berechnet 
 
 | Art | Ziel | Zusammensetzung | Ablauf |
 | --- | --- | --- | --- |
-| Angriff | Zombiegruppe, fremde Spielerbasis, fremder Sammelmarsch auf einem Feld | 1 Held + Truppen | Kampf, danach Rückweg |
+| Angriff | Zombiegruppe, Außenposten der Zombies, fremde Spielerbasis, fremder Sammelmarsch auf einem Feld | 1 Held + Truppen | Kampf, danach Rückweg; nach einem Sieg an einem Außenposten bleibt der Marsch als Besatzung |
 | Sammeln | freies Ressourcenfeld | 1 Held + Truppen | sammelt bis Traglast voll oder Feld leer, danach Rückweg |
 | Aufklärung | fremde Spielerbasis | kein Held, keine Truppen; kostet 500 Nahrung; Tempo 4 s pro Feld | Bericht, danach Rückweg |
 | Verstärkung | Basis eines Allianzmitglieds | 1 Held + Truppen | bleibt stationiert bis zum Rückruf |
@@ -498,6 +498,8 @@ Jeder darf jeden angreifen, außer Mitglieder der eigenen Allianz, geschützte B
 
 ## 9. Allianzen
 
+**Allein spielbar:** Mitspieler sind ein Vorteil, keine Pflicht. Eine Allianz darf aus einem einzigen Spieler bestehen, und ein Sammelangriff geht auch ohne weitere Teilnehmer. Nur Verstärkung, Allianzhilfe und die stärksten Nester brauchen andere.
+
 Eine Allianz hat 5 Plätze, durch Allianz-Fortschritt bis zu 10, und bietet Timer-Hilfe, Verstärkung, Sammelangriffe, einen eigenen Chat und Geschenke. Jeder Spieler ist in höchstens einer Allianz.
 
 **Allianz-Fortschritt**
@@ -571,15 +573,15 @@ Die Boni gelten für alle Mitglieder wie Forschungsboni (addiert). Vor jeder Än
 
 **Gebiet: Außenposten einnehmen und halten** (Orte und Boni in Abschnitt 6)
 
-- Einnehmen geht nur per Sammelangriff. Eine Allianz hält höchstens 3 Außenposten; laufende Angriffe auf weitere zählen mit.
-- **Zombies** darf jedes Mitglied zu jeder Zeit angreifen. Beute, Heldenerfahrung und Geschenke gibt es dafür nicht, die Belohnung ist das Gebiet.
-- **Eine andere Allianz** darf man nur in der Kampfzeit angreifen, täglich 18:00 bis 21:00 Uhr (Zeitzone des Servers). Den Angriff starten Anführer oder Offiziere, mitmachen dürfen alle. Entscheidend ist der Start: Beitritt und Ankunft dürfen später sein. Je Außenposten und Kampfzeit hat jede Allianz einen Angriff; ein abgebrochener zählt nicht.
+- Einnehmen kann nur, wer in einer Allianz ist. Eine Allianz hält höchstens 3 Außenposten; laufende Angriffe auf weitere zählen mit.
+- **Zombies** darf jedes Mitglied zu jeder Zeit angreifen, per Sammelangriff oder direkt mit einem einzelnen Marsch ohne Wartezeit. Mehrere direkte Angriffe hintereinander sind erlaubt, nach jedem verlorenen Kampf sind die Zombies aber wieder vollständig geheilt. Ein direkter Angriff kehrt um, wenn der Außenposten bei der Ankunft nicht mehr den Zombies gehört. Beute, Heldenerfahrung und Geschenke gibt es dafür nicht, die Belohnung ist das Gebiet.
+- **Eine andere Allianz** darf man nur per Sammelangriff und nur in der Kampfzeit angreifen, täglich 18:00 bis 21:00 Uhr (Zeitzone des Servers). Den Angriff starten Anführer oder Offiziere, mitmachen dürfen alle. Entscheidend ist der Start: Beitritt und Ankunft dürfen später sein. Je Außenposten und Kampfzeit hat jede Allianz einen Angriff; ein abgebrochener zählt nicht.
 - Alle Mitglieder der haltenden Allianz sehen den Angriff ab seiner Erstellung.
 - Bei einem Sieg kehrt die alte Besatzung heim, und die Märsche der Sieger bleiben als neue Besatzung. Die Bedrohung ändert sich dadurch nicht.
 - Hält bei der Ankunft inzwischen eine andere Allianz den Außenposten, wird gegen sie gekämpft. Alle kehren um, wenn er inzwischen der eigenen Allianz gehört, wenn statt der Allianz jetzt Zombies dort sind oder umgekehrt, wenn die Höchstzahl erreicht ist oder wenn es die angreifende Allianz nicht mehr gibt.
 - **Besatzung:** höchstens 5 Märsche je Außenposten, einer je Spieler; Märsche einer früheren Halterin, die noch unterwegs sind, zählen nicht. Sie verteidigt gemeinsam mit eigener Forschung, eigenen Helden und +15 % Verteidigung. Wie viele Märsche und Einheiten dort stehen, sehen alle; wem sie gehören, nur die eigene Allianz. Ein unbesetzter Außenposten fällt kampflos.
 - Kämpfe um Außenposten bringen den Siegern Heldenerfahrung wie andere Kämpfe gegen Spieler, aber keine Beute. Verwundete kommen ins eigene Lazarett.
-- **Horde:** Jeden Sonntag um 12:00 Uhr greifen Zombies jeden gehaltenen Außenposten an, so stark wie ein Nest der Bedrohungsstufe. Wehrt die Besatzung sie ab, teilt sie sich die Beute eines solchen Nests, alle Mitglieder erhalten das passende Allianzgeschenk, und die Bedrohung steigt um 1 (höchstens 15). Sonst holen sich die Zombies den Außenposten, und die Bedrohung fällt auf den Grundwert. Haben Zombies einen Außenposten eine volle Woche gehalten, fällt seine Bedrohung sonntags ebenfalls auf den Grundwert.
+- **Horde:** Jeden Sonntag um 12:00 Uhr greifen Zombies jeden gehaltenen Außenposten an, so stark wie ein Nest der Bedrohungsstufe. Wehrt die Besatzung sie ab, teilt sie sich die Beute eines solchen Nests, alle Mitglieder erhalten das passende Allianzgeschenk, und die Bedrohung steigt um 1 bis zur höchsten Bedrohung des Außenpostens (3, 5 oder 8). Wer stark genug für diese Stufe ist, hält ihn auf Dauer. Sonst holen sich die Zombies den Außenposten, und die Bedrohung fällt auf den Grundwert. Haben Zombies einen Außenposten eine volle Woche gehalten, fällt seine Bedrohung sonntags ebenfalls auf den Grundwert.
 - **Aufgeben:** Anführer und Offiziere können einen Außenposten jederzeit den Zombies überlassen. Die Besatzung kehrt heim, die Bedrohung bleibt.
 - Wer einen Außenposten an die Zombies verliert oder aufgibt, kann ihn 24 h lang nicht angreifen, auch wenn ihn in der Zwischenzeit eine andere Allianz erobert hat.
 - Löst sich die Allianz auf, fallen ihre Außenposten an die Zombies.
@@ -620,7 +622,7 @@ Beschleuniger, Kisten und Handbücher lassen sich in beliebiger Anzahl auf einma
 | Bauherr | 1 Bau- oder Ausbauauftrag starten | 1 Vorratskiste Nahrung |
 | Drill | 200 Einheiten in Ausbildung geben | 1 × Beschleuniger 60 min |
 | Sammler | 20.000 Ressourcen von Feldern heimbringen | 1 Vorratskiste Holz |
-| Kamerad | 5 Allianzhilfen leisten | 1 Heldenhandbuch klein |
+| Kamerad | 5 Allianzhilfen oder Spenden leisten, auch gemischt | 1 Heldenhandbuch klein |
 | Tagesbonus | 4 der 5 Aufgaben abgeholt | 1 × Beschleuniger 3 h und 1 Vorratskiste Stahl |
 
 **HQ-Geschenke**
@@ -660,7 +662,7 @@ Dazu kommen an diesen Stufen:
 
 **Erfolge**
 
-Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt als „Nächstes Ziel“ den ersten noch nicht erfüllten Erfolg dieser Liste. Erfüllt werden können alle in beliebiger Reihenfolge, die Belohnung wird manuell abgeholt und verfällt nicht. Bei HQ-Stufen entfällt das Abholen, dort liegt das Geschenk schon im Inventar.
+Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt als „Nächstes Ziel“ den ersten noch nicht erfüllten Erfolg dieser Liste. „Einen Spieler aufklären“ kommt dabei erst ganz zum Schluss, weil es ohne andere Spieler nicht geht. Erfüllt werden können alle in beliebiger Reihenfolge, die Belohnung wird manuell abgeholt und verfällt nicht. Bei HQ-Stufen entfällt das Abholen, dort liegt das Geschenk schon im Inventar.
 
 | Nr. | Erfolg | Belohnung |
 | --- | --- | --- |
@@ -677,7 +679,7 @@ Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt a
 | 11 | Bei einem Sammelangriff mitkämpfen (bis zum Kampf dabei) | Beschleuniger 3 h |
 | 12 | HQ Stufe 10 | Geschenk zur HQ-Stufe |
 | 13 | Zombiegruppe Stufe 10 besiegen | Heldenhandbuch groß |
-| 14 | Eine Verteidigung der eigenen Basis gewinnen | Profilrahmen „Bollwerk“ |
+| 14 | Die eigene Basis erfolgreich verteidigen oder als Besatzung eine Horde abwehren | Profilrahmen „Bollwerk“ |
 | 15 | Ein Zombie-Nest Stufe 3 besiegen | Profilrahmen „Nestjäger“ |
 | 16 | HQ Stufe 15 | Geschenk zur HQ-Stufe |
 | 17 | Zombiegruppe Stufe 15 besiegen | 2 × Beschleuniger 8 h |
@@ -700,7 +702,7 @@ Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt a
 **Schilde, Ehrenabzeichen und Shop**
 
 - Schild-Items: 1 h, 8 h, 1 Tag, 3 Tage und 7 Tage (`SHIELD_1H`, `SHIELD_8H`, `SHIELD_24H`, `SHIELD_3D`, `SHIELD_7D`). 1 h und 8 h fallen selten bei Zombies (2 % bzw. 0,5 % je Sieg) und Nestern (8 h: 10 %). 7 Tage gibt es als HQ-Geschenk (15, 20, 50, 75, 100), für 200 besiegte Zombiegruppen sowie zwei Stück für jedes Konto beim ersten Tagesreset eines Jahres, zusammen mit zwei Umzugsgutscheinen. 1 Tag und 3 Tage gibt es nur im Shop.
-- Ehrenabzeichen verdient man durch Unterstützung der Allianz: +1 je Allianzhilfe, +10 je Teilnahme an einem Sammelangriff mit echtem Kampf, +10 wenn die eigene Verstärkung oder Besatzung bei einer Verteidigung mitkämpft (Kampf-Abzeichen zusammen höchstens 50 pro Tag), +1 je Spende. Sie gehören dem Spieler und bleiben beim Austritt erhalten.
+- Ehrenabzeichen verdient man durch Unterstützung der Allianz: +1 je Allianzhilfe, +10 je Teilnahme an einem Sammelangriff mit echtem Kampf (ein direkter Angriff zählt nicht), +10 wenn die eigene Verstärkung oder Besatzung bei einer Verteidigung mitkämpft (Kampf-Abzeichen zusammen höchstens 50 pro Tag), +1 je Spende. Sie gehören dem Spieler und bleiben beim Austritt erhalten.
 - Shop (unter „Mehr“): Schild 1 Tag (300) und 3 Tage (800) sowie Umzugsgutschein (200), je höchstens 1 pro Woche (Montag bis Sonntag, Zeitzone des Servers); ohne Limit Beschleuniger 60 min (30), 3 h (80), Heldenhandbuch klein (40) und groß (140) sowie Vorratskisten jeder Ressource zu 10.000 (25), 100.000 (150) und 1 Million (1.000).
 
 **Kosmetik**
@@ -1614,3 +1616,11 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 13, 16 | Sicherungen überschreiben sich nie, verpasste werden nur einmal nachgeholt (E-90). |
 | 11 | Konten ohne Anmeldung nach einer neuen Welt werden nach 120 Tagen gelöscht. Sperren geht auch vor der ersten Anmeldung (E-91). |
 | 8, 9, 13 | Was fertig wird, während ein Spieler offline ist, zählt sofort: für seine Verstärkungen, die Angriffsgrenze und die Karte (E-92). |
+
+**Änderungen vom 27.12.2026: Allein spielbar** (E-93 bis E-95)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 6, 7, 9 | Außenposten der Zombies lassen sich auch direkt mit einem einzelnen Marsch angreifen (E-93). |
+| 6, 9 | Die Bedrohung endet je nach Außenposten bei 3, 5 oder 8 statt bei 15. Ein Außenposten lässt sich dadurch auf Dauer halten (E-94, ändert E-57). |
+| 9, 10 | „Kamerad“ zählt auch Spenden, eine abgewehrte Horde zählt als Verteidigung, „Nächstes Ziel“ bleibt nicht mehr an der Aufklärung hängen (E-95). |

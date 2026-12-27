@@ -393,8 +393,9 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         positions[s.id]?.let { (ox, oy) -> distance(x, y, ox, oy) <= outpostLevel(s).radius } ?: false
     }
 
-    /** Nest level of the guards and of the next horde after [hordes] hordes beaten off. */
-    fun outpostThreat(site: OutpostSite, hordes: Int): Int = min(outpostLevel(site).threat + hordes, balance.outposts.maxThreat)
+    /** Nest level of the guards and of the next horde after [hordes] hordes beaten off. It stops at the limit of the outpost (E-94). */
+    fun outpostThreat(site: OutpostSite, hordes: Int): Int =
+        outpostLevel(site).let { min(it.threat + hordes, min(it.maxThreat, balance.outposts.maxThreat)) }
 
     // ---------------------------------------------------------------- Supply chests
 

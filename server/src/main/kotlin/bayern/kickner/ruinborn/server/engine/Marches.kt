@@ -171,7 +171,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
                 pvp = true
             }
             MapObjectKind.NEST -> return fail(ErrorCode.TARGET_INVALID, "Zombie-Nester sind nur per Sammelangriff angreifbar.")
-            MapObjectKind.OUTPOST -> return fail(ErrorCode.TARGET_INVALID, "Außenposten sind nur per Sammelangriff angreifbar.")
+            MapObjectKind.OUTPOST -> outpostOf(target.id)?.let { outpostAttackProblem(pid, it) }?.let { return it }
         }
         MarchKind.GATHER -> {
             ensure(target.kind == MapObjectKind.FIELD, ErrorCode.TARGET_INVALID) { "Sammeln geht nur auf Ressourcenfeldern." }?.let { return it }
@@ -391,7 +391,8 @@ fun Ctx.onMarchArrive(marchId: Long, rallyId: Long?) {
             MapObjectKind.ZOMBIE -> battleZombie(m, target)
             MapObjectKind.BASE -> validPlayerTarget(m.playerId, target) && battleBase(listOf(m), target, MarchKind.ATTACK)
             MapObjectKind.FIELD -> gathererAllowed(m.playerId, target) && battleGatherer(m, target)
-            MapObjectKind.NEST, MapObjectKind.OUTPOST -> false
+            MapObjectKind.OUTPOST -> attackOutpost(m, target)
+            MapObjectKind.NEST -> false
         }
         MarchKind.REINFORCE -> target != null && station(m, target)
         MarchKind.GARRISON -> target != null && stationGarrison(m, target)

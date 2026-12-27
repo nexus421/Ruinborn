@@ -30,11 +30,15 @@ data class FightForecast(val rating: FightRating, val lossMin: Int, val lossMax:
  * Forecast for an attack on zombies of [level]. Zombies have fixed values, so only the luck of both sides is open: the best
  * and the worst case give the range. There is no forecast against players, they can change their troops at any time.
  */
-fun Rules.zombieForecast(troops: List<TroopCount>, bonuses: Bonuses, level: Int): FightForecast? {
+fun Rules.zombieForecast(troops: List<TroopCount>, bonuses: Bonuses, level: Int): FightForecast? = forecast(troops, bonuses, level, zombie(level))
+
+/** The same for the zombies that guard an outpost, they are as strong as a nest of [level] (E-93). */
+fun Rules.guardForecast(troops: List<TroopCount>, bonuses: Bonuses, level: Int): FightForecast? = forecast(troops, bonuses, level, nest(level))
+
+private fun Rules.forecast(troops: List<TroopCount>, bonuses: Bonuses, level: Int, zombies: MonsterStats): FightForecast? {
     val own = troopStacks(troops, bonuses, vsMonsters = true)
     val units = own.sumOf { it.count }
     if (units == 0) return null
-    val zombies = zombie(level)
     val enemy = listOf(monsterStack(0, level, zombies))
     val cfg = balance.combat
     val best = simulateCombat(own, enemy, cfg, 1 + cfg.luck, 1 - cfg.luck)

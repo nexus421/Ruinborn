@@ -531,6 +531,18 @@ The whole server and all dialogs were read again. Nine mistakes could be reprodu
 - Very long bans overflowed and banned nobody, alliance names with umlauts were not unique, and the app thanked for a report the server
   had refused.
 
+## 29. Playing alone (27.12.2026)
+
+The game is made for many but will often be played by few. The owner wants nothing important to need a group.
+
+- Outposts held by zombies can be attacked with a single march (E-93, `OutpostAttackTest`, `OutpostAttackDialogTest`). It shares the
+  battle with the rally. The app rates the fight beforehand like against zombie groups.
+- The threat has a limit per outpost level (E-94, `HordeLimitTest`). Before, every alliance lost every outpost in the end.
+- "Kamerad", the won defense and the next goal work without other players (E-95, `SoloGoalsTest`, `NextGoalTest`).
+- Rejected by the owner: several marches of one player in one rally, and zombies that keep their losses after a won defense.
+
+Checked with a real server and the desktop app: an alliance of one, a lost and a won attack, the garrison afterwards.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

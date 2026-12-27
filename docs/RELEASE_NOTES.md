@@ -25,6 +25,20 @@ This update closes security gaps and protects your backups. Please update your s
   for them too.
 - `/ban` and `/mute` refuse durations beyond the year 9999. Before, some of them were confirmed and did nothing.
 - Updates started from `/root` work again.
+- Did you raise `outposts.levels.*.threat` in your `balance.json`? Then set `maxThreat` beside it, at least as high. Otherwise the server does
+  not start and says why.
+
+**Playing alone**
+
+Nobody else on your server? Almost everything works alone now. Other players are an advantage, not a condition.
+
+- Attack an outpost held by zombies with a single march, without a rally and without waiting. You need an alliance for it, and you
+  can found one just for yourself.
+- Hordes stop growing at level 3, 5 or 8, depending on the outpost. If you are strong enough for that, you keep it until another
+  alliance takes it.
+- The daily task "Kamerad" counts donations too.
+- Beating off a horde counts as a won defense.
+- Your next goal no longer gets stuck at scouting a player.
 
 **Changed**
 
