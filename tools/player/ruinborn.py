@@ -6,6 +6,8 @@ while the account is clearly ahead of everyone else. Only the Python standard li
 
 Access comes from the environment and is never stored in the repository:
   RUINBORN_URL, RUINBORN_USER, RUINBORN_PASSWORD
+Optional: RUINBORN_OWNER, the player whose progress is the measure. Without it everybody else counts, which only works
+as long as no automatic neighbours (neighbours.py) are around.
 """
 import argparse
 import getpass
@@ -28,6 +30,7 @@ POWER_LEAD = 1.3    # no training above this multiple of the strongest other pla
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 TRAINERS = {"BARRACKS": "INFANTRY", "FACTORY": "VEHICLE", "RANGE": "SHOOTER"}
 RESOURCES = ("FOOD", "WOOD", "STEEL")
+PRODUCERS = {"FOOD": "FARM", "WOOD": "SAWMILL", "STEEL": "STEEL_MILL"}
 
 
 class ApiError(Exception):
@@ -237,6 +240,34 @@ def others(game, state):
     return [{"name": b.get("playerName", "?"), "hq": b["hq"], "power": power.get(b["playerId"], 0), "base": b} for b in bases]
 
 
+def measured(game, state):
+    """The players who limit the growth: the owner if RUINBORN_OWNER is set, otherwise everyone else."""
+    owner, players = os.environ.get("RUINBORN_OWNER", "").strip(), others(game, state)
+    if not owner:
+        return players
+    found = [o for o in players if o["name"].lower() == owner.lower()]
+    if not found:
+        sys.exit(f"The player {owner} from RUINBORN_OWNER does not exist.")
+    return found
+
+
+def free_zombies(state, world):
+    """Zombies this player may attack and nobody is heading for, nearest first."""
+    taken = {m.get("targetId") for m in world["marches"]}
+    found = [o for o in world["objects"] if o["kind"] == "ZOMBIE" and o["id"] not in taken and o["level"] <= state["limits"]["maxZombieAttackLevel"]]
+    return sorted(found, key=lambda o: distance(state, o))
+
+
+def free_fields(balance, state, world):
+    """Fields nobody gathers on and whose level the own production allows (E-49), nearest first."""
+    taken = {m.get("targetId") for m in world["marches"]}
+    need = {int(k): v for k, v in balance["fields"]["minProductionLevel"].items()}
+    best = {r: max((b["level"] for b in state["buildings"] if b["type"] == t), default=0) for r, t in PRODUCERS.items()}
+    found = [o for o in world["objects"] if o["kind"] == "FIELD" and not o.get("occupiedByMarchId") and o["id"] not in taken
+             and best[o["resType"]] >= need.get(o["level"], 0)]
+    return sorted(found, key=lambda o: distance(state, o))
+
+
 # ---------------------------------------------------------------- Commands
 
 def cmd_status(game, args):
@@ -333,7 +364,6 @@ def cmd_routine(game, args):
 
 def cmd_targets(game, args):
     s, balance, world = game.get("/api/state"), game.get("/api/balance"), game.get("/api/map")
-    taken = {m.get("targetId") for m in world["marches"]}
     troops = army(balance, s, s["limits"]["marchSize"])
     print(f"Strongest march right now: {sum(t['count'] for t in troops)} units")
     pace = balance["units"]["INFANTRY"]["secPerTile"] * 1000 / s["gameSpeed"]
@@ -342,10 +372,10 @@ def cmd_targets(game, args):
         return f"  {o['x']}/{o['y']}: {text}, {distance(s, o):.0f} tiles, about {minutes(distance(s, o) * pace)} one way"
 
     print("Zombies you can beat, nearest two of the best levels:")
-    shown = 0
+    shown, zombies = 0, free_zombies(s, world)
     for level in range(s["limits"]["maxZombieAttackLevel"], 0, -1):
         lost = zombie_losses(balance, troops, level) if troops else None
-        found = sorted((o for o in world["objects"] if o["kind"] == "ZOMBIE" and o["level"] == level and o["id"] not in taken), key=lambda o: distance(s, o))
+        found = [o for o in zombies if o["level"] == level]
         if lost is None or not found or shown == 4:
             continue
         shown += 1
@@ -354,13 +384,9 @@ def cmd_targets(game, args):
     if not shown:
         print("  none right now")
     print("Free resource fields, nearest three of each kind:")
-    need = {int(k): v for k, v in balance["fields"]["minProductionLevel"].items()}
-    producer = {"FOOD": "FARM", "WOOD": "SAWMILL", "STEEL": "STEEL_MILL"}
-    best = {r: max((b["level"] for b in s["buildings"] if b["type"] == t), default=0) for r, t in producer.items()}
+    fields = free_fields(balance, s, world)
     for r in RESOURCES:
-        found = [o for o in world["objects"] if o["kind"] == "FIELD" and o.get("resType") == r and not o.get("occupiedByMarchId")
-                 and o["id"] not in taken and best[r] >= need.get(o["level"], 0)]
-        for o in sorted(found, key=lambda o: distance(s, o))[:3]:
+        for o in [o for o in fields if o["resType"] == r][:3]:
             print(line(o, f"{r} level {o['level']}, {o.get('amount', 0)} left"))
 
 
@@ -368,7 +394,7 @@ def cmd_build(game, args):
     plot = args.plot.upper()
     if plot == "HQ":
         s = game.get("/api/state")
-        best = max((o["hq"] for o in others(game, s)), default=0)
+        best = max((o["hq"] for o in measured(game, s)), default=0)
         # Orders already running count, otherwise the lead could grow by one more level.
         if best and hq_of(s) + 1 > best + HQ_LEAD:
             sys.exit(f"Taking it easy: HQ {hq_of(s)} is far enough ahead of the best other player (HQ {best}).")
@@ -383,7 +409,7 @@ def cmd_research(game, args):
 
 def cmd_train(game, args):
     s, balance, kind = game.get("/api/state"), game.get("/api/balance"), args.building.upper()
-    best = max((o["power"] for o in others(game, s)), default=0)
+    best = max((o["power"] for o in measured(game, s)), default=0)
     if best and s["power"] > best * POWER_LEAD:
         sys.exit(f"Taking it easy: power {s['power']} is far enough ahead of the strongest other player ({best}).")
     level = next((b["level"] for b in s["buildings"] if b["type"] == kind), 0)

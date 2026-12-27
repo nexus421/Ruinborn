@@ -56,4 +56,5 @@ End with three or four sentences in German: what you did, HQ and power compared 
    random password and prints three lines.
 2. Create a cloud environment only for this player. Add the three lines as environment variables and allow access to
    `raw.githubusercontent.com` and the domain of your server.
-3. Do not add the account to `admins` in `config.json`.
+3. If automatic neighbours play on the server, also set `RUINBORN_OWNER` to your own player name. Otherwise Claude keeps pace with them.
+4. Do not add the account to `admins` in `config.json`.

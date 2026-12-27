@@ -108,6 +108,9 @@ Register with the invite code `dev`. Modules, the Android build, tests and graph
 join a quiet server as a friendly neighbour, for example as a scheduled task. The script cannot attack other players and stops growing when it is
 clearly ahead.
 
+`tools/player/neighbours.py` plays three accounts by fixed rules, without any AI. A systemd timer on any small Linux machine starts them. See
+[tools/player/NEIGHBOURS.md](tools/player/NEIGHBOURS.md).
+
 ## Documentation
 
 - [docs/DECISIONS.md](docs/DECISIONS.md): decisions and deviations from the concept

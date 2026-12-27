@@ -69,5 +69,6 @@ python3 tools/balance/longrun.py                        # years to HQ 100, estim
 python3 tools/sprites/generate.py && ./gradlew :tools:packTextures   # buildings to assets/building, the rest packed into game.atlas and ui.atlas
 ./gradlew :tools:paintScenery                           # ground, walls and world map
 ./gradlew :desktop:packageDistributionForCurrentOS      # desktop package for this OS with bundled Java
+python3 -m unittest discover tools/player               # tests of the player scripts
 deploy/test/run.sh                                      # install script scenarios in Debian 13 containers (Docker)
 ```

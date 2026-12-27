@@ -1,0 +1,337 @@
+"""Tests for the automatic neighbours. Run: python3 -m unittest discover tools/player"""
+import contextlib
+import copy
+import io
+import json
+import os
+import pathlib
+import stat
+import sys
+import tempfile
+import unittest
+from unittest import mock
+
+HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import neighbours as n  # noqa: E402
+import ruinborn as r  # noqa: E402
+
+BALANCE = json.loads((HERE.parent.parent / "shared/balance/balance.json").read_text())
+FIXED = {"HQ": "HQ", "MAUER": "WALL", "LAGER": "WAREHOUSE", "KASERNE": "BARRACKS", "LAZARETT": "HOSPITAL", "SAMMELPUNKT": "RALLY_POINT"}
+
+
+def state(hq=3, level=None, amount=5000, power=5000, troops=200, base=(10, 10), heroes=1, items=(), **more):
+    level = hq if level is None else level
+    buildings = [{"plot": p, "type": t, "level": hq if p == "HQ" else level} for p, t in FIXED.items()]
+    buildings += [{"plot": f"R{i}", "type": t, "level": level} for i, t in enumerate(("FARM", "SAWMILL", "STEEL_MILL", "FARM"), 1)]
+    return {
+        "playerId": 1, "name": "Nachbar", "serverTime": 0, "gameSpeed": 1.0, "power": power, "buildings": buildings,
+        "resources": [{"resource": x, "amount": amount, "capacity": 100_000, "perHour": 100} for x in r.RESOURCES],
+        "timers": [], "research": [{"tech": t, "level": 0} for t in ("AGRICULTURE", "DRILL", "GATHERING", "CONSTRUCTION")],
+        "troops": [{"type": "INFANTRY", "tier": 1, "home": troops, "wounded": 0}], "marches": [], "achievements": [], "daily": [], "newHqGifts": [],
+        "heroes": [{"hero": f"H{i}", "unlocked": True} for i in range(heroes)],
+        "items": [{"item": i, "count": c} for i, c in items], "base": {"x": base[0], "y": base[1]},
+        "limits": {"buildQueues": 2, "marchSize": 1000, "maxZombieAttackLevel": 5}, **more,
+    }
+
+
+def base(pid, name, hq, x, y):
+    return {"id": 1000 + pid, "kind": "BASE", "x": x, "y": y, "playerId": pid, "playerName": name, "hq": hq}
+
+
+class FakeGame:
+    """Answers with one fixed state and writes down every command."""
+    def __init__(self, state, objects=(), powers=None, refuse=()):
+        self.state, self.objects, self.powers, self.refuse, self.posts = state, list(objects), powers or {}, refuse, []
+
+    def get(self, path):
+        if path == "/api/state":
+            return copy.deepcopy(self.state)
+        if path == "/api/balance":
+            return BALANCE
+        if path == "/api/map":
+            return {"objects": copy.deepcopy(self.objects), "marches": []}
+        if path == "/api/rankings/player-power":
+            return {"entries": [{"id": k, "value": v} for k, v in self.powers.items()]}
+        raise AssertionError(path)
+
+    def post(self, path, body=None):
+        self.posts.append((path, body))
+        if path in self.refuse:
+            raise r.ApiError(409, "REFUSED: no")
+        return self.state
+
+
+OWNER = {"name": "Marvin", "hq": 5, "power": 10_000, "base": base(2, "Marvin", 5, 12, 12)}
+
+
+class BrakeTest(unittest.TestCase):
+    def test_other_neighbours_do_not_count(self):
+        game = FakeGame(state(), [base(2, "Marvin", 4, 1, 1), base(3, "Bot", 30, 2, 2)], {2: 900, 3: 99_000})
+        with mock.patch.dict(os.environ, {"RUINBORN_OWNER": "marvin"}):
+            self.assertEqual([("Marvin", 4, 900)], [(o["name"], o["hq"], o["power"]) for o in r.measured(game, state())])
+
+    def test_without_an_owner_everybody_counts(self):
+        game = FakeGame(state(), [base(2, "Marvin", 4, 1, 1), base(3, "Bot", 30, 2, 2)])
+        with mock.patch.dict(os.environ):
+            os.environ.pop("RUINBORN_OWNER", None)
+            self.assertEqual(2, len(r.measured(game, state())))
+
+    def test_a_missing_owner_stops_the_session(self):
+        with mock.patch.dict(os.environ, {"RUINBORN_OWNER": "Marvin"}), self.assertRaises(SystemExit):
+            r.measured(FakeGame(state(), [base(3, "Bot", 30, 2, 2)]), state())
+
+    def test_hq_stops_at_the_lead_of_the_style(self):
+        for name, highest in (("hunter", 6), ("gatherer", 5), ("easygoing", 3)):
+            with self.subTest(name):
+                self.assertTrue(n.hq_allowed(highest - 1, OWNER, n.STYLES[name]))
+                self.assertFalse(n.hq_allowed(highest, OWNER, n.STYLES[name]))
+
+    def test_training_never_passes_the_power_limit(self):
+        s = state(hq=8, power=9_000, amount=90_000)
+        order = n.next_training(BALANCE, s, OWNER, n.STYLES["gatherer"])
+        self.assertEqual(("BARRACKS", 2), (order["building"], order["tier"]))
+        self.assertGreater(order["count"], 0)
+        self.assertLessEqual(9_000 + order["count"] * r.unit_power(BALANCE, "INFANTRY", 2), 10_000)
+        self.assertIsNone(n.next_training(BALANCE, state(power=10_000), OWNER, n.STYLES["gatherer"]))
+
+    def test_running_orders_count_as_power(self):
+        s = state(hq=3, power=9_000, timers=[{"id": 1, "kind": "TRAIN", "target": "FACTORY", "unitType": "VEHICLE", "tier": 1, "count": 100}])
+        self.assertIsNone(n.next_training(BALANCE, s, OWNER, n.STYLES["gatherer"]))
+
+
+class BuildTest(unittest.TestCase):
+    def plots(self, s, allowed=True, refused=()):
+        order = n.next_build(BALANCE, s, allowed, set(refused))
+        return order and order["plot"]
+
+    def test_hq_comes_first(self):
+        self.assertEqual("HQ", self.plots(state()))
+
+    def test_the_wall_comes_first_when_it_blocks_the_hq(self):
+        s = state()
+        next(b for b in s["buildings"] if b["plot"] == "MAUER")["level"] = 2
+        self.assertEqual("MAUER", self.plots(s))
+
+    def test_a_missing_building_that_blocks_the_hq_is_built(self):
+        self.assertEqual("FABRIK", self.plots(state(hq=8, amount=1_000_000)))
+
+    def test_nothing_is_higher_than_the_hq_and_the_brake_holds(self):
+        s = state(hq=2)
+        self.assertEqual({"FABRIK"}, {self.plots(s, allowed=False)})
+        self.assertIsNone(self.plots(s, allowed=False, refused=("FABRIK",)))
+
+    def test_free_plots_get_the_scarcest_resource(self):
+        s = state(hq=3)
+        s["resources"][2]["amount"] = 1500
+        self.assertEqual({"plot": "R5", "type": "STEEL_MILL"}, n.next_build(BALANCE, s, False, set()))
+
+    def test_unimportant_buildings_leave_the_hq_reserve_alone(self):
+        s = state(hq=3, amount=1000)
+        self.assertNotIn(self.plots(s, refused=("R5",)), ("FABRIK", "SCHIESSSTAND", "LABOR"))
+
+    def test_full_queues_and_running_plots(self):
+        timer = {"id": 1, "kind": "BUILD", "target": "HQ", "plot": "HQ", "endsAt": 1}
+        self.assertNotEqual("HQ", self.plots(state(timers=[timer])))
+        self.assertIsNone(self.plots(state(timers=[timer, {**timer, "plot": "MAUER"}])))
+
+    def test_a_refused_order_does_not_stop_the_session(self):
+        game = FakeGame(state(), refuse=("/api/build",))
+        with contextlib.redirect_stdout(io.StringIO()):
+            n.build(game, BALANCE, OWNER, n.STYLES["hunter"])
+        plots = [b["plot"] for p, b in game.posts]
+        self.assertEqual(len(plots), len(set(plots)))
+
+    def test_a_lost_connection_stops_the_session(self):
+        game = FakeGame(state())
+        game.post = mock.Mock(side_effect=r.ApiError(0, "No connection"))
+        with self.assertRaises(r.ApiError):
+            n.build(game, BALANCE, OWNER, n.STYLES["hunter"])
+
+
+class SpeedupTest(unittest.TestCase):
+    def pick(self, left_min, **items):
+        timers = [{"id": 7, "kind": "BUILD", "target": "HQ", "plot": "HQ", "endsAt": left_min * 60_000}]
+        return n.next_speedup(BALANCE, state(timers=timers, items=items.items()))
+
+    def test_the_biggest_that_wastes_nothing(self):
+        self.assertEqual((7, "SPEED_15M", 2), self.pick(40, SPEED_5M=9, SPEED_15M=5, SPEED_60M=1))
+
+    def test_a_small_rest_is_ended_with_the_smallest(self):
+        self.assertEqual((7, "SPEED_5M", 1), self.pick(3, SPEED_5M=2, SPEED_8H=1))
+
+    def test_a_big_one_is_not_wasted(self):
+        self.assertIsNone(self.pick(20, SPEED_8H=1))
+        self.assertIsNone(self.pick(20))
+
+    def test_hq_before_longer_timers(self):
+        timers = [{"id": 7, "kind": "BUILD", "plot": "HQ", "endsAt": 600_000}, {"id": 8, "kind": "BUILD", "plot": "R1", "endsAt": 9_000_000}]
+        self.assertEqual(7, n.next_speedup(BALANCE, state(timers=timers, items=[("SPEED_5M", 1)]))[0])
+
+
+class MarchTest(unittest.TestCase):
+    ZOMBIE = {"id": 50, "kind": "ZOMBIE", "x": 12, "y": 10, "level": 1}
+    FIELD = {"id": 60, "kind": "FIELD", "x": 10, "y": 14, "level": 1, "resType": "FOOD", "amount": 30_000}
+
+    def marches(self, objects, style="hunter", **kw):
+        game = FakeGame(state(**kw), objects)
+        # The troops of a march have left, otherwise every hero would send the same ones.
+        plain = game.post
+
+        def post(path, body=None):
+            plain(path, body)
+            for t in body["troops"]:
+                game.state["troops"][0]["home"] -= t["count"]
+            next(h for h in game.state["heroes"] if h["hero"] == body["heroId"])["marchId"] = 1
+        game.post = post
+        with contextlib.redirect_stdout(io.StringIO()):
+            n.march(game, BALANCE, n.STYLES[style])
+        return [b for _, b in game.posts]
+
+    def test_players_are_never_a_target(self):
+        taken = {**self.FIELD, "occupiedByMarchId": 9}
+        self.assertEqual([], self.marches([base(2, "Marvin", 1, 11, 10), taken, {"id": 3, "kind": "OUTPOST", "x": 9, "y": 9, "level": 1}]))
+
+    def test_hunters_attack_and_others_gather(self):
+        self.assertEqual(["ATTACK"], [m["kind"] for m in self.marches([self.ZOMBIE, self.FIELD])])
+        self.assertEqual(["GATHER"], [m["kind"] for m in self.marches([self.ZOMBIE, self.FIELD], style="gatherer")])
+
+    def test_costly_and_far_fights_are_left_alone(self):
+        self.assertEqual([], self.marches([{**self.ZOMBIE, "level": 4}]))
+        self.assertEqual([], self.marches([{**self.ZOMBIE, "x": 90}]))
+
+    def test_gatherers_share_the_troops(self):
+        sent = self.marches([self.FIELD, {**self.FIELD, "id": 61, "x": 11}], style="gatherer", heroes=2)
+        self.assertEqual([100, 100], [sum(t["count"] for t in m["troops"]) for m in sent])
+        self.assertEqual(2, len({(m["x"], m["y"]) for m in sent}))
+
+    def test_rich_fields_need_own_production(self):
+        self.assertEqual([], self.marches([{**self.FIELD, "level": 5}]))
+
+
+class MoveTest(unittest.TestCase):
+    def move(self, s, owner_at, objects=()):
+        owner = {**OWNER, "base": base(2, "Marvin", 5, *owner_at)}
+        game = FakeGame(s, [owner["base"], *objects])
+        with contextlib.redirect_stdout(io.StringIO()):
+            n.settle_nearby(game, BALANCE, owner)
+        return [b for _, b in game.posts]
+
+    def test_a_new_neighbour_moves_close(self):
+        (body,) = self.move(state(items=[("RELOCATE", 2)], base=(90, 90)), (12, 12))
+        self.assertLessEqual(n.distance(body, {"x": 12, "y": 12}), 10)
+        self.assertGreaterEqual(n.distance(body, {"x": 12, "y": 12}), 5)
+
+    def test_only_allowed_zones(self):
+        (body,) = self.move(state(items=[("RELOCATE", 2)], base=(95, 95)), (50, 40))
+        self.assertGreater(n.distance(body, {"x": 50, "y": 50}), BALANCE["map"]["zone2MaxR"])
+
+    def test_who_lives_close_or_is_settled_stays(self):
+        self.assertEqual([], self.move(state(items=[("RELOCATE", 2)], base=(14, 14)), (12, 12)))
+        self.assertEqual([], self.move(state(hq=9, items=[("RELOCATE", 2)], base=(90, 90)), (12, 12)))
+        self.assertEqual([], self.move(state(base=(90, 90)), (12, 12)))
+
+
+class ScheduleTest(unittest.TestCase):
+    def test_everyone_sleeps_and_has_own_hours(self):
+        hours = [s.hours for s in n.STYLES.values()]
+        self.assertEqual(len(hours), len(set(hours)))
+        self.assertTrue(all(8 <= h <= 22 for hs in hours for h in hs))
+
+    def test_the_service_is_complete(self):
+        self.assertIn("08..22", n.TIMER)
+        self.assertIn(n.TIMEZONE, n.TIMER)
+        self.assertIn("play --scheduled", n.SERVICE)
+        self.assertIn("DynamicUser=yes", n.SERVICE)
+
+
+class PlayTest(unittest.TestCase):
+    def test_the_owner_is_required(self):
+        with mock.patch.dict(os.environ), self.assertRaises(SystemExit):
+            os.environ.pop("RUINBORN_OWNER", None)
+            n.play("hunter")
+
+    def test_a_scheduled_session_only_runs_in_its_hours(self):
+        for hour, runs in ((11, True), (12, False)):
+            clock = mock.Mock(**{"datetime.now.return_value.hour": hour})
+            with mock.patch.object(n, "datetime", clock), mock.patch.object(n, "play") as play, \
+                    mock.patch.object(sys, "argv", ["neighbours.py", "play", "--scheduled", "easygoing"]):
+                n.main()
+            self.assertEqual(runs, play.called)
+
+    def test_the_session_is_closed_after_an_error(self):
+        game = mock.Mock(**{"get.side_effect": r.ApiError(500, "INTERNAL")})
+        with mock.patch.dict(os.environ, {"RUINBORN_OWNER": "Marvin"}), mock.patch.object(r, "Game", return_value=game), self.assertRaises(r.ApiError):
+            n.play("hunter")
+        game.logout.assert_called_once()
+
+
+class SetupTest(unittest.TestCase):
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = pathlib.Path(folder.name)
+        (self.root / "units").mkdir()
+        self.registered, self.refuse = [], {}
+
+    def server(self, url, method, path, body=None, token=None):
+        if path == "/api/auth/register":
+            if body["username"] in self.refuse:
+                raise self.refuse.pop(body["username"])
+            self.registered.append(body["username"])
+            return {"token": "t"}
+        return {"text": "rules", "entries": [{"name": "Marvin"}]}
+
+    def setup(self, *answers):
+        out = io.StringIO()
+        with mock.patch.multiple(n, PROGRAM=self.root / "opt", ACCESS=self.root / "etc", UNITS=self.root / "units"), \
+                mock.patch.object(n.os, "geteuid", return_value=0), mock.patch.object(n.shutil, "which", return_value="x"), \
+                mock.patch.object(n.subprocess, "run") as run, mock.patch.object(n.r, "send", self.server), \
+                mock.patch("builtins.input", side_effect=answers), mock.patch.object(n.getpass, "getpass", return_value="code"), \
+                contextlib.redirect_stdout(out):
+            n.setup()
+        return out.getvalue(), run
+
+    def test_it_creates_three_private_accounts_and_the_timers(self):
+        out, run = self.setup("https://example.org", "yes", "Marvin", "Anna", "Bert", "Carla")
+        self.assertEqual(["Anna", "Bert", "Carla"], self.registered)
+        for style in n.STYLES:
+            path = self.root / "etc" / f"{style}.env"
+            self.assertEqual(0o600, stat.S_IMODE(path.stat().st_mode))
+            self.assertIn("RUINBORN_OWNER=Marvin\n", path.read_text())
+            password = path.read_text().split("RUINBORN_PASSWORD=")[1].split("\n")[0]
+            self.assertNotIn(password, out)
+            self.assertIn(f"ruinborn-neighbour@{style}.timer", run.call_args.args[0])
+        self.assertTrue((self.root / "opt" / "ruinborn.py").is_file())
+
+    def test_running_it_again_only_updates_the_program(self):
+        self.setup("https://example.org", "yes", "Marvin", "Anna", "Bert", "Carla")
+        before = (self.root / "etc" / "hunter.env").read_text()
+        self.setup()
+        self.assertEqual(3, len(self.registered))
+        self.assertEqual(before, (self.root / "etc" / "hunter.env").read_text())
+
+    def test_a_refused_name_can_be_tried_again(self):
+        self.refuse["Max"] = r.ApiError(409, "NAME_TAKEN: taken")
+        self.setup("https://example.org", "yes", "Marvin", "Max", "a b", "Anna", "Bert", "Carla")
+        self.assertIn("RUINBORN_USER=Anna\n", (self.root / "etc" / "hunter.env").read_text())
+
+    def test_a_lost_answer_keeps_the_access(self):
+        self.refuse["Anna"] = r.ApiError(0, "No connection")
+        with self.assertRaises(SystemExit):
+            self.setup("https://example.org", "yes", "Marvin", "Anna")
+        self.assertIn("RUINBORN_USER=Anna\n", (self.root / "etc" / "hunter.env").read_text())
+
+    def test_a_typo_in_the_own_name_creates_nothing_else(self):
+        with self.assertRaises(SystemExit):
+            self.setup("https://example.org", "yes", "Marwin", "Anna")
+        self.assertEqual(["Anna"], self.registered)
+
+    def test_access_files_are_never_overwritten(self):
+        n.write_private(self.root / "a", "1")
+        with self.assertRaises(FileExistsError):
+            n.write_private(self.root / "a", "2")
+
+
+if __name__ == "__main__":
+    unittest.main()
