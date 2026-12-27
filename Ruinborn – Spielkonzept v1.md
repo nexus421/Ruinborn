@@ -36,7 +36,7 @@ Ruinborn (Arbeitstitel) ist ein Aufbau- und Strategiespiel für Android nach dem
 | Motivation | Tagesaufgaben, Erfolge als Tutorial, Ranglisten, Kosmetik |
 | Betrieb | Einladungscodes, Verwaltung in der App für Admins, tägliche Backups, Update-Hinweis in der App |
 
-**Bewusst nicht in v1:** Minispiele, Events und Saisons, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch, Ausdauer- oder Energiesystem, Aufwertung von Truppen auf höhere Stufen.
+**Bewusst nicht in v1:** Minispiele, Events und Saisons, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch (Englisch geplant, wenn das Spiel auf 1.0 zugeht), Ausdauer- oder Energiesystem, Aufwertung von Truppen auf höhere Stufen.
 
 ## 2. Setting, Spielschleife und Grundregeln
 

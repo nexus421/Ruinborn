@@ -18,7 +18,7 @@
 
 > [!IMPORTANT]
 > **Want to play with me?** Write to [ruinborn.cwr0k@passmail.com](mailto:ruinborn.cwr0k@passmail.com) if you want to
-> join my server and support the game. The game itself is in German.
+> join my server and support the game. The game itself is in German for now.
 >
 > - **Test phase:** Ruinborn is still being tested, but you can already play it.
 > - **Simple and fair:** There is no pay to win. Hard work wins.
@@ -84,8 +84,9 @@ reverse proxy at. Download and run it again to update. Details in [docs/OPERATIO
 The desktop client was developed and tested on Linux. The Android app was played on one real phone, all other tests ran
 in the emulator. Balancing still needs real play data.
 
-The game is in German only for now. Code, comments and documentation are in English. The
-[game concept](Ruinborn%20%E2%80%93%20Spielkonzept%20v1.md) is in German.
+The game is in German only for now. English is planned when the game gets closer to version 1.0, the
+[design](docs/superpowers/specs/2026-12-27-english-language-design.md) is ready. Code, comments and documentation are in English.
+The [game concept](Ruinborn%20%E2%80%93%20Spielkonzept%20v1.md) is in German.
 
 ## Development
 
