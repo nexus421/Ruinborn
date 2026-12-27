@@ -6,7 +6,10 @@ import kotlinx.coroutines.launch
 import java.io.File
 import java.time.Instant
 
-/** Daily backup via `VACUUM INTO` on a separate connection outside the engine. The 14 newest are kept. */
+/**
+ * Daily backup via `VACUUM INTO` on a separate connection outside the engine. The 14 newest are kept. An existing one is never replaced:
+ * after an old backup was restored, the newer ones hold what is nowhere else any more (E-90).
+ */
 class Backup(private val app: App) {
     fun runAsync(at: Long) {
         app.scope.launch { runCatching { runNow(at) }.onFailure { KLogger.error("Backup") { "Sicherung fehlgeschlagen: ${it.message}" } } }
@@ -16,7 +19,10 @@ class Backup(private val app: App) {
         val dir = File(app.config.backupDir).also { it.mkdirs() }
         val day = Instant.ofEpochMilli(at).atZone(app.config.zone).toLocalDate()
         val target = File(dir, "ruinborn-$day.db")
-        if (target.exists()) target.delete()
+        if (target.exists()) {
+            KLogger.info("Backup") { "Die Sicherung ${target.path} gibt es schon, sie bleibt unverändert" }
+            return target
+        }
         app.db.newConnection(false).use { c ->
             c.prepareStatement("VACUUM INTO ?").use { it.setString(1, target.absolutePath); it.execute() }
         }

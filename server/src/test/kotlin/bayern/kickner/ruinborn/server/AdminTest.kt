@@ -104,6 +104,18 @@ class AdminTest {
         assertEquals(own, w.state(max).shieldUntil)
     }
 
+    /** Beyond the year 9999 there is only "perm". A number too large for the clock must not look like a ban. */
+    @Test
+    fun durationsBeyondTheCalendarAreRefused() {
+        val before = w.exec { ok(accountById(max)!!) }
+        listOf("99999999999999999999d", "200000000000d", "110000000000d", "9000000000000h", "9223372036854775807m", "3000000d").forEach { d ->
+            listOf("/ban max $d", "/mute max $d").forEach { assertRefused(ErrorCode.VALIDATION, tryAdmin(it)) }
+        }
+        assertEquals(before, w.exec { ok(accountById(max)!!) })
+        admin("/ban max 36500d")
+        assertEquals(w.clock.now() + 36_500 * MS_PER_DAY, w.exec { ok(accountById(max)!!.bannedUntil) })
+    }
+
     @Test
     fun muteEndsByItselfOrByTheAdmin() {
         admin("/mute max 30m")

@@ -100,6 +100,16 @@ class AllianceFlowTest {
         assertTrue(w.state(a).achievements.single { it.id == AchievementId.JOIN_ALLIANCE }.completed)
     }
 
+    /** SQLite only knows upper and lower case of A to Z, the concept means all letters. */
+    @Test
+    fun namesAreUniqueWithUmlautsToo() {
+        val a = player("anna")
+        val b = player("bert")
+        alliance(a, "Löwen", "LOE")
+        listOf("LÖWEN", "löwen", "Löwen").forEach { expectError(ErrorCode.NAME_TAKEN, w.tryExec { createAlliance(b, AllianceCreateRequest(it, "ZWE", JoinMode.OPEN)) }) }
+        alliance(b, "Lowen", "ZWE")
+    }
+
     @Test
     fun requestModeRanksAndJoinBlock() {
         val a = player("anna")

@@ -115,6 +115,8 @@ fun Ctx.onHqLevel(pid: Long, level: Int, at: Long) {
     // Straight into the inventory, the app only shows what is new (E-67).
     grantRewards(pid, rules.hqGift(level))
     achievementValue(pid, AchievementKind.HQ_LEVEL, level.toLong(), at)
+    // The map shows the level and the end of the protection to everybody.
+    changedObjects += listOfNotNull(baseOf(pid)?.id)
 }
 
 /** The player saw the gift window for all levels reached so far. */

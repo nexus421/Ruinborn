@@ -101,15 +101,35 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         pill.invalidateHierarchy()
     }
 
+    /** A text field and the text it had before the player typed. */
+    private class Kept(val field: TextField, var original: String)
+
+    private val fields = HashMap<String, Kept>()
+
+    /**
+     * A text field for dialogs that rebuild with the game state. [key] always gets the same field, so nothing typed is lost over a rebuild.
+     * As long as the player has not changed it, it follows [text].
+     */
+    protected fun field(key: String, hint: String, text: String = "", max: Int = 0): TextField {
+        val kept = fields.getOrPut(key) { Kept(ui.field(hint, text, max), text) }
+        val untouched = kept.field.text == kept.original
+        if (untouched && kept.field.text != text) kept.field.text = text
+        if (kept.field.text == text) kept.original = text
+        return kept.field
+    }
+
     fun refresh() {
         builtWithoutPlayer = state.player == null
         refreshLater = false
         val y = scroll.scrollY
+        val typingIn = (stage?.keyboardFocus as? TextField)?.takeIf { it.isDescendantOf(content) }
         content.clearChildren()
         content.defaults().growX().minWidth(0f).padBottom(14f)
         footer.clearChildren()
         footer.defaults().growX().minWidth(0f).padTop(12f)
         build()
+        // Removing a field takes the focus from it. If it is back, the player goes on typing.
+        if (typingIn != null && typingIn.isDescendantOf(content)) stage?.keyboardFocus = typingIn
         footer.invalidateHierarchy()
         content.invalidateHierarchy()
         stage?.let { layoutIn(it) }

@@ -82,7 +82,8 @@ fun Ctx.createAlliance(pid: Long, req: AllianceCreateRequest): Res<Long> {
     Validation.allianceName(balance, req.name)?.let { return fail(ErrorCode.VALIDATION, it) }
     Validation.allianceTag(balance, req.tag)?.let { return fail(ErrorCode.VALIDATION, it) }
     Validation.allianceDescription(balance, req.description)?.let { return fail(ErrorCode.VALIDATION, it) }
-    ensure(AllianceT.selectAll().where { AllianceT.name eq req.name }.empty(), ErrorCode.NAME_TAKEN) { "Der Allianzname ist vergeben." }?.let { return it }
+    // Not left to the database: SQLite only ignores the case of A to Z, "Löwen" and "LÖWEN" would be two names.
+    ensure(AllianceT.selectAll().none { it[AllianceT.name].equals(req.name, ignoreCase = true) }, ErrorCode.NAME_TAKEN) { "Der Allianzname ist vergeben." }?.let { return it }
     ensure(AllianceT.selectAll().where { AllianceT.tag eq req.tag }.empty(), ErrorCode.NAME_TAKEN) { "Das Kürzel ist vergeben." }?.let { return it }
     val id = AllianceT.insert {
         it[name] = req.name

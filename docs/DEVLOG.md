@@ -517,6 +517,20 @@ request was refused before the answer to the logout arrived. The app now ignores
 Not changed: a WebSocket without a login is still opened and then closed with code 1008. The apps in use and `ApiAccessTest`
 rely on it, and with the limit for its size it does no harm.
 
+## 28. Second look (27.12.2026)
+
+The whole server and all dialogs were read again. Nine mistakes could be reproduced, each has a test that failed before the fix.
+
+- Restoring an old backup replaced the newer ones, and a long downtime pushed all real backups out of the rotation (E-90, `BackupTest`).
+- Reinforcements of offline players fought without a finished hospital, so their wounded died (E-92, `BattleFlowTest`).
+- Accounts that never came back after a new world were never deleted, and `/ban` failed for them (E-91, `NewWorldAccountsTest`).
+- A base that reached HQ 15 or HQ 10 while its player was away stayed out of reach, on the server and on the map (E-92,
+  `FairnessFlowTest`).
+- The alliance dialog lost everything typed with every change of the game, and the chosen way to join with it. Its fields now survive a
+  rebuild and keep the keyboard (`GameDialog.field`, `AllianceFormTest`).
+- Very long bans overflowed and banned nobody, alliance names with umlauts were not unique, and the app thanked for a report the server
+  had refused.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

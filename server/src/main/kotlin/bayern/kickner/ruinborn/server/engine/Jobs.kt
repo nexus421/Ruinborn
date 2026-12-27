@@ -13,11 +13,14 @@ import bayern.kickner.ruinborn.server.db.RallyT
 import bayern.kickner.ruinborn.server.db.ReportT
 import bayern.kickner.ruinborn.server.db.ServerMetaT
 import bayern.kickner.ruinborn.server.db.SessionT
+import bayern.kickner.ruinborn.server.db.TimerT
 import bayern.kickner.ruinborn.shared.balance.SpawnRange
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
+import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Resource
+import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -43,7 +46,8 @@ fun Ctx.handleEvent(e: ScheduledEvent) {
         EventType.SHIELD_END -> onShieldEnd(e.payload.playerId!!)
         EventType.SPAWN -> onSpawn()
         EventType.DAILY_RESET -> onDailyReset()
-        EventType.BACKUP -> game.backupTrigger(now)
+        // Made up for after a downtime it still shows the state of today, so it gets today's name (E-90).
+        EventType.BACKUP -> game.backupTrigger(game.clock.now())
         EventType.CLEANUP -> onCleanup()
         EventType.HORDE -> onHorde()
     }
@@ -69,12 +73,13 @@ fun Ctx.scheduleFirstRecurring(type: EventType) {
 
 /**
  * Recurring events reschedule themselves. Spawn every 5 min real time (after downtime not once for every
- * missed round), the weekly horde likewise. Daily jobs at the next local time after the due time.
+ * missed round), the weekly horde and the backup likewise. The other daily jobs at the next local time after the due time.
  */
 fun Ctx.scheduleNextRecurring(type: EventType, dueAt: Long) {
     val next = when (type) {
         EventType.SPAWN -> maxOf(dueAt + balance.spawn.intervalSec * 1000, game.clock.now())
         EventType.HORDE -> nextHorde(maxOf(dueAt, game.clock.now()))
+        EventType.BACKUP -> GameTime.nextOccurrence(maxOf(dueAt, game.clock.now()), config.zone, localTimeOf(type))
         else -> GameTime.nextOccurrence(dueAt, config.zone, localTimeOf(type))
     }
     schedule(type, next)
@@ -88,6 +93,7 @@ fun Ctx.scheduleNextRecurring(type: EventType, dueAt: Long) {
  */
 fun Ctx.onSpawn() {
     placeOutposts()
+    settleFinishedHqs()
     val objects = MapObjectT.selectAll().toList()
     val occupied = objects.map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
     val levels = objects.groupBy({ it[MapObjectT.kind] to it[MapObjectT.zone] }, { it[MapObjectT.level] })
@@ -133,6 +139,15 @@ fun Ctx.onSpawn() {
         fill(MapObjectKind.NEST, zs.nests)
         fill(MapObjectKind.FIELD, zs.fields)
     }
+}
+
+/**
+ * An HQ level decides whether others may attack a base, and the map shows it to everybody. So it must not wait until the
+ * player comes back (E-92).
+ */
+private fun Ctx.settleFinishedHqs() {
+    TimerT.selectAll().where { (TimerT.kind eq TimerKind.BUILD) and (TimerT.target eq Plot.HQ.name) and (TimerT.endsAt lessEq now) }
+        .map { it[TimerT.playerId] }.forEach { settle(it) }
 }
 
 private fun Ctx.zoneTiles(): Map<Int, List<Pair<Int, Int>>> = (1..3).associateWith { z ->

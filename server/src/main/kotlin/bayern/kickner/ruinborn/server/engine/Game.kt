@@ -51,8 +51,8 @@ class Game(
     /** Last chat message per player (engine thread only). */
     val lastChatAt = HashMap<Long, Long>()
 
-    /** Starts a backup outside the engine. Set by [bayern.kickner.ruinborn.server.App]. */
-    var backupTrigger: (dueAt: Long) -> Unit = {}
+    /** Starts a backup of the state at this moment outside the engine. Set by [bayern.kickner.ruinborn.server.App]. */
+    var backupTrigger: (at: Long) -> Unit = {}
 }
 
 /**

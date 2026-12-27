@@ -6,7 +6,9 @@ import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.MarchT
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.engine.GameError
+import bayern.kickner.ruinborn.server.engine.Notifier
 import bayern.kickner.ruinborn.server.engine.Res
+import bayern.kickner.ruinborn.server.engine.TimerPayload
 import bayern.kickner.ruinborn.server.engine.accountByName
 import bayern.kickner.ruinborn.server.engine.achievementValue
 import bayern.kickner.ruinborn.server.engine.addBadges
@@ -18,6 +20,7 @@ import bayern.kickner.ruinborn.server.engine.claimAchievement
 import bayern.kickner.ruinborn.server.engine.createAlliance
 import bayern.kickner.ruinborn.server.engine.createRally
 import bayern.kickner.ruinborn.server.engine.ensureHeroes
+import bayern.kickner.ruinborn.server.engine.insertTimer
 import bayern.kickner.ruinborn.server.engine.isProtected
 import bayern.kickner.ruinborn.server.engine.itemCount
 import bayern.kickner.ruinborn.server.engine.joinAlliance
@@ -34,6 +37,7 @@ import bayern.kickner.ruinborn.server.engine.reportList
 import bayern.kickner.ruinborn.server.engine.startMarch
 import bayern.kickner.ruinborn.server.engine.useItem
 import bayern.kickner.ruinborn.shared.balance.BalanceCodec
+import bayern.kickner.ruinborn.shared.balance.Cost
 import bayern.kickner.ruinborn.shared.balance.Drop
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
 import bayern.kickner.ruinborn.shared.dto.BattleReport
@@ -41,9 +45,11 @@ import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
 import bayern.kickner.ruinborn.shared.dto.RallyJoinRequest
 import bayern.kickner.ruinborn.shared.dto.RallyRequest
+import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.AchievementKind
 import bayern.kickner.ruinborn.shared.model.AllianceRank
+import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.ItemId
@@ -53,6 +59,7 @@ import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.Resource
+import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.MS_PER_DAY
@@ -156,6 +163,72 @@ class FairnessFlowTest {
         w.advance(5 * 60_000)
         near(a, b, dx = 5)
         expectError(ErrorCode.LEVEL_GAP, w.tryExec { startMarch(a, MarchRequest(MarchKind.ATTACK, HeroId.RHEA, inf(50), x, y)) })
+    }
+
+    /** Finishes the next HQ level of [pid] in a minute, while the player is away. */
+    private fun hqInAMinute(pid: Long, level: Int) = w.run {
+        insertTimer(pid, TimerKind.BUILD, Plot.HQ.name, TimerPayload(plot = Plot.HQ, type = BuildingType.HQ, level = level), Cost.ZERO, now, 60_000)
+    }
+
+    /** Between two rounds of the spawn job, so that only the command itself can notice the new level. */
+    @Test
+    fun anHqLevelReachedOfflineCountsForTheAttack() {
+        val a = player("anna", 20)
+        val b = player("bert", 14)
+        near(a, b)
+        val bb = w.state(b).base
+        val scout = MarchRequest(MarchKind.SCOUT, x = bb.x, y = bb.y)
+        hqInAMinute(b, 15)
+        expectError(ErrorCode.LEVEL_GAP, w.tryExec { startMarch(a, scout) })
+        w.advance(61_000)
+        w.exec { startMarch(a, scout) }
+    }
+
+    @Test
+    fun anHqLevelReachedOfflineCountsForTheGatheringMarch() {
+        val a = player("anna", 20)
+        val b = player("bert", 14)
+        val (x, y) = w.placeObject(b, MapObjectKind.FIELD, 1, res = Resource.FOOD, amount = 30_000)
+        w.exec { startMarch(b, MarchRequest(MarchKind.GATHER, HeroId.RHEA, inf(100), x, y)) }
+        w.advance(5 * 60_000 + 1_000)
+        near(a, b, dx = 5)
+        val attack = MarchRequest(MarchKind.ATTACK, HeroId.RHEA, inf(50), x, y)
+        hqInAMinute(b, 15)
+        expectError(ErrorCode.LEVEL_GAP, w.tryExec { startMarch(a, attack) })
+        w.advance(61_000)
+        w.exec { startMarch(a, attack) }
+    }
+
+    @Test
+    fun newbieProtectionEndsWithHq10AlsoOffline() {
+        val a = player("anna", 10)
+        val b = player("bert", 9)
+        near(a, b)
+        val bb = w.state(b).base
+        w.run { PlayerT.update({ PlayerT.id eq b }) { it[protectionUntil] = now + MS_PER_DAY } }
+        hqInAMinute(b, 10)
+        w.advance(61_000)
+        w.exec { startMarch(a, MarchRequest(MarchKind.SCOUT, x = bb.x, y = bb.y)) }
+    }
+
+    /** The app only offers an attack if the map says it is possible. */
+    @Test
+    fun theMapShowsAnHqLevelReachedOffline() {
+        val a = player("anna", 20)
+        val b = player("bert", 14)
+        w.run { PlayerT.update({ PlayerT.id eq b }) { it[protectionUntil] = now + MS_PER_DAY } }
+        val events = mutableListOf<WsEvent>()
+        w.app.game.notifier = object : Notifier {
+            override fun send(playerId: Long, event: WsEvent) = Unit
+            override fun broadcast(event: WsEvent) { events += event }
+            override fun endSessions(playerId: Long, reason: String) = Unit
+        }
+        hqInAMinute(b, 15)
+        w.advance(w.balance.spawn.intervalSec * 1_000L + 60_000)
+        val base = w.exec { ok(mapSnapshot(a)) }.objects.single { it.playerId == b }
+        assertEquals(15 to false, base.hq to base.shielded)
+        val sent = events.filterIsInstance<WsEvent.MapChanged>().flatMap { it.objects }.filter { it.playerId == b }
+        assertEquals(listOf(15), sent.map { it.hq }, "einmal an alle, die die Karte offen haben")
     }
 
     @Test

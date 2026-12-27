@@ -93,6 +93,8 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
     val home = homeFighter(defPid)
     setup.defenders += home
     val reinforcements = allMarches().filter { it.kind == MarchKind.REINFORCE && it.hostId == defPid && it.state == MarchState.STATIONED }
+    // Their research and hospital count as well, even if they are offline (E-92).
+    reinforcements.forEach { settle(it.playerId) }
     val reinfFighters = reinforcements.map { marchFighter(it, reinforcement = true) }
     setup.defenders += reinfFighters
     val out = fight(setup)

@@ -476,6 +476,7 @@ Jeder darf jeden angreifen, außer Mitglieder der eigenen Allianz, geschützte B
 
 - Liegt das HQ des Ziels unter 15, darf das HQ des Handelnden höchstens 5 Stufen höher sein. Ab HQ 15 ist eine Basis für alle offen.
 - Gilt für Angriff und Aufklärung einer Basis, den Angriff auf einen Sammelmarsch (gemessen am HQ des Marschbesitzers) und Sammelangriffe: beim Start der Starter, beim Beitritt der Beitretende, beim Losmarschieren der stärkste Teilnehmer. Bei Ankunft wird erneut geprüft; schlägt die Prüfung fehl, kehrt der Marsch um wie bei einem geschützten Ziel. Fehlercode `LEVEL_GAP`.
+- Ein HQ-Ausbau, der fertig wird, während der Spieler offline ist, zählt sofort. Die Karte zeigt die neue Stufe spätestens nach 5 Minuten (Spawn-Job). Endet mit ihr der Neulingsschutz, gilt dasselbe (E-92).
 - Verstärkungen sind nicht begrenzt (bewusste Entscheidung, E-36).
 - Für Außenposten gilt die Grenze nicht: Wer einen hält, stellt sich allen (E-55).
 
@@ -547,7 +548,7 @@ Die Boni gelten für alle Mitglieder wie Forschungsboni (addiert). Vor jeder Än
 
 **Verstärkung**
 
-- Ein Mitglied schickt einen Marsch in die Basis eines anderen. Dort verteidigt er mit eigener Forschung, eigenem Helden und dem Mauerbonus des Gastgebers.
+- Ein Mitglied schickt einen Marsch in die Basis eines anderen. Dort verteidigt er mit eigener Forschung, eigenem Helden und dem Mauerbonus des Gastgebers. Was beim Spender bis zum Kampf fertig geworden ist, zählt mit, auch wenn er offline ist (E-92).
 - Platz beim Gastgeber: Verstärkungsplatz seines Allianzzentrums, gezählt über alle stationierten Einheiten. Ohne Allianzzentrum ist keine Verstärkung möglich.
 - Pro Spender und Gastgeber gibt es höchstens einen Verstärkungsmarsch.
 - Der Spender kann zurückrufen, der Gastgeber kann jede Verstärkung heimschicken. Verluste gehen ins Lazarett des Spenders.
@@ -739,19 +740,19 @@ Ranglisten zeigen die Top 100 und die eigene Position. Der Server berechnet sie 
 
 - Serverregeln: Jeder Server hat Regeln (Datei `rulesPath`, sonst ein eingebauter deutscher Standardtext). Bei der Registrierung muss man sie bestätigen, in der App sind sie unter „Mehr“ lesbar.
 - `/gift <item-id> <anzahl> [text]` gibt allen Konten gleichzeitig dieselben Items (1 bis 100) mit einem Bericht, steht im Audit-Log und braucht kein `devMode`.
-- Konten ohne Login seit 120 Tagen werden beim täglichen Aufräumen gelöscht, außer Admins. Bei gesperrten Konten zählen die 120 Tage ab Ende einer befristeten Sperre bzw. ab Beginn einer Dauersperre. Der Name wird danach frei.
+- Konten ohne Login seit 120 Tagen werden beim täglichen Aufräumen gelöscht, außer Admins. Bei gesperrten Konten zählen die 120 Tage ab Ende einer befristeten Sperre bzw. ab Beginn einer Dauersperre. Nach einer neuen Welt beginnen sie für alle von vorn; wer sich bis dahin nicht anmeldet, wird ebenfalls gelöscht (E-91). Der Name wird danach frei.
 
 - Rollen: `PLAYER` und `ADMIN`. Admins werden in der Serverkonfiguration per Benutzername festgelegt. Steht dort der Name eines Kontos, das es schon gibt, wird es beim nächsten Serverstart Admin. Fehlt der Name eines Admins dort, verliert das Konto die Rolle beim nächsten Serverstart.
 - Verwaltung in der App: Admins haben unter „Mehr“ eine zusätzliche Kachel mit vier Reitern, damit der Alltag ohne Zugriff auf den Server geht. **Einladen:** den Code des Servers und selbst erstellte Codes kopieren oder teilen, neue Codes mit Notiz, Anzahl und Ablaufdatum erstellen und sperren. **Spieler:** Liste aller Konten mit HQ, letztem Login und Status; sperren, stummschalten, umbenennen, neues Passwort; offene Meldungen aus dem Chat. **Geschenk:** ein Item an alle Spieler. **Durchsage:** Text an alle. Alles läuft über dieselben Befehle wie im Chat und steht im Audit-Log.
 - Einladungscodes: Der Code aus der Serverkonfiguration gilt ohne Grenze weiter, bis ein Admin ihn in der App abschaltet. Selbst erstellte Codes gelten für 1 bis 100 Personen oder ohne Grenze und auf Wunsch nur bis zu einem Datum.
 - Konto selbst löschen: Unter Einstellungen. Erst das Passwort eingeben, dann den eigenen Spielernamen abtippen. Danach ist alles sofort und endgültig weg, der Name wird frei. Die Anführung einer Allianz geht vorher automatisch weiter. Admin-Konten lassen sich so nicht löschen, weil sonst der nächste Spieler mit diesem Namen Admin wäre.
 - Admin-Befehle werden im Chat eingegeben, beginnen mit `/` und werden nicht als Nachricht gesendet. Das Ergebnis erscheint als Systemmeldung nur für den Admin.
-- Dauern im Format `30m`, `12h`, `7d` oder `perm`.
+- Dauern im Format `30m`, `12h`, `7d` oder `perm`. Alles, was über das Jahr 9999 hinausgeht, ist ungültig.
 - Jede Admin-Aktion wird im Audit-Log gespeichert.
 
 | Befehl | Wirkung |
 | --- | --- |
-| `/ban <name> <dauer> [grund]` | sperrt den Login, beendet alle Sitzungen, Basis erhält für die Dauer einen Schild |
+| `/ban <name> <dauer> [grund]` | sperrt den Login, beendet alle Sitzungen, Basis (falls vorhanden) erhält für die Dauer einen Schild |
 | `/unban <name>` | hebt die Sperre auf |
 | `/mute <name> <dauer>` | verbietet das Schreiben im Chat |
 | `/unmute <name>` | hebt das Schreibverbot auf |
@@ -950,10 +951,10 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
 | `MARCH_HOME` | Heimkehr | Truppen und Ladung gutschreiben, Held frei |
 | `GATHER_END` | Sammelende | Feldvorrat reduzieren, Rückweg starten |
 | `RALLY_LAUNCH` | Ende der Wartezeit | gemeinsamen Marsch starten |
-| `SPAWN` | alle 5 min | Kartenobjekte auffüllen |
+| `SPAWN` | alle 5 min | Kartenobjekte auffüllen, fertige HQ-Ausbauten von Spielern abrechnen, die offline sind |
 | `DAILY_RESET` | täglich 04:00 | Tagesaufgaben, Offline-Schilde, Anführerwechsel, ein Fünftel der Kartenobjekte zieht um |
 | `HORDE` | sonntags 12:00 | Horden gegen die Außenposten (Abschnitt 9). Nach einem Ausfall einmal, nicht mehrfach |
-| `BACKUP` | täglich 03:30 | Datenbanksicherung (Abschnitt 16) |
+| `BACKUP` | täglich 03:30 | Datenbanksicherung (Abschnitt 16). Nach einem Ausfall einmal, nicht mehrfach |
 | `CLEANUP` | täglich 03:45 | löscht Berichte und Chat älter als 30 Tage, abgelaufene Sitzungen, Anfragen und Geschenke, Request-IDs und beendete Sammelangriffe älter als 24 h |
 
 - Wiederkehrende Ereignisse planen sich bei der Verarbeitung selbst neu.
@@ -1338,6 +1339,7 @@ ruinborn.deine-domain.de {
 **Backups**
 
 - Der Server sichert sich täglich um 03:30 selbst mit `VACUUM INTO '/var/lib/ruinborn/backups/ruinborn-JJJJ-MM-TT.db'`. Das ist im laufenden Betrieb konsistent. Die 14 neuesten Sicherungen bleiben erhalten.
+- Eine vorhandene Sicherung wird nie überschrieben. Nach einem Ausfall oder dem Einspielen einer alten Sicherung legt der Server höchstens eine neue mit dem Datum von heute an, nicht eine je verpasstem Tag (E-90).
 - Vor jedem Update kopiert das Skript die Datenbank bei gestopptem Dienst nach `backups/before-update-<alte Version>.db`; die drei neuesten bleiben erhalten.
 - Zusätzlich sichert der Hoster den Server bzw. Incus den Container per Snapshot.
 - Wiederherstellen: `systemctl stop ruinborn`, die Sicherung nach `ruinborn.db` kopieren, `ruinborn.db-wal` und `ruinborn.db-shm` löschen, `systemctl start ruinborn`. Überfällige Ereignisse holt der Server beim Start nach.
@@ -1604,3 +1606,11 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 13 | Höchstgrößen für Anfragen und WebSocket-Nachrichten, Ktor 3.6.3, neue Bibliothek `ktor-server-body-limit` (E-87). |
 | 13 | IPv6 zählt je /64-Netz, Grenze für falsche Anmeldungen je Name, Grenze beim Ändern des Passworts, gleiche Dauer bei unbekannten Namen (E-88). |
 | 11, 15 | Wer nicht mehr in `admins` steht, verliert die Rolle. Passwortänderung und Abmeldung trennen auch den WebSocket (E-89). |
+
+**Änderungen vom 27.12.2026: Zweite Durchsicht** (E-90 bis E-92)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 13, 16 | Sicherungen überschreiben sich nie, verpasste werden nur einmal nachgeholt (E-90). |
+| 11 | Konten ohne Anmeldung nach einer neuen Welt werden nach 120 Tagen gelöscht. Sperren geht auch vor der ersten Anmeldung (E-91). |
+| 8, 9, 13 | Was fertig wird, während ein Spieler offline ist, zählt sofort: für seine Verstärkungen, die Angriffsgrenze und die Karte (E-92). |

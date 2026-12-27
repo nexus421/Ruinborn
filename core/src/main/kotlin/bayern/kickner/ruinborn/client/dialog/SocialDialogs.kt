@@ -75,6 +75,12 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
     private var query = ""
     private var version = -1
 
+    /** Chosen for a new alliance. */
+    private var newMode = JoinMode.OPEN
+
+    /** Chosen in the settings but not saved yet, `null` without a change. */
+    private var changedMode: JoinMode? = null
+
     override fun onState(s: GameState) {
         if (s.player != null && s.allianceVersion != version) {
             version = s.allianceVersion
@@ -187,11 +193,11 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
         val rules = state.rules ?: return
         hint(tr("alliance.none"))
         if (p.allianceBlockUntil > game.client.api.serverTime.now()) hint(tr("alliance.blocked", Fmt.dateTime(p.allianceBlockUntil)))
-        val field = ui.field(tr("alliance.search"), query)
+        val input = field("search", tr("alliance.search"), query)
         val row = Table()
-        row.add(field).growX().padRight(8f)
+        row.add(input).growX().padRight(8f)
         row.add(ui.button(tr("alliance.searchButton"), "secondary") {
-            query = field.text.trim()
+            query = input.text.trim()
             fetch({ alliances(query) }) { search = it; refresh() }
         })
         content.add(row).row()
@@ -210,20 +216,19 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
         if (p.hq() < rules.balance.alliance.foundMinHq) {
             hint(tr("alliance.createNeedHq", rules.balance.alliance.foundMinHq)); return
         }
-        val name = ui.field(tr("alliance.name"), max = rules.balance.alliance.nameMaxLength)
-        val tag = ui.field(tr("alliance.tag"), max = rules.balance.alliance.tagLength)
-        val desc = ui.field(tr("alliance.description"), max = rules.balance.alliance.descriptionMaxLength)
-        var mode = JoinMode.OPEN
+        val name = field("name", tr("alliance.name"), max = rules.balance.alliance.nameMaxLength)
+        val tag = field("tag", tr("alliance.tag"), max = rules.balance.alliance.tagLength)
+        val desc = field("newDescription", tr("alliance.description"), max = rules.balance.alliance.descriptionMaxLength)
         content.add(name).row()
         content.add(tag).row()
         content.add(desc).row()
-        content.add(ui.segments(JoinMode.entries.map { it to it.label() }, mode) { mode = it }).row()
+        content.add(ui.segments(JoinMode.entries.map { it to it.label() }, newMode) { newMode = it }).row()
         content.add(ui.button(tr("alliance.createButton")) {
             val n = name.text.trim()
             val t = tag.text.trim().uppercase()
             val err = Validation.allianceName(rules.balance, n) ?: Validation.allianceTag(rules.balance, t)
             if (err != null) game.client.onToast(err)
-            else game.client.command({ createAlliance(AllianceCreateRequest(n, t, mode, desc.text.trim())) })
+            else game.client.command({ createAlliance(AllianceCreateRequest(n, t, newMode, desc.text.trim())) })
         }).row()
     }
 
@@ -233,11 +238,12 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
         hint(tr("alliance.info", d.summary.members, Fmt.num(d.summary.power), d.summary.joinMode.label(), d.summary.leaderName))
         if (rank != AllianceRank.MEMBER) {
             section(tr("alliance.settings"))
-            val desc = ui.field(tr("alliance.description"), d.description, state.rules?.balance?.alliance?.descriptionMaxLength ?: 0)
-            var mode = d.summary.joinMode
+            val desc = field("description", tr("alliance.description"), d.description, state.rules?.balance?.alliance?.descriptionMaxLength ?: 0)
+            val saved = d.summary.joinMode
+            if (changedMode == saved) changedMode = null
             content.add(desc).row()
-            content.add(ui.segments(JoinMode.entries.map { it to it.label() }, mode) { mode = it }).row()
-            content.add(ui.button(tr("common.save"), "secondary") { game.client.command({ allianceSettings(AllianceSettingsRequest(mode, desc.text)) }) }).row()
+            content.add(ui.segments(JoinMode.entries.map { it to it.label() }, changedMode ?: saved) { changedMode = it }).row()
+            content.add(ui.button(tr("common.save"), "secondary") { game.client.command({ allianceSettings(AllianceSettingsRequest(changedMode ?: saved, desc.text)) }) }).row()
         }
         val alone = d.members.size <= 1
         if (rank == AllianceRank.LEADER && alone) {
@@ -407,7 +413,9 @@ class ChatMessageMenu(game: RuinbornGame, private val m: ChatMessageDto, private
     override val rebuildOnState = false
     override fun build() {
         content.add(ui.label(m.text, wrap = true)).row()
-        content.add(ui.button(tr("chat.report"), "secondary") { game.client.command({ reportMessage(m.id) }) { close(); game.client.onToast(tr("chat.reported")) } }).row()
+        content.add(ui.button(tr("chat.report"), "secondary") {
+            game.client.command({ reportMessage(m.id) }) { if (it is ApiResult.Ok) { close(); game.client.onToast(tr("chat.reported")) } }
+        }).row()
         if (role == Role.ADMIN) content.add(ui.button(tr("chat.delete"), "danger") { game.client.command({ deleteMessage(m.id) }) { close() } }).row()
         m.senderId?.let { id -> content.add(ui.button(tr("tile.profile"), "secondary") { replaceBy(ProfileDialog(game, id)) }).row() }
     }

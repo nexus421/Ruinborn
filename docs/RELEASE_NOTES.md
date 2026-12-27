@@ -1,5 +1,54 @@
 # Release notes
 
+## Next version
+
+This update closes security gaps and protects your backups. Please update your server soon. Players can keep the app from
+0.2.0, but fixes in the app need the new one.
+
+**Security**
+
+- A single request without a login could stop the server. Requests are now limited to 64 KB and WebSocket messages from the
+  app to 4 KB.
+- Ktor is updated to 3.6.3. Older versions accept requests with two contradicting lengths (CVE-2026-123318).
+- Guessing passwords is harder. IPv6 addresses count per network, and a name allows 20 wrong logins per minute. Changing the
+  password and deleting the account share 5 attempts per minute.
+- The time a login takes no longer tells whether a name exists.
+- Changing your password disconnects all other devices completely. Until now they could still read the chat.
+
+**For server admins**
+
+- Whoever is no longer listed under `admins` in `config.json` loses the admin role at the next start. Check the list before
+  you update.
+- Restoring an old backup no longer replaces the newer ones, and a long downtime no longer pushes old backups out. If you have
+  to restore a backup before this update, copy the whole backup folder first.
+- After a new world, accounts that do not come back within 120 days are deleted and free their place. `/ban` and `/unban` work
+  for them too.
+- `/ban` and `/mute` refuse durations beyond the year 9999. Before, some of them were confirmed and did nothing.
+- Updates started from `/root` work again.
+
+**Changed**
+
+- The inventory opens supply chests one by one, all of one resource or all at once.
+- Give a hero handbooks one by one or all together. No more are used than the hero needs for the last level.
+- Marches show which resource they gather.
+- Hints open the tab where something waits for you.
+- Numbers from 10,000 on are short, for example 12,3k and 10,7M.
+- Factory and rally point swapped places.
+- The night really lasts until 8:00. Dawn starts then.
+
+**Fixed**
+
+- Your reinforcements fight with everything you have finished, even if you are offline. Until now a finished hospital did not
+  count, and the wounded died.
+- A base that reaches HQ 15 while its player is away can be attacked at once, not only after the next login. The same goes for
+  the end of the newbie protection at HQ 10.
+- Text you type in the alliance window no longer disappears when something happens in the game.
+- Alliance names are unique with umlauts too.
+- The app only says that a message was reported if it was.
+- Dialogs are never wider than the display.
+- The number on "Mehr" disappears once you have looked at the news. A free laboratory no longer counts.
+- Logging out over a slow connection no longer asks you to sign in again.
+
 ## 0.2.0
 
 The first big update after playing it for real. Everybody needs the new app. The server asks for it by itself, and all progress

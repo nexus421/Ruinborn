@@ -10,6 +10,7 @@ import bayern.kickner.ruinborn.server.engine.changeTroops
 import bayern.kickner.ruinborn.server.engine.createAlliance
 import bayern.kickner.ruinborn.server.engine.createRally
 import bayern.kickner.ruinborn.server.engine.credit
+import bayern.kickner.ruinborn.server.engine.heal
 import bayern.kickner.ruinborn.server.engine.hero
 import bayern.kickner.ruinborn.server.engine.heroes
 import bayern.kickner.ruinborn.server.engine.joinAlliance
@@ -27,6 +28,7 @@ import bayern.kickner.ruinborn.shared.combat.loot
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
 import bayern.kickner.ruinborn.shared.dto.BattleParticipant
 import bayern.kickner.ruinborn.shared.dto.BattleReport
+import bayern.kickner.ruinborn.shared.dto.HealRequest
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
 import bayern.kickner.ruinborn.shared.dto.RallyJoinRequest
@@ -183,6 +185,32 @@ class BattleFlowTest {
         w.advance(arrival(a) - w.clock.now())
         assertEquals(100, home(a))
         assertNull(w.state(a).heroes.single { it.hero == HeroId.RHEA }.marchId, "der Held kommt auch ohne Truppen heim")
+    }
+
+    /** Whoever helps does not have to be online: what is finished by then counts, like for everybody else in the battle (E-92). */
+    @Test
+    fun reinforcementsFightWithWhatTheirOwnerHasFinished() {
+        val a = player("anna", 900, 50, 40)
+        val b = player("bert", 200, 53, 40)
+        val c = player("carl", 200, 56, 40)
+        ally(b, c)
+        send(c, MarchKind.REINFORCE, 53 to 40, 60)
+        w.advance(arrival(c) - w.clock.now())
+        // The hospital is full, but everybody in it will be healthy long before the attack.
+        val beds = w.state(c).limits.hospitalCapacity.toInt()
+        w.run {
+            changeTroops(c, UnitType.INFANTRY, 1, 0, beds)
+            credit(c, Cost(9_000_000, 9_000_000, 9_000_000))
+        }
+        w.exec { heal(c, HealRequest(inf(beds))) }
+        w.advance(w.state(c).timers.single().endsAt - w.clock.now() + MS_PER_HOUR)
+        send(a, MarchKind.ATTACK, 53 to 40, 700)
+        w.advance(arrival(a) - w.clock.now())
+
+        val r = battle(b).payload as BattleReport
+        assertTrue(r.of(c).lost in 1..beds)
+        assertEquals(r.of(c).lost, r.of(c).hurt, "das Lazarett war frei, also stirbt niemand")
+        assertEquals(r.of(c).hurt, wounded(c))
     }
 
     @Test

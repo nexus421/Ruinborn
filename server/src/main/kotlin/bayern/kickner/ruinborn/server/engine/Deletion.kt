@@ -6,6 +6,7 @@ import bayern.kickner.ruinborn.server.db.AuditLogT
 import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.MarchT
 import bayern.kickner.ruinborn.server.db.RallyT
+import bayern.kickner.ruinborn.server.db.ServerMetaT
 import bayern.kickner.ruinborn.server.db.SessionT
 import bayern.kickner.ruinborn.shared.model.AllianceRank
 import bayern.kickner.ruinborn.shared.model.ErrorCode
@@ -17,6 +18,7 @@ import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.jdbc.upsert
 
 /*
  * Account deletion after long inactivity (concept section 11, E-37). Dead bases must not stay on the map forever.
@@ -27,19 +29,32 @@ import org.jetbrains.exposed.v1.jdbc.update
  * permanent ban its start. A banned player cannot log in, so the ban must not count as inactivity.
  */
 fun Ctx.deletionReference(pid: Long): Long {
-    val p = playerOrNull(pid) ?: return now
-    val acc = accountById(pid) ?: return p.lastActiveAt
+    val acc = accountById(pid) ?: return now
+    // Without game progress nobody knows the last visit any more, so the period starts over with the new world (E-91).
+    val active = playerOrNull(pid)?.lastActiveAt ?: maxOf(acc.lastLoginAt, worldSince())
     return when {
-        acc.bannedUntil >= PERMANENT_UNTIL -> maxOf(p.lastActiveAt, acc.bannedAt)
-        acc.bannedUntil > 0 -> maxOf(p.lastActiveAt, acc.bannedUntil)
-        else -> p.lastActiveAt
+        acc.bannedUntil >= PERMANENT_UNTIL -> maxOf(active, acc.bannedAt)
+        acc.bannedUntil > 0 -> maxOf(active, acc.bannedUntil)
+        else -> active
     }
 }
+
+/** The first nightly cleanup that found an account without game progress. A new world empties `server_meta`, so it gets a time of its own. */
+private fun Ctx.worldSince(): Long =
+    ServerMetaT.selectAll().where { ServerMetaT.key eq WORLD_SINCE_KEY }.firstOrNull()?.get(ServerMetaT.value)?.toLongOrNull() ?: now.also { since ->
+        ServerMetaT.upsert {
+            it[key] = WORLD_SINCE_KEY
+            it[value] = since.toString()
+        }
+    }
+
+private const val WORLD_SINCE_KEY = "world_since"
 
 /** Deletes every account whose inactivity period is over. Admins from `config.json` are never deleted. */
 fun Ctx.deleteInactiveAccounts() {
     val limit = now - rules.daysMs(balance.protection.deleteAfterDays)
-    allPlayerIds()
+    // All accounts, not only those with game progress: after a new world the others would keep their places forever.
+    AccountT.selectAll().map { it[AccountT.id] }
         .filter { pid -> config.isAdmin(accountName(pid)).not() && deletionReference(pid) < limit }
         .forEach { deleteAccount(it, "inaktiv") }
 }
@@ -64,7 +79,7 @@ fun Ctx.deleteOwnAccount(pid: Long, typedName: String): Res<Unit> {
  */
 fun Ctx.deleteAccount(pid: Long, reason: String) {
     val name = accountName(pid)
-    val lastActive = playerOrNull(pid)?.lastActiveAt ?: 0L
+    val lastActive = playerOrNull(pid)?.lastActiveAt ?: accountById(pid)?.lastLoginAt ?: 0L
     settle(pid)
     membership(pid)?.let { m ->
         val others = allianceMembers(m.allianceId).filter { it.playerId != pid }

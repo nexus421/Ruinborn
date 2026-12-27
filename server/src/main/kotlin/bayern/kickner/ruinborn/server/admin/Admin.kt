@@ -32,7 +32,6 @@ import bayern.kickner.ruinborn.server.engine.inviteList
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.openChatReports
 import bayern.kickner.ruinborn.server.engine.orReturn
-import bayern.kickner.ruinborn.server.engine.player
 import bayern.kickner.ruinborn.server.engine.playerOrNull
 import bayern.kickner.ruinborn.server.engine.powerOf
 import bayern.kickner.ruinborn.server.engine.refreshAdmins
@@ -74,17 +73,17 @@ data class AdminCommand(val name: String, val args: List<String>, val raw: Strin
     }
 }
 
-/** Duration in the format `30m`, `12h`, `7d` or `perm`. perm yields a duration until the year 9999. */
+/** Duration in the format `30m`, `12h`, `7d` or `perm`. perm yields a duration until the year 9999, a number beyond it is invalid. */
 fun parseDuration(s: String, now: Long): Long? {
     if (s.equals("perm", ignoreCase = true)) return PERMANENT_UNTIL - now
     val m = Regex("^(\\d+)([mhd])$").matchEntire(s.lowercase()) ?: return null
-    val n = m.groupValues[1].toLong()
-    if (n <= 0) return null
-    return when (m.groupValues[2]) {
-        "m" -> n * 60_000
-        "h" -> n * MS_PER_HOUR
-        else -> n * MS_PER_DAY
+    val n = m.groupValues[1].toLongOrNull() ?: return null
+    val unit = when (m.groupValues[2]) {
+        "m" -> 60_000L
+        "h" -> MS_PER_HOUR
+        else -> MS_PER_DAY
     }
+    return if (n in 1..(PERMANENT_UNTIL - now) / unit) n * unit else null
 }
 
 const val ADMIN_HELP = "Befehle: /ban <name> <dauer> [grund], /unban <name>, /mute <name> <dauer>, /unmute <name>, /del <id>, " +
@@ -122,7 +121,8 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             }
             SessionT.deleteWhere { SessionT.accountId eq acc.id }
             endSessions(acc.id, "Sperre")
-            activateShield(acc.id, dur, "Sperrschild")
+            // Without game progress there is no base to protect: after "new world" until the next login.
+            if (playerOrNull(acc.id) != null) activateShield(acc.id, dur, "Sperrschild")
             audit(adminId, "ban", acc.username, "${cmd.args.getOrNull(1)} ${reason ?: ""}".trim())
             ok("${acc.username} ist gesperrt bis ${formatTime(until)}.")
         }
@@ -133,7 +133,7 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
                 it[bannedUntil] = now
                 it[banReason] = null
             }
-            if (player(acc.id).shieldUntil == acc.bannedUntil) {
+            if (playerOrNull(acc.id)?.shieldUntil == acc.bannedUntil) {
                 PlayerT.update({ PlayerT.id eq acc.id }) { it[shieldUntil] = now }
                 cancelEvents(EventType.SHIELD_END) { it.playerId == acc.id }
                 changedObjects += listOfNotNull(baseOf(acc.id)?.id)

@@ -87,8 +87,12 @@ fun Ctx.isProtected(pid: Long): Boolean = player(pid).protectedAt(now)
 
 const val LEVEL_GAP_TEXT = "Dieses Ziel ist zu schwach für dich (HQ-Abstand)."
 
-/** Attack limit (E-36): a failure if the strongest of [actors] is too strong for the player [targetPid]. */
+/**
+ * Attack limit (E-36): a failure if the strongest of [actors] is too strong for the player [targetPid]. Settles all of them first, an HQ
+ * finished while its player is offline counts at once (E-92).
+ */
 fun Ctx.levelGapProblem(actors: Collection<Long>, targetPid: Long): ResultFailure? {
+    (actors + targetPid).forEach { settle(it) }
     val actorHq = actors.maxOfOrNull { hqOf(it) } ?: return null
     return if (rules.levelGapBlocks(actorHq, hqOf(targetPid))) fail(ErrorCode.LEVEL_GAP, LEVEL_GAP_TEXT) else null
 }

@@ -174,12 +174,14 @@ disk). Config and database are never rewritten by a successful update. A `config
   60 days after the last login.
 - Accounts without login for 120 days are deleted with their base during the daily cleanup (03:45). Admins from
   `admins` are never deleted. For banned accounts the 120 days start at the end of a temporary ban, or at the start of
-  a permanent ban. Every deletion is in the audit log (`action = delete`). The name becomes free again.
+  a permanent ban. After a new world they start over for everybody. Every deletion is in the audit log
+  (`action = delete`). The name becomes free again.
 
 ## Backups
 
 - Daily at `backupTime` via `VACUUM INTO` to `backupDir/ruinborn-YYYY-MM-DD.db` (on a separate connection outside
-  the engine). The newest `backupKeep` backups are kept.
+  the engine). The newest `backupKeep` backups are kept. An existing backup is never replaced. After a downtime the server
+  makes one backup with the date of today.
 - Before every update the script copies the stopped database to `backups/before-update-<version>.db`.
 - Restore: `systemctl stop ruinborn`, copy the backup to `/var/lib/ruinborn/ruinborn.db` (owner `ruinborn`), delete
   `ruinborn.db-wal` and `ruinborn.db-shm`, `systemctl start ruinborn`. The server processes overdue events at
