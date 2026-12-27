@@ -23,8 +23,10 @@ import io.ktor.http.HttpStatusCode
 import io.ktor.http.content.OutgoingContent
 import io.ktor.http.contentType
 import io.ktor.server.engine.embeddedServer
+import io.ktor.server.request.ApplicationReceivePipeline
 import io.ktor.server.testing.ApplicationTestBuilder
 import io.ktor.server.testing.testApplication
+import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.ByteWriteChannel
 import io.ktor.utils.io.writeStringUtf8
 import io.ktor.websocket.Frame
@@ -169,6 +171,28 @@ class SecurityTest {
             assertEquals(HttpStatusCode.PayloadTooLarge, streamed.status, "$path ohne Größenangabe")
         }
         assertEquals(HttpStatusCode.OK, client.send("/api/chat/world", """{"text":"${"ä".repeat(200)}"}""", token).status)
+    }
+
+    /** Ktor counts the bytes on its own thread. If that is done before the JSON is read, the refusal arrives wrapped as an invalid request. */
+    @Test
+    fun hugeRequestIsRefusedEvenIfTheLimitIsNoticedBeforeReading() = testApplication {
+        application {
+            w.app.module(this)
+            // Runs after the limit: wait until it has cut off the body.
+            receivePipeline.intercept(ApplicationReceivePipeline.Before) {
+                val body = subject as ByteReadChannel
+                withTimeout(10_000) { while (body.closedCause == null) delay(5) }
+            }
+        }
+        val response = client.post("/api/auth/login") {
+            setBody(object : OutgoingContent.WriteChannelContent() {
+                override val contentType = ContentType.Application.Json
+                override suspend fun writeTo(channel: ByteWriteChannel) =
+                    channel.writeStringUtf8("""{"username":"${"a".repeat(1_000_000)}","password":"geheim123"}""")
+            })
+        }
+        assertEquals(HttpStatusCode.PayloadTooLarge, response.status)
+        assertEquals("Die Anfrage ist zu groß.", ApiJson.decodeFromString(ErrorDto.serializer(), response.bodyAsText()).message)
     }
 
     /** Proxy and server could disagree where such a request ends, and the rest would count as a request of somebody else (CVE-2026-123318). */

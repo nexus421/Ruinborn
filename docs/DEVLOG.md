@@ -543,6 +543,17 @@ The game is made for many but will often be played by few. The owner wants nothi
 
 Checked with a real server and the desktop app: an alliance of one, a lost and a won attack, the garrison afterwards.
 
+## 30. Update rehearsal (27.12.2026)
+
+A server built from the tag v0.2.0, with three players, was updated to the current state by the real `install.sh`, started in `/root`.
+A local stand-in for GitHub served the files. Docker was not available, so this ran in a namespace with a `systemctl` stub.
+
+- The script of 0.2.0 fails from `/root` as reported, the current one does not. Bases, troops, reports, chat and sessions were
+  the same afterwards.
+- A broken release, a missing `install.sh` and a `balance.json` the new server refuses all ended with 0.2.0 running again.
+- A connection lost right after the service was stopped left the server off. Fixed (E-96) with a new scenario.
+- The client code of 0.2.0 registered, built, fought, chatted and read its reports on the new server.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

@@ -22,6 +22,7 @@ import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
 import io.ktor.server.application.Application
+import io.ktor.server.application.ApplicationCall
 import io.ktor.server.application.createApplicationPlugin
 import io.ktor.server.application.install
 import io.ktor.server.plugins.BadRequestException
@@ -106,8 +107,12 @@ class App(
         }
         install(RequestBodyLimit) { bodyLimit { MAX_BODY_BYTES } }
         install(StatusPages) {
-            exception<PayloadTooLargeException> { call, _ -> call.respondError(HttpStatusCode.PayloadTooLarge, ErrorCode.VALIDATION, "Die Anfrage ist zu groß.") }
-            exception<BadRequestException> { call, _ -> call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.") }
+            exception<PayloadTooLargeException> { call, _ -> call.respondTooLarge() }
+            exception<BadRequestException> { call, e ->
+                // Depending on the timing, Ktor wraps the refusal of a body that is too large.
+                if (generateSequence<Throwable>(e) { it.cause }.any { it is PayloadTooLargeException }) call.respondTooLarge()
+                else call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.")
+            }
             exception<SerializationException> { call, _ -> call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Ungültige Anfrage.") }
             exception<Throwable> { call, e ->
                 // A stopping server cancels the open connections. Nobody is left to answer, and it is not an error.
@@ -120,6 +125,8 @@ class App(
         install(ServerTimeAndVersionPlugin(this@App))
         apiRoutes(this@App)
     }
+
+    private suspend fun ApplicationCall.respondTooLarge() = respondError(HttpStatusCode.PayloadTooLarge, ErrorCode.VALIDATION, "Die Anfrage ist zu groß.")
 
     private companion object {
         /** Far above the largest request of the app, a march with all kinds of troops. */

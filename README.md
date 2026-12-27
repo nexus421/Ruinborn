@@ -72,12 +72,11 @@ The desktop apps bring their own Java.
 On Debian 13 (LXC container or VPS) with Java 25 or newer installed and a reverse proxy with TLS in front, as root:
 
 ```bash
-curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh
-bash install.sh
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
 ```
 
 The script asks four questions, installs a hardened systemd service and prints the invite code and what to point the
-reverse proxy at. Download and run it again to update. Details in [docs/OPERATIONS.md](docs/OPERATIONS.md).
+reverse proxy at. The same command updates it later. Details in [docs/OPERATIONS.md](docs/OPERATIONS.md).
 
 ## Status
 

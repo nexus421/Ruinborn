@@ -1245,8 +1245,7 @@ Der Keystore (Base64) und seine Passwörter liegen als GitHub-Secrets `RUINBORN_
 Voraussetzung ist ein Debian-13-Rechner mit systemd und einem installierten Java ab Version 25 (empfohlen: das neueste Amazon Corretto LTS). Das Skript installiert kein Java und legt keine Container an. Als root:
 
 ```bash
-curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh
-bash install.sh
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
 ```
 
 Beim ersten Aufruf fragt das Skript nach der öffentlichen Adresse (`https://…`), dem Admin-Benutzernamen, der IP des Reverse Proxys (Standard `127.0.0.1`) und dem Port (Standard `8080`). Für Aufrufe ohne Rückfragen gibt es `--public-url`, `--admin`, `--proxy`, `--port` und `--version vX.Y.Z`. Dann legt es den Benutzer `ruinborn` und die Verzeichnisse an, lädt JAR und APK aus dem Release, prüft beide gegen ihre Prüfsumme, schreibt `config.json` mit einem zufälligen Einladungscode, richtet den systemd-Dienst ein, startet ihn und prüft `/api/health`. Am Ende zeigt es das Ziel für den Reverse Proxy, den Einladungscode und den Link zur App.
@@ -1348,7 +1347,7 @@ ruinborn.deine-domain.de {
 
 **Updates**
 
-- Server und App: `install.sh` neu herunterladen und erneut aufrufen. Das Skript lädt und prüft das neueste Release, während der Dienst noch läuft, stoppt ihn dann, sichert die Datenbank, tauscht JAR und APK aus, startet und prüft `/api/health`. Schlägt das fehl, spielt es die alte JAR und die gesicherte Datenbank zurück, weil Migrationen nur vorwärts laufen. Konfiguration und Datenbank fasst ein erfolgreiches Update nicht an. Dieselbe Version erneut aufzurufen prüft nur den Dienst. Eine ältere Version lehnt das Skript ab; ein Downgrade geht nur über eine Sicherung von Hand.
+- Server und App: Derselbe Befehl wie bei der Einrichtung lädt das neueste `install.sh` und führt es aus. Das Skript lädt und prüft das neueste Release, während der Dienst noch läuft, stoppt ihn dann, sichert die Datenbank, tauscht JAR und APK aus, startet und prüft `/api/health`. Schlägt das fehl, spielt es die alte JAR und die gesicherte Datenbank zurück, weil Migrationen nur vorwärts laufen. Bricht die SSH-Verbindung ab, während der Dienst steht, läuft das Update trotzdem zu Ende (E-96). Konfiguration und Datenbank fasst ein erfolgreiches Update nicht an. Dieselbe Version erneut aufzurufen prüft nur den Dienst. Eine ältere Version lehnt das Skript ab; ein Downgrade geht nur über eine Sicherung von Hand.
 - Spieler: Android zeigt nach einem Update einen Hinweis mit Link auf `/download/ruinborn.apk`, die Desktop-Apps einen Hinweis mit Link auf die Release-Seite. Freunde erlauben einmalig die Installation aus unbekannten Quellen.
 - Neue Welt: bei gestopptem Dienst `sudo -u ruinborn java --enable-native-access=ALL-UNNAMED -jar /opt/ruinborn/ruinborn-server.jar --config /etc/ruinborn/config.json --new-world`. Der Befehl legt erst eine Sicherung an, verlangt die Eingabe `NEUE WELT`, löscht alle Spielstände und behält die Konten. Beim nächsten Login erhält jeder Spieler den Startzustand aus Abschnitt 2.
 - Monitoring: `GET /api/health` lässt sich in jedes Uptime-Monitoring einhängen.
@@ -1624,3 +1623,9 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 6, 7, 9 | Außenposten der Zombies lassen sich auch direkt mit einem einzelnen Marsch angreifen (E-93). |
 | 6, 9 | Die Bedrohung endet je nach Außenposten bei 3, 5 oder 8 statt bei 15. Ein Außenposten lässt sich dadurch auf Dauer halten (E-94, ändert E-57). |
 | 9, 10 | „Kamerad“ zählt auch Spenden, eine abgewehrte Horde zählt als Verteidigung, „Nächstes Ziel“ bleibt nicht mehr an der Aufklärung hängen (E-95). |
+
+**Änderungen vom 27.12.2026: Updates** (E-96)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 16 | Einrichtung und Update sind derselbe eine Befehl. Ein Verbindungsabbruch lässt den Server nicht mehr stehen (E-96). |

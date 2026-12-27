@@ -1,8 +1,7 @@
 #!/bin/bash
 # Ruinborn server: install or update on Debian 13, in an LXC container or on a VPS (concept section 16, E-33).
 #
-#   curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh
-#   sudo bash install.sh
+#   curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
 #
 # First run: asks for the public address, the admin name, the reverse proxy IP and the port, then installs and
 # starts the service. Every later run updates to the newest release and never touches config or database.
@@ -29,7 +28,8 @@ PROXY=""
 PORT=""
 VERSION=""
 
-say() { printf '%s\n' "$*"; }
+# Never fails: after a lost connection there is no terminal left to write to, and the update has to go on.
+say() { printf '%s\n' "$*" 2>/dev/null || true; }
 die() { printf 'Fehler: %s\n' "$*" >&2; exit 1; }
 
 usage() {
@@ -281,6 +281,8 @@ restore_previous() {
 if [ "$first_install" = false ]; then
     # Before the trap is set: a rollback must never find the JAR of an even older version here.
     if [ -f "$JAR" ]; then cp -p "$JAR" "$JAR.prev"; fi
+    # A lost SSH connection or Ctrl+C must not end the script while the service is down, nobody would start it again.
+    trap '' HUP INT PIPE
     say "Stoppe den Dienst ..."
     systemctl stop ruinborn
     # From here on every failing command rolls back (set -E: also inside functions).
@@ -337,7 +339,7 @@ systemctl start ruinborn
 
 if wait_healthy; then
     trap - ERR
-    say "$VERSION" > "$OPT/VERSION"
+    printf '%s\n' "$VERSION" > "$OPT/VERSION"
 elif [ "$first_install" = true ]; then
     die "Ruinborn startet nicht. Details: journalctl -u ruinborn -n 100. Neu beginnen: rm $CFG, dann bash install.sh"
 else
@@ -361,7 +363,7 @@ Admin:           Registriere dich in der App mit dem Namen "$ADMIN", dann bist d
 Android-App:     $PUBLIC_URL/download/ruinborn.apk
 Konfiguration:   $CFG (nach Änderungen: systemctl restart ruinborn)
 Serverregeln:    $ETC/rules.txt (anpassen, dann systemctl restart ruinborn)
-Update:          bash install.sh erneut ausführen
+Update:          curl -fsSLO https://github.com/$REPO/releases/latest/download/install.sh && bash install.sh
 EOF
 else
     say "Ruinborn $VERSION läuft (vorher ${current:-unbekannt})."

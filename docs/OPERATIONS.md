@@ -10,8 +10,7 @@ Requirements: Debian 13 with systemd, Java 25 or newer already installed (for ex
 and a reverse proxy with TLS in front. The script installs no Java and creates no container. As root:
 
 ```bash
-curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh
-bash install.sh
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
 ```
 
 The first run asks for the public address (`https://…`), the admin user name, the IP of the reverse proxy (default
@@ -148,11 +147,10 @@ garrison home. Changing `x` or `y` does not move an existing outpost; give the s
 
 ## Updates
 
-Download the script again (the local copy may be old) and run it:
+As root, from any directory. One command loads the newest script and runs it, so an old copy is never used:
 
 ```bash
-curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh
-bash install.sh
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
 ```
 
 It downloads and checks the newest release while the service keeps running, then stops the service, copies the
@@ -160,7 +158,8 @@ database to `backups/before-update-<old version>.db` (the newest three are kept)
 checks `/api/health`. If the new version does not come up, it puts the old JAR **and** the copied database back
 (migrations only run forward) and starts the old version again. Actions taken in the seconds the new version ran are
 lost in that case. The same rollback happens if anything fails after the service was stopped (for example a full
-disk). Config and database are never rewritten by a successful update. A `config.json` without the `proxy` key
+disk). A lost SSH connection or Ctrl+C does not stop the update once the service is down, it finishes on its own (E-96).
+Config and database are never rewritten by a successful update. A `config.json` without the `proxy` key
 (written before E-30) is refused: add the proxy IP first.
 
 - `--version vX.Y.Z` installs a specific release. The same version again only checks the service. An older version
@@ -298,4 +297,4 @@ Durations: `30m`, `12h`, `7d` or `perm`. Every admin action is written to the au
 
 - Install script test: `deploy/test/run.sh` (Docker; `DOCKER="docker --context default"` to pick a context). It runs
   `install.sh` in Debian 13 containers against fake release assets: first install, rerun, update, wrong checksum,
-  failed update with rollback, refused downgrade, interactive install with a remote proxy.
+  failed update with rollback, refused downgrade, lost connection, interactive install with a remote proxy.

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Install script scenarios, run inside the test container by run.sh. "main" covers install, rerun, update,
-# broken download, failed update with rollback and downgrade. "proxy" covers the interactive first install with a
-# remote proxy. Each check prints PASS or stops the run with FAIL.
+# broken download, failed update with rollback, downgrade and a lost connection. "proxy" covers the
+# interactive first install with a remote proxy. Each check prints PASS or stops the run with FAIL.
 set -euo pipefail
 mode=${1:?main or proxy}
 assets=/srv/assets
@@ -147,6 +147,24 @@ if [ "$mode" = main ]; then
 
     [ "$(find "$data/backups" -name 'before-update-*.db' | wc -l)" -le 3 ] || die "more than 3 update backups"
     pass "update backups limited"
+
+    # The SSH connection breaks right after the service was stopped: the terminal is gone and the shell gets SIGHUP.
+    # Nobody is there to start the server again, so the update has to finish on its own.
+    RUINBORN_BASE_URL="http://127.0.0.1:8000/v1.0.4" RUINBORN_HEALTH_TIMEOUT=30 python3 - <<'PY'
+import os, pty
+pid, terminal = pty.fork()
+if pid == 0:
+    os.execvp("bash", ["bash", "/work/install.sh", "--version", "v1.0.4"])
+seen = b""
+while b"Stoppe den Dienst" not in seen:
+    seen += os.read(terminal, 1024)
+os.close(terminal)
+os.waitpid(pid, 0)
+PY
+    for _ in $(seq 1 10); do [ "$(health)" = ok ] && break; sleep 1; done
+    [ "$(health)" = ok ] || die "service down after a lost connection"
+    [ "$(installed)" = v1.0.4 ] || die "VERSION after a lost connection"
+    pass "update finishes after a lost connection"
 else
     out=$(printf 'https://ruinborn.test\nanna\n10.0.0.5\n\n' | inst v1.0.0) || die "interactive install failed: $out"
     grep -q '"bindHost": "0.0.0.0"' "$cfg" || die "bindHost for remote proxy"

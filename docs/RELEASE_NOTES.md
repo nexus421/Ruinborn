@@ -1,67 +1,55 @@
 # Release notes
 
-## Next version
+## 0.3.0
 
-This update closes security gaps and protects your backups. Please update your server soon. Players can keep the app from
-0.2.0, but fixes in the app need the new one.
+This update closes security gaps, protects your backups and makes the game playable alone. All progress is kept.
 
-**Security**
+**Update the server first, then the apps.** The new app does not work with an older server. The app from 0.2.0 keeps working with the new
+server.
 
-- A single request without a login could stop the server. Requests are now limited to 64 KB and WebSocket messages from the
-  app to 4 KB.
-- Ktor is updated to 3.6.3. Older versions accept requests with two contradicting lengths (CVE-2026-123318).
-- Guessing passwords is harder. IPv6 addresses count per network, and a name allows 20 wrong logins per minute. Changing the
-  password and deleting the account share 5 attempts per minute.
-- The time a login takes no longer tells whether a name exists.
-- Changing your password disconnects all other devices completely. Until now they could still read the chat.
+**Update your server**
 
-**For server admins**
+Run this as root, in any directory. Do not reuse an old copy of the script, it fails when it is started in `/root`.
 
-- Whoever is no longer listed under `admins` in `config.json` loses the admin role at the next start. Check the list before
-  you update.
-- Restoring an old backup no longer replaces the newer ones, and a long downtime no longer pushes old backups out. If you have
-  to restore a backup before this update, copy the whole backup folder first.
-- After a new world, accounts that do not come back within 120 days are deleted and free their place. `/ban` and `/unban` work
-  for them too.
-- `/ban` and `/mute` refuse durations beyond the year 9999. Before, some of them were confirmed and did nothing.
-- Updates started from `/root` work again.
-- Did you raise `outposts.levels.*.threat` in your `balance.json`? Then set `maxThreat` beside it, at least as high. Otherwise the server does
-  not start and says why.
+```bash
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
+```
+
+If the new version does not start, the old one comes back with its database. The update now also finishes if your SSH connection breaks.
+
+Check before you update:
+
+- Admins must be listed under `admins` in `config.json`. Everybody else loses the admin role at the next start.
+- Only if you raised `outposts.levels.*.threat` in `balance.json`: set `maxThreat` beside it, at least as high.
+
+**Security and backups**
+
+- A single request without a login could stop the server. Requests and messages now have a size limit, and Ktor is updated (CVE-2026-123318).
+- Guessing passwords is harder, and changing your password disconnects all other devices.
+- Restoring an old backup no longer replaces newer ones, and a long downtime no longer pushes old ones out.
+- After a new world, accounts that do not come back within 120 days are deleted.
 
 **Playing alone**
 
-Nobody else on your server? Almost everything works alone now. Other players are an advantage, not a condition.
-
-- Attack an outpost held by zombies with a single march, without a rally and without waiting. You need an alliance for it, and you
-  can found one just for yourself.
-- Hordes stop growing at level 3, 5 or 8, depending on the outpost. If you are strong enough for that, you keep it until another
+- Attack outposts held by zombies with a single march, without a rally. You need an alliance, and you can found one just for yourself.
+- Hordes stop growing at level 3, 5 or 8, depending on the outpost. If you are strong enough, you keep it until another
   alliance takes it.
-- The daily task "Kamerad" counts donations too.
-- Beating off a horde counts as a won defense.
-- Your next goal no longer gets stuck at scouting a player.
+- Donations count for the daily task "Kamerad", a horde beaten off counts as a won defense, and the next goal no longer gets stuck.
 
-**Changed**
+**Better to use**
 
-- The inventory opens supply chests one by one, all of one resource or all at once.
-- Give a hero handbooks one by one or all together. No more are used than the hero needs for the last level.
-- Marches show which resource they gather.
-- Hints open the tab where something waits for you.
-- Numbers from 10,000 on are short, for example 12,3k and 10,7M.
-- Factory and rally point swapped places.
-- The night really lasts until 8:00. Dawn starts then.
+- Open supply chests and give handbooks one by one or all at once.
+- Marches show what they gather, and hints open the right tab.
+- Large numbers are short, for example 12,3k and 10,7M.
+- The night lasts until 8:00. Factory and rally point swapped places.
 
 **Fixed**
 
-- Your reinforcements fight with everything you have finished, even if you are offline. Until now a finished hospital did not
-  count, and the wounded died.
-- A base that reaches HQ 15 while its player is away can be attacked at once, not only after the next login. The same goes for
-  the end of the newbie protection at HQ 10.
-- Text you type in the alliance window no longer disappears when something happens in the game.
-- Alliance names are unique with umlauts too.
-- The app only says that a message was reported if it was.
-- Dialogs are never wider than the display.
-- The number on "Mehr" disappears once you have looked at the news. A free laboratory no longer counts.
-- Logging out over a slow connection no longer asks you to sign in again.
+- Reinforcements of offline players fight with everything that is finished, including the hospital.
+- Bases that reach HQ 10 or 15 while their player is away can be attacked at once.
+- Text in the alliance window no longer disappears while you type.
+- Alliance names are unique with umlauts too, and `/ban` and `/mute` refuse durations that are too long.
+- Dialogs always fit the display, and the number on "Mehr" disappears once you have looked.
 
 ## 0.2.0
 
