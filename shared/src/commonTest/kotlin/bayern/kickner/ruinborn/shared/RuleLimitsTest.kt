@@ -89,6 +89,17 @@ class RuleLimitsTest {
     }
 
     @Test
+    fun theMissingExperienceLeadsExactlyToTheLastLevel() {
+        val max = b.heroes.maxLevel
+        listOf(1 to 0L, 1 to 40L, 57 to 1_000L, max - 1 to 5L).forEach { (level, xp) ->
+            val missing = rules.heroXpToMax(level, xp)
+            assertEquals(max to 0L, rules.applyHeroXp(level, xp, missing))
+            assertEquals(max - 1, rules.applyHeroXp(level, xp, missing - 1).first, "von Stufe $level")
+        }
+        assertEquals(0L, rules.heroXpToMax(max, 0))
+    }
+
+    @Test
     fun heroesStopAtTheLastLevel() {
         val max = b.heroes.maxLevel
         val next = rules.heroXpForNext(1)

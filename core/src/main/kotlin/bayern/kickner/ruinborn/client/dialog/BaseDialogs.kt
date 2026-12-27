@@ -19,6 +19,7 @@ import bayern.kickner.ruinborn.client.ui.timersOf
 import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.client.ui.trainers
 import bayern.kickner.ruinborn.shared.dto.HealRequest
+import bayern.kickner.ruinborn.shared.dto.HeroDto
 import bayern.kickner.ruinborn.shared.dto.ItemCount
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.MarchDto
@@ -147,7 +148,7 @@ class HeroesDialog(game: RuinbornGame) : GameDialog(game, tr("heroes.title")) {
         val rules = state.rules ?: return
         hint(tr("heroes.hint"))
         val cfg = rules.balance.heroes
-        val books = p.items.filter { it.item.isHeroBook && it.count > 0 }
+        val books = p.items.filter { it.item.isHeroBook && it.count > 0 }.sortedByDescending { it.item.ordinal }
         p.heroes.sortedBy { it.unlockHq }.forEach { h ->
             val card = ui.row()
             val head = Table()
@@ -169,17 +170,21 @@ class HeroesDialog(game: RuinbornGame) : GameDialog(game, tr("heroes.title")) {
             }
             head.add(info).growX()
             card.add(head).growX().row()
-            if (h.unlocked && books.isNotEmpty() && h.level < cfg.maxLevel) {
-                val row = Table()
-                books.forEach { b ->
-                    row.add(ui.button(tr("heroes.book", b.item.label(), b.count), "secondary") {
-                        game.client.command({ useItem(ItemUseRequest(b.item, 1, heroId = h.hero)) })
-                    }.apply { label.setWrap(true); label.style = ui.skin.get("small", com.badlogic.gdx.scenes.scene2d.ui.Label.LabelStyle::class.java) }).growX().uniformX().pad(0f, 4f, 0f, 4f)
-                }
-                card.add(row).growX().padTop(12f)
-            }
+            if (h.unlocked && h.level < cfg.maxLevel) books.forEach { card.add(bookRow(rules, h, it)).growX().padTop(10f).row() }
             content.add(card).row()
         }
+    }
+
+    /** One handbook or all of a kind (E-85). "All" stops at the last level, the server would take the rest for nothing. */
+    private fun bookRow(rules: Rules, h: HeroDto, book: ItemCount): Table {
+        fun give(n: Int) = game.client.command({ useItem(ItemUseRequest(book.item, n, heroId = h.hero)) })
+        val xp = rules.balance.items.heroBooks.getValue(book.item)
+        val useful = minOf(book.count.toLong(), (rules.heroXpToMax(h.level, h.xp) + xp - 1) / xp).toInt()
+        val row = Table()
+        row.add(ui.label(tr("heroes.book", book.item.label(), Fmt.num(book.count)), "small", wrap = true)).growX()
+        row.add(ui.button(tr("heroes.giveOne"), "secondary") { give(1) }).padLeft(12f)
+        if (useful > 1) row.add(ui.button(tr("heroes.giveAll"), "secondary") { give(useful) }).padLeft(8f)
+        return row
     }
 }
 

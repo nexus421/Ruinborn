@@ -312,6 +312,10 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         return l to x
     }
 
+    /** Experience a hero still needs to reach the last level. */
+    fun heroXpToMax(level: Int, xp: Long): Long =
+        if (level >= balance.heroes.maxLevel) 0 else (level until balance.heroes.maxLevel).sumOf { heroXpForNext(it) } - xp
+
     fun heroUnlockHq(hero: HeroId): Int = balance.heroes.heroes.getValue(hero).unlockHq
 
     // ---------------------------------------------------------------- Map

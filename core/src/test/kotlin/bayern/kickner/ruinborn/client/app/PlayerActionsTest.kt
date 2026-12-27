@@ -95,7 +95,8 @@ class PlayerActionsTest {
         can(ApiClient::openChests, "POST /api/items/open-chests {}", ::InventoryDialog) { tap("Alle Kisten öffnen") }
         can(ApiClient::useItem, """POST /api/items/use {"item":"SHIELD_8H","count":1}""", ::InventoryDialog) { tap("Benutzen", near = "Friedensschild 8 h"); tap("Ja") }
         can(ApiClient::useItem, """POST /api/items/use {"item":"SHIELD_3D","count":1}""", ::ShieldDialog) { tap("Benutzen", near = "Friedensschild 3 Tage"); tap("Ja") }
-        can(ApiClient::useItem, """POST /api/items/use {"item":"HERO_XP_L","count":1,"heroId":"KAYA"}""", ::HeroesDialog) { tap("Heldenhandbuch groß (9)", near = "Demeter") }
+        can(ApiClient::useItem, """POST /api/items/use {"item":"HERO_XP_L","count":1,"heroId":"KAYA"}""", ::HeroesDialog) { tap("1 geben", near = "Demeter") }
+        can(ApiClient::useItem, """POST /api/items/use {"item":"HERO_XP_L","count":9,"heroId":"KAYA"}""", ::HeroesDialog) { tap("Alle geben", near = "Demeter") }
         can(ApiClient::useItem, """POST /api/items/use {"item":"RELOCATE","count":1,"x":5,"y":6}""", tile(FREE_TILE), normalWorld.with { it.copy(marches = emptyList()) }) { tap("Hierher umziehen"); tap("Ja") }
     }
 

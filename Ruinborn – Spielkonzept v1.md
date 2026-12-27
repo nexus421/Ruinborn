@@ -273,6 +273,7 @@ Die IDs in Klammern bleiben wie in Version 0.1, nur die Namen haben sich geände
 - Der Erfolgszähler für ausgebildete Einheiten zählt bei Fertigstellung, der Zähler der Tagesaufgabe „Drill“ beim Auftragsstart.
 - Jeder Held der siegreichen Seite erhält die volle Erfahrung des Kampfes.
 - Auf Heldenstufe 100 gibt es keine Erfahrung mehr. Heldenhandbücher lassen sich dann nicht benutzen (Fehler `VALIDATION`).
+- Im Heldenfenster gibt man einem Helden je Sorte ein einzelnes Handbuch oder alle auf einmal. „Alle“ nimmt höchstens so viele, wie bis Stufe 100 fehlen.
 - Ein Held in einem Marsch, auch in einem wartenden, gilt nicht als zu Hause.
 
 ## 6. Weltkarte
@@ -1579,7 +1580,7 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 7 | Rundengrenze 500 statt 20, damit bei hohen Truppenstufen nicht immer der Verteidiger gewinnt (E-75). |
 | 12, 15, 17 | Verhalten bei Verbindungsabbrüchen genauer festgelegt (E-76). |
 
-**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-84)
+**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-85)
 
 | Abschnitt | Änderung |
 | --- | --- |
@@ -1591,3 +1592,4 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 17 | Tests halten Spielwerte und Datenformate fest und prüfen jede Ablehnung (E-82). |
 | 12 | Die Nacht dauert volle zwölf Stunden, es wird erst ab 8:00 hell (E-83). |
 | 12 | Hinweise öffnen den Tab, um den es geht (E-84). |
+| 5, 12 | Handbücher einzeln oder alle auf einmal geben (E-85). |
