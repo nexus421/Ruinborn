@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Automatic neighbours: three ordinary accounts that play by fixed rules, without any AI.
+"""Automatic neighbours: five ordinary accounts that play by fixed rules, without any AI.
 
 They build, research, train, hunt zombies and gather. They never attack players and measure their growth against the
 owner, so nobody runs away. A systemd timer starts the logins. The game server needs no change.
 
-  sudo python3 neighbours.py setup     create the accounts and the timers, again to update the program
+  sudo python3 neighbours.py setup     create missing accounts, install or update everything and try it out
   python3 neighbours.py play STYLE     one session with the access from the environment (see ruinborn.py)
 """
 import argparse
@@ -30,8 +30,10 @@ PAUSE_SEC = (240, 360)
 MAX_DISTANCE = 40            # tiles, farther targets are not worth the way
 MAX_LOSS = 0.1               # share of a march that a fight may cost
 NEAR = (5, 10)               # tiles between a new neighbour and the owner
-FAR = 15                     # a neighbour farther away than this moves
-SETTLED_HQ = 4               # from here on nobody moves any more
+FAR = 25                     # a neighbour farther away than this from its place moves
+FAR_NEW = 15                 # the same for new accounts
+WANDER_DAYS = 182            # wanderers look for a new place about twice a year, there are two vouchers per year
+SETTLED_HQ = 4               # from here on an account is not new any more
 MILITARY_PER_DAY = 0.8       # sum of the shares of the stock that go into troops on one day
 MIN_ORDER = 5
 FIXED_PLOTS = {"MAUER": "WALL", "LAGER": "WAREHOUSE", "KASERNE": "BARRACKS", "FABRIK": "FACTORY", "SCHIESSSTAND": "RANGE",
@@ -44,13 +46,17 @@ class Style(typing.NamedTuple):
     hunts: int               # zombie marches per round, the other heroes gather
     hours: tuple             # hours of the day with a login
     techs: tuple             # favourites among equally high technologies
+    wanders: bool = False    # lives anywhere on the map instead of close to the owner
 
 
 STYLES = {
     "hunter": Style(1, 1.1, 99, (8, 12, 16, 19, 21), ("ZOMBIOLOGY", "DRILL", "CONSTRUCTION")),
     "gatherer": Style(0, 1.0, 0, (9, 13, 18, 22), ("GATHERING", "AGRICULTURE", "WOODWORKING", "METALLURGY")),
     "easygoing": Style(-2, 0.8, 1, (11, 20), ("CONSTRUCTION", "STORAGE")),
+    "builder": Style(-1, 0.9, 1, (10, 15, 21), ("CONSTRUCTION", "RESEARCH_METHODS", "STORAGE"), wanders=True),
+    "nightowl": Style(0, 1.0, 2, (17, 20, 22), ("LOGISTICS", "TRAINING_METHODS", "ZOMBIOLOGY"), wanders=True),
 }
+SUGGESTED_NAMES = {"hunter": "Jaeger", "gatherer": "Sammler", "easygoing": "Gemuetlich", "builder": "Baumeister", "nightowl": "Nachteule"}
 
 
 def distance(a, b):
@@ -176,29 +182,54 @@ def next_training(balance, state, owner, style):
 
 # ---------------------------------------------------------------- One session
 
-def settle_nearby(game, balance, owner):
-    """A new account stands anywhere on the map and moves close to the owner, as far as its HQ level allows."""
-    state, home = game.get("/api/state"), owner["base"]
+def wander_spot(balance, state):
+    """
+    The place a wanderer is drawn to: random, but the same for half a year, so nothing has to be stored. The day of the change
+    differs from player to player. Always in the outer zone, which is open at every HQ level.
+    """
+    name, m = state["name"], balance["map"]
+    period = (state["serverTime"] // 86_400_000 + random.Random(name).randrange(WANDER_DAYS)) // WANDER_DAYS
+    dice = random.Random(f"{name} {period}")
+    while True:
+        spot = {"x": dice.randrange(m["width"]), "y": dice.randrange(m["height"])}
+        if distance(spot, {"x": m["centerX"], "y": m["centerY"]}) > m["zone2MaxR"]:
+            return spot
+
+
+def settle_nearby(game, balance, place):
+    """
+    Moves close to the base of [place], the owner or the spot of a wanderer, as far as the HQ level allows.
+    Returns True if the move has to wait for marches, then no new ones should leave.
+    """
+    state, home = game.get("/api/state"), place["base"]
     vouchers = any(i["item"] == "RELOCATE" and i["count"] for i in state["items"])
-    if not vouchers or r.hq_of(state) >= SETTLED_HQ or distance(state["base"], home) <= FAR or state["marches"]:
-        return
-    m, need = balance["map"], balance["relocation"]["minHqByZone"]
-    occupied = {(o["x"], o["y"]) for o in game.get("/api/map")["objects"]}
+    if not vouchers or distance(state["base"], home) <= (FAR if r.hq_of(state) >= SETTLED_HQ else FAR_NEW):
+        return False
+    m, need, outposts = balance["map"], balance["relocation"]["minHqByZone"], balance["outposts"]
+    objects = game.get("/api/map")["objects"]
+    occupied = {(o["x"], o["y"]) for o in objects}
+    level = {s["id"]: str(s["level"]) for s in outposts["sites"]}
+    # Nobody may move onto the land of an alliance (E-55).
+    lands = [(o, outposts["levels"][level[o["site"]]]["radius"]) for o in objects if o["kind"] == "OUTPOST" and o.get("allianceId") and o["site"] in level]
 
     def zone(tile):
         d = distance(tile, {"x": m["centerX"], "y": m["centerY"]})
         return "3" if d <= m["zone3MaxR"] else "2" if d <= m["zone2MaxR"] else "1"
 
     tiles = [{"x": x, "y": y} for x in range(m["width"]) for y in range(m["height"]) if (x, y) not in occupied]
-    tiles = [t for t in tiles if distance(t, home) >= NEAR[0] and need[zone(t)] <= r.hq_of(state)]
+    tiles = [t for t in tiles if distance(t, home) >= NEAR[0] and need[zone(t)] <= r.hq_of(state) and all(distance(t, o) > radius for o, radius in lands)]
     random.shuffle(tiles)
     # Everything inside the wanted ring is equally good, outside of it the nearest tile wins.
     tiles.sort(key=lambda t: max(NEAR[1], distance(t, home)))
     if not tiles or distance(tiles[0], home) > distance(state["base"], home) - NEAR[1]:
-        return
+        return False
+    if state["marches"]:
+        print("  waits for the marches to move closer")
+        return True
     for t in tiles[:5]:
         if attempt(game, f"moved to {t['x']}/{t['y']}", "/api/items/use", {"item": "RELOCATE", "count": 1, **t}):
-            return
+            break
+    return False
 
 
 def build(game, balance, owner, style):
@@ -267,13 +298,14 @@ def play(name, rounds=ROUNDS):
         for i in range(rounds):
             if i:
                 time.sleep(random.uniform(*PAUSE_SEC))
-            owner = r.measured(game, game.get("/api/state"))[0]
-            if i == 0:
-                settle_nearby(game, balance, owner)
+            state = game.get("/api/state")
+            owner = r.measured(game, state)[0]
+            waits = settle_nearby(game, balance, {"base": wander_spot(balance, state)} if style.wanders else owner)
             r.cmd_routine(game, None)
             build(game, balance, owner, style)
             research_and_train(game, balance, owner, style)
-            march(game, balance, style)
+            if not waits:
+                march(game, balance, style)
         state = game.get("/api/state")
         print(f"{state['name']} ({name}): HQ {r.hq_of(state)}, power {state['power']}. {owner['name']}: HQ {owner['hq']}, power {owner['power']}.")
     finally:
@@ -289,6 +321,11 @@ PROGRAM = pathlib.Path("/opt/ruinborn-neighbours")
 ACCESS = pathlib.Path("/etc/ruinborn-neighbours")
 UNITS = pathlib.Path("/etc/systemd/system")
 
+# Limits of a session, for the service and for the trial during the setup.
+SANDBOX = ("DynamicUser=yes", "ProtectHome=yes", "PrivateDevices=yes", "CapabilityBoundingSet=",
+           "RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX", "MemoryMax=128M")
+NEWLINE = "\n"
+
 SERVICE = f"""# Written by neighbours.py setup.
 [Unit]
 Description=Ruinborn neighbour %i
@@ -300,12 +337,7 @@ Type=oneshot
 EnvironmentFile={ACCESS}/%i.env
 ExecStart=/usr/bin/python3 -B -u {PROGRAM}/neighbours.py play --scheduled %i
 TimeoutStartSec=30min
-DynamicUser=yes
-ProtectHome=yes
-PrivateDevices=yes
-CapabilityBoundingSet=
-RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
-MemoryMax=128M
+{NEWLINE.join(SANDBOX)}
 """
 
 # The program itself skips the hours in which its style does not play.
@@ -331,9 +363,9 @@ def write_private(path, text):
 def create_account(url, owner, invite, style):
     """The access is stored before the account is created, so it cannot get lost together with an answer."""
     path = ACCESS / f"{style}.env"
-    name = input(f"Name of the {style} neighbour (3 to 16 letters, digits, _): ").strip()
+    name = input(f"Name of the {style} neighbour, Enter for {SUGGESTED_NAMES[style]}: ").strip() or SUGGESTED_NAMES[style]
     if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", name):
-        print("This name is not possible.")
+        print("A name has 3 to 16 characters: A-Z, a-z, 0-9 and _")
         return False
     password = secrets.token_urlsafe(18)
     write_private(path, f"RUINBORN_URL={url}\nRUINBORN_USER={name}\nRUINBORN_PASSWORD={password}\nRUINBORN_OWNER={owner}\n")
@@ -354,6 +386,23 @@ def create_account(url, owner, invite, style):
     return True
 
 
+def known_access():
+    """Server address and owner of an existing installation, so nobody has to type them again."""
+    for path in sorted(ACCESS.glob("*.env")):
+        values = dict(line.split("=", 1) for line in path.read_text().splitlines() if "=" in line)
+        if values.get("RUINBORN_URL") and values.get("RUINBORN_OWNER"):
+            return values["RUINBORN_URL"], values["RUINBORN_OWNER"]
+    return None, None
+
+
+def try_out(style):
+    """Plays one round right now, with the same limits as the service."""
+    limits = [x for limit in (*SANDBOX, f"EnvironmentFile={ACCESS}/{style}.env") for x in ("-p", limit)]
+    print(f"\n== {style}", flush=True)
+    return subprocess.run(["systemd-run", "--wait", "--pipe", "--quiet", "--collect", *limits,
+                           "/usr/bin/python3", "-B", "-u", f"{PROGRAM}/neighbours.py", "play", style, "--rounds", "1"]).returncode == 0
+
+
 def setup():
     if os.geteuid() != 0 or not shutil.which("systemctl"):
         sys.exit("Please run this as root on a Linux system with systemd.")
@@ -364,11 +413,12 @@ def setup():
     ACCESS.mkdir(mode=0o700, exist_ok=True)
     missing = [s for s in STYLES if not (ACCESS / f"{s}.env").exists()]
     if missing:
-        url = r.check_url(input("Server address (https://...): ").strip())
+        url, owner = known_access()
+        url = r.check_url(url or input("Server address (https://...): ").strip())
         print("\n" + r.send(url, "GET", "/api/rules")["text"] + "\n")
         if input("Do you accept these server rules for the new accounts? (yes/no) ").strip().lower() not in ("yes", "y", "ja", "j"):
             sys.exit("Nothing was created.")
-        owner = input("Your own player name, the neighbours keep pace with it: ").strip()
+        owner = owner or input("Your own player name, the neighbours keep pace with it: ").strip()
         if not re.fullmatch(r"[A-Za-z0-9_]{3,16}", owner):
             sys.exit("This is not a player name.")
         invite = getpass.getpass(f"Invite code for {len(missing)} accounts (stays hidden): ").strip()
@@ -389,7 +439,10 @@ def setup():
     (UNITS / "ruinborn-neighbour@.timer").write_text(TIMER)
     subprocess.run(["systemctl", "daemon-reload"], check=True)
     subprocess.run(["systemctl", "enable", "--now", *[f"ruinborn-neighbour@{s}.timer" for s in STYLES]], check=True)
-    print("\nDone. The neighbours log in on their own between 8:00 and 23:00.\nWatch them: journalctl -u 'ruinborn-neighbour@*' -f")
+    failed = [s for s in STYLES if not try_out(s)]
+    if failed:
+        sys.exit(f"\nNOT WORKING: {', '.join(failed)}. The reason is in the lines above.")
+    print(f"\nEVERYTHING WORKS. {len(STYLES)} neighbours log in on their own between 8:00 and 23:00.")
 
 
 def main():

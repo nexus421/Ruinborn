@@ -27,6 +27,7 @@ import uuid
 
 HQ_LEAD = 2         # no HQ upgrade while this many levels ahead of the best other player
 POWER_LEAD = 1.3    # no training above this multiple of the strongest other player's power
+LOGIN_ATTEMPTS = 6
 LOCAL_HOSTS = ("localhost", "127.0.0.1")
 TRAINERS = {"BARRACKS": "INFANTRY", "FACTORY": "VEHICLE", "RANGE": "SHOOTER"}
 RESOURCES = ("FOOD", "WOOD", "STEEL")
@@ -113,7 +114,15 @@ class Game:
 
     def login(self):
         body = {"username": self.user, "password": os.environ["RUINBORN_PASSWORD"].strip()}
-        self.token = send(self.url, "POST", "/api/auth/login", body)["token"]
+        for attempt in range(LOGIN_ATTEMPTS):
+            try:
+                self.token = send(self.url, "POST", "/api/auth/login", body)["token"]
+                break
+            except ApiError as e:
+                # The server allows five logins per minute and address. Several players may share one.
+                if e.status != 429 or attempt == LOGIN_ATTEMPTS - 1:
+                    raise
+                time.sleep(20)
         self.session.unlink(missing_ok=True)
         with os.fdopen(os.open(self.session, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), "w") as f:
             f.write(self.token)

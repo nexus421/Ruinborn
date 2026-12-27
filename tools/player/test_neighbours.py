@@ -82,7 +82,7 @@ class BrakeTest(unittest.TestCase):
             r.measured(FakeGame(state(), [base(3, "Bot", 30, 2, 2)]), state())
 
     def test_hq_stops_at_the_lead_of_the_style(self):
-        for name, highest in (("hunter", 6), ("gatherer", 5), ("easygoing", 3)):
+        for name, highest in (("hunter", 6), ("gatherer", 5), ("easygoing", 3), ("builder", 4), ("nightowl", 5)):
             with self.subTest(name):
                 self.assertTrue(n.hq_allowed(highest - 1, OWNER, n.STYLES[name]))
                 self.assertFalse(n.hq_allowed(highest, OWNER, n.STYLES[name]))
@@ -210,6 +210,11 @@ class MarchTest(unittest.TestCase):
 
 
 class MoveTest(unittest.TestCase):
+    def waits(self, s, owner_at):
+        owner = {**OWNER, "base": base(2, "Marvin", 5, *owner_at)}
+        with contextlib.redirect_stdout(io.StringIO()):
+            return n.settle_nearby(FakeGame(s, [owner["base"]]), BALANCE, owner)
+
     def move(self, s, owner_at, objects=()):
         owner = {**OWNER, "base": base(2, "Marvin", 5, *owner_at)}
         game = FakeGame(s, [owner["base"], *objects])
@@ -226,10 +231,52 @@ class MoveTest(unittest.TestCase):
         (body,) = self.move(state(items=[("RELOCATE", 2)], base=(95, 95)), (50, 40))
         self.assertGreater(n.distance(body, {"x": 50, "y": 50}), BALANCE["map"]["zone2MaxR"])
 
-    def test_who_lives_close_or_is_settled_stays(self):
+    def test_who_lives_close_or_has_no_voucher_stays(self):
         self.assertEqual([], self.move(state(items=[("RELOCATE", 2)], base=(14, 14)), (12, 12)))
-        self.assertEqual([], self.move(state(hq=9, items=[("RELOCATE", 2)], base=(90, 90)), (12, 12)))
         self.assertEqual([], self.move(state(base=(90, 90)), (12, 12)))
+
+    def test_settled_neighbours_only_follow_a_real_move(self):
+        self.assertEqual([], self.move(state(hq=9, items=[("RELOCATE", 1)], base=(12, 32)), (12, 12)))
+        self.assertEqual(1, len(self.move(state(hq=9, items=[("RELOCATE", 1)], base=(90, 90)), (12, 12))))
+
+    def test_marches_come_home_before_the_move(self):
+        far = state(hq=9, items=[("RELOCATE", 1)], base=(90, 90), marches=[{"id": 1}])
+        self.assertEqual([], self.move(far, (12, 12)))
+        self.assertTrue(self.waits(far, (12, 12)))
+        # Nobody waits for a move that is not possible or already done.
+        self.assertFalse(self.waits(state(hq=9, base=(90, 90), marches=[{"id": 1}]), (12, 12)))
+        self.assertFalse(self.waits(state(hq=9, items=[("RELOCATE", 1)], base=(90, 90)), (12, 12)))
+
+    def test_the_land_of_alliances_is_left_out(self):
+        outpost = {"id": 9, "kind": "OUTPOST", "x": 20, "y": 20, "site": 1, "allianceId": 5}
+        (body,) = self.move(state(items=[("RELOCATE", 1)], base=(90, 90)), (20, 21), [outpost])
+        self.assertGreater(n.distance(body, outpost), BALANCE["outposts"]["levels"]["1"]["radius"])
+        (body,) = self.move(state(items=[("RELOCATE", 1)], base=(90, 90)), (20, 21), [{**outpost, "allianceId": None}])
+        self.assertLessEqual(n.distance(body, {"x": 20, "y": 21}), 10)
+
+
+class WanderTest(unittest.TestCase):
+    DAY = 86_400_000
+
+    def spots(self, name, days=3650):
+        return [tuple(n.wander_spot(BALANCE, {"name": name, "serverTime": d * self.DAY}).values()) for d in range(days)]
+
+    def test_a_wanderer_changes_the_place_twice_a_year(self):
+        spots = self.spots("Baumeister")
+        self.assertIn(sum(a != b for a, b in zip(spots, spots[1:])), (20, 21))
+
+    def test_wanderers_move_on_different_days_to_different_places(self):
+        one, two = self.spots("Baumeister", 366), self.spots("Nachteule", 366)
+        self.assertTrue(set(one).isdisjoint(two))
+        days = [{d for d in range(1, 366) if x[d] != x[d - 1]} for x in (one, two)]
+        self.assertTrue(days[0].isdisjoint(days[1]))
+
+    def test_every_place_is_open_to_beginners(self):
+        for x, y in set(self.spots("Baumeister")):
+            self.assertGreater(n.distance({"x": x, "y": y}, {"x": 50, "y": 50}), BALANCE["map"]["zone2MaxR"])
+
+    def test_only_the_two_new_styles_wander(self):
+        self.assertEqual(["builder", "nightowl"], [k for k, s in n.STYLES.items() if s.wanders])
 
 
 class ScheduleTest(unittest.TestCase):
@@ -266,6 +313,27 @@ class PlayTest(unittest.TestCase):
         game.logout.assert_called_once()
 
 
+class LoginTest(unittest.TestCase):
+    def login(self, *answers):
+        access = {"RUINBORN_URL": "https://example.org", "RUINBORN_USER": "a", "RUINBORN_PASSWORD": "b"}
+        with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, access), mock.patch.object(r.tempfile, "gettempdir", return_value=d), \
+                mock.patch.object(r.time, "sleep") as sleep, mock.patch.object(r, "send", side_effect=answers):
+            game = r.Game()
+            game.login()
+        return game.token, sleep.call_count
+
+    def test_the_login_limit_of_the_server_is_waited_for(self):
+        self.assertEqual(("t", 2), self.login(r.ApiError(429, "RATE_LIMITED"), r.ApiError(429, "RATE_LIMITED"), {"token": "t"}))
+
+    def test_a_wrong_password_is_not_repeated(self):
+        with self.assertRaises(r.ApiError):
+            self.login(r.ApiError(401, "UNAUTHORIZED"), {"token": "t"})
+
+    def test_waiting_has_an_end(self):
+        with self.assertRaises(r.ApiError):
+            self.login(*[r.ApiError(429, "RATE_LIMITED")] * 50)
+
+
 class SetupTest(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
@@ -282,38 +350,70 @@ class SetupTest(unittest.TestCase):
             return {"token": "t"}
         return {"text": "rules", "entries": [{"name": "Marvin"}]}
 
-    def setup(self, *answers):
+    def setup(self, *answers, ok=True):
         out = io.StringIO()
         with mock.patch.multiple(n, PROGRAM=self.root / "opt", ACCESS=self.root / "etc", UNITS=self.root / "units"), \
                 mock.patch.object(n.os, "geteuid", return_value=0), mock.patch.object(n.shutil, "which", return_value="x"), \
-                mock.patch.object(n.subprocess, "run") as run, mock.patch.object(n.r, "send", self.server), \
+                mock.patch.object(n.subprocess, "run", return_value=mock.Mock(returncode=0 if ok else 1)) as run, mock.patch.object(n.r, "send", self.server), \
                 mock.patch("builtins.input", side_effect=answers), mock.patch.object(n.getpass, "getpass", return_value="code"), \
                 contextlib.redirect_stdout(out):
             n.setup()
         return out.getvalue(), run
 
-    def test_it_creates_three_private_accounts_and_the_timers(self):
-        out, run = self.setup("https://example.org", "yes", "Marvin", "Anna", "Bert", "Carla")
-        self.assertEqual(["Anna", "Bert", "Carla"], self.registered)
+    NAMES = ("Anna", "Bert", "Carla", "Dora", "Emil")
+
+    def commands(self, run):
+        return [" ".join(map(str, c.args[0])) for c in run.call_args_list]
+
+    def test_it_creates_five_private_accounts_and_the_timers(self):
+        out, run = self.setup("https://example.org", "yes", "Marvin", *self.NAMES)
+        self.assertEqual(list(self.NAMES), self.registered)
         for style in n.STYLES:
             path = self.root / "etc" / f"{style}.env"
             self.assertEqual(0o600, stat.S_IMODE(path.stat().st_mode))
             self.assertIn("RUINBORN_OWNER=Marvin\n", path.read_text())
             password = path.read_text().split("RUINBORN_PASSWORD=")[1].split("\n")[0]
             self.assertNotIn(password, out)
-            self.assertIn(f"ruinborn-neighbour@{style}.timer", run.call_args.args[0])
+            self.assertTrue(any("enable --now" in c and f"ruinborn-neighbour@{style}.timer" in c for c in self.commands(run)))
         self.assertTrue((self.root / "opt" / "ruinborn.py").is_file())
 
+    def test_every_neighbour_is_tried_with_the_limits_of_the_service(self):
+        out, run = self.setup("https://example.org", "yes", "Marvin", *self.NAMES)
+        trials = [c for c in self.commands(run) if c.startswith("systemd-run")]
+        self.assertEqual(len(n.STYLES), len(trials))
+        for limit in n.SANDBOX:
+            self.assertIn(limit, trials[0])
+            self.assertIn(limit, n.SERVICE)
+        self.assertIn("EVERYTHING WORKS", out)
+
+    def test_a_failed_trial_is_reported(self):
+        with self.assertRaises(SystemExit) as e:
+            self.setup("https://example.org", "yes", "Marvin", *self.NAMES, ok=False)
+        self.assertIn("hunter", str(e.exception))
+
+    def test_new_styles_join_an_existing_installation(self):
+        self.setup("https://example.org", "yes", "Marvin", *self.NAMES)
+        before = (self.root / "etc" / "hunter.env").read_text()
+        for style in ("builder", "nightowl"):
+            (self.root / "etc" / f"{style}.env").unlink()
+        self.registered.clear()
+        # Address and owner are known, an empty answer takes the suggested name.
+        self.setup("yes", "", "Eule")
+        self.assertEqual(["Baumeister", "Eule"], self.registered)
+        self.assertIn("RUINBORN_URL=https://example.org\nRUINBORN_USER=Baumeister\n", (self.root / "etc" / "builder.env").read_text())
+        self.assertIn("RUINBORN_OWNER=Marvin\n", (self.root / "etc" / "builder.env").read_text())
+        self.assertEqual(before, (self.root / "etc" / "hunter.env").read_text())
+
     def test_running_it_again_only_updates_the_program(self):
-        self.setup("https://example.org", "yes", "Marvin", "Anna", "Bert", "Carla")
+        self.setup("https://example.org", "yes", "Marvin", *self.NAMES)
         before = (self.root / "etc" / "hunter.env").read_text()
         self.setup()
-        self.assertEqual(3, len(self.registered))
+        self.assertEqual(5, len(self.registered))
         self.assertEqual(before, (self.root / "etc" / "hunter.env").read_text())
 
     def test_a_refused_name_can_be_tried_again(self):
         self.refuse["Max"] = r.ApiError(409, "NAME_TAKEN: taken")
-        self.setup("https://example.org", "yes", "Marvin", "Max", "a b", "Anna", "Bert", "Carla")
+        self.setup("https://example.org", "yes", "Marvin", "Max", "a b", *self.NAMES)
         self.assertIn("RUINBORN_USER=Anna\n", (self.root / "etc" / "hunter.env").read_text())
 
     def test_a_lost_answer_keeps_the_access(self):
