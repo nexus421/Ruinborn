@@ -326,9 +326,9 @@ class QueueDialog(game: RuinbornGame, private val kind: QueueKind) : GameDialog(
 /** Card of an own march with remaining time. Tapping opens the actions. */
 private fun GameDialog.marchCard(m: MarchDto) = ui.tapRow { MarchActionDialog(game, m.id).show(stage) }.apply {
     val server = game.client.api.serverTime
-    add(ui.icon(marchIcon(m), 56f)).size(56f).padRight(16f)
+    add(ui.icon(marchIcon(m, state.map), 56f)).size(56f).padRight(16f)
     val col = Table()
-    col.add(ui.label(marchTitle(m), "bold", wrap = true)).growX().row()
+    col.add(ui.label(marchTitle(m, state.map), "bold", wrap = true)).growX().row()
     col.add(ui.label(tr("march.details", Fmt.num(m.troopCount), m.heroId?.label() ?: "–"), "muted", wrap = true)).growX()
     add(col).growX()
     val until = if (m.state == MarchState.GATHERING) m.gatherEndAt else if (m.state == MarchState.OUTBOUND || m.state == MarchState.RETURNING) m.arriveAt else null

@@ -801,7 +801,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
 - „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
 - Jeder Hinweis öffnet genau das, was er ankündigt: Aufgaben und Erfolge den Tab mit der abholbaren Belohnung, die Zahl an „Allianz“ den Tab „Geschenke“, ohne offene Geschenke den Tab „Hilfe“.
-- Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf.
+- Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf. Bei Sammelmärschen steht dort die Ressource, auf dem Hinweg („Holz sammeln“) wie auf dem Feld („Sammelt Holz“).
 - Aktionen, die länger als 1 h dauern oder sich gegen Spieler richten, fordern eine Bestätigung.
 
 **BaseScreen**
@@ -1580,7 +1580,7 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 7 | Rundengrenze 500 statt 20, damit bei hohen Truppenstufen nicht immer der Verteidiger gewinnt (E-75). |
 | 12, 15, 17 | Verhalten bei Verbindungsabbrüchen genauer festgelegt (E-76). |
 
-**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-85)
+**Änderungen vom 26.12.2026: Rückmeldungen zu 0.2.0** (E-77 bis E-86)
 
 | Abschnitt | Änderung |
 | --- | --- |
@@ -1593,3 +1593,4 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 12 | Die Nacht dauert volle zwölf Stunden, es wird erst ab 8:00 hell (E-83). |
 | 12 | Hinweise öffnen den Tab, um den es geht (E-84). |
 | 5, 12 | Handbücher einzeln oder alle auf einmal geben (E-85). |
+| 12 | Sammelmärsche zeigen, was sie sammeln (E-86). |

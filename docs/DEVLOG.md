@@ -498,6 +498,7 @@ Pictures are still not compared. A drawing mistake on the base or the map only s
 - "1 abholen" opened two dialogs, the wrong one in front. The tasks in the menu always opened the daily ones, and the number at
   the alliance always led to the overview. Now every hint opens its tab (E-84). `NewsTargetTest` taps all of them.
 - Handbooks can be given one by one or all together (E-85). Before, the button gave one but read as if it gave all.
+- Gathering marches name the resource and show its icon (E-86).
 
 ## Open items (after the v1 scope of this stage)
 

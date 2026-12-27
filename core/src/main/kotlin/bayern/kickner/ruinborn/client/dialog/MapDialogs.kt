@@ -567,7 +567,7 @@ class MarchActionDialog(game: RuinbornGame, private val marchId: Long) : GameDia
             hint(tr("march.gone")); return
         }
         titleLabel.setText(m.kind.label())
-        content.add(ui.entry(ui.icon(marchIcon(m)), marchTitle(m), tr("march.details", Fmt.num(m.troopCount), m.heroId?.label() ?: "–"))).row()
+        content.add(ui.entry(ui.icon(marchIcon(m, state.map)), marchTitle(m, state.map), tr("march.details", Fmt.num(m.troopCount), m.heroId?.label() ?: "–"))).row()
         val until = if (m.state == MarchState.GATHERING) m.gatherEndAt else if (m.state == MarchState.OUTBOUND || m.state == MarchState.RETURNING) m.arriveAt else null
         if (until != null) {
             val left = ui.label("", "large")

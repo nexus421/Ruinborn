@@ -12,12 +12,14 @@ import bayern.kickner.ruinborn.client.dialog.QueueDialog
 import bayern.kickner.ruinborn.client.dialog.ShieldDialog
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.state.GameState
+import bayern.kickner.ruinborn.client.state.MapData
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.TimerDto
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.ItemId
+import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.Gdx
@@ -39,18 +41,22 @@ fun timerTitle(t: TimerDto): String = when (t.kind) {
     TimerKind.HEAL -> tr("timer.heal", Fmt.num(t.units.sumOf { it.count }))
 }
 
-fun marchTitle(m: MarchDto): String = when (m.state) {
-    MarchState.GATHERING -> tr("march.state.GATHERING")
+fun marchTitle(m: MarchDto, map: MapData): String = when (m.state) {
+    MarchState.GATHERING -> m.gathers(map)?.let { tr("march.gathers", it.label()) } ?: tr("march.state.GATHERING")
     MarchState.STATIONED -> if (m.kind == MarchKind.GARRISON) withTarget(m) else tr("march.state.STATIONED")
     MarchState.WAITING -> tr("march.state.WAITING")
     MarchState.RETURNING -> tr("march.state.RETURNING")
-    MarchState.OUTBOUND -> withTarget(m)
+    MarchState.OUTBOUND -> withTarget(m, m.gathers(map)?.let { tr("march.gather", it.label()) } ?: m.kind.label())
 }
 
-private fun withTarget(m: MarchDto) = "${m.kind.label()} (${m.toX}, ${m.toY})"
+private fun withTarget(m: MarchDto, title: String = m.kind.label()) = "$title (${m.toX}, ${m.toY})"
 
-fun marchIcon(m: MarchDto): IconSprite = when (m.kind) {
-    MarchKind.GATHER -> IconSprite.CRATE
+/** What a march gathers or is going to gather (E-86), `null` for other marches and if the map does not show the field. */
+private fun MarchDto.gathers(map: MapData): Resource? =
+    if (kind == MarchKind.GATHER && state != MarchState.RETURNING) map.byTile[toX to toY]?.resType else null
+
+fun marchIcon(m: MarchDto, map: MapData): IconSprite = when (m.kind) {
+    MarchKind.GATHER -> m.gathers(map)?.let { resourceSprite(it) } ?: IconSprite.CRATE
     MarchKind.SCOUT -> IconSprite.SCOUT
     MarchKind.REINFORCE, MarchKind.GARRISON -> IconSprite.SHIELD
     MarchKind.ATTACK, MarchKind.RALLY -> IconSprite.SWORD
