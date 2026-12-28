@@ -65,7 +65,7 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
 
     override fun prepareWorld() {
         val s = game.client.state
-        s.rules?.let { renderer.prepare(batch, camera, s, it, time, night()) }
+        s.rules?.let { renderer.prepare(batch, camera, s, it, game.client.api.serverTime.now(), time, night()) }
     }
 
     override fun renderWorld() {
@@ -75,12 +75,16 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
     }
 
     override fun onTap(sx: Float, sy: Float) {
-        val (x, y) = renderer.tileAt(sx, sy)
-        val map = game.client.state.map
+        val s = game.client.state
+        val (x, y) = renderer.tapped(sx, sy, s)
+        val map = s.map
         if (x !in 0 until map.width || y !in 0 until map.height) return
         selected = x to y
         TileInfoDialog(game, x, y).apply { onClosed = { selected = null } }.show(stage)
     }
+
+    /** Also called for the hidden screen, its light stays on the graphics card otherwise. */
+    fun releaseLight() = renderer.pause()
 
     override fun clampCamera() {
         val m = game.client.state.map

@@ -8,6 +8,7 @@ import bayern.kickner.ruinborn.client.ui.DialogSpace
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.TAP
 import bayern.kickner.ruinborn.client.ui.Ui
+import bayern.kickner.ruinborn.client.ui.live
 import bayern.kickner.ruinborn.client.ui.tr
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.g2d.Batch
@@ -17,6 +18,7 @@ import com.badlogic.gdx.scenes.scene2d.InputEvent
 import com.badlogic.gdx.scenes.scene2d.InputListener
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.ui.Container
+import com.badlogic.gdx.scenes.scene2d.ui.Label
 import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.TextField
@@ -103,6 +105,12 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
     protected fun pill(text: String?) {
         pill.actor = text?.let { ui.pill(it) }
         pill.invalidateHierarchy()
+    }
+
+    /** The same for a text that changes on its own, e.g. a countdown. */
+    protected fun livePill(text: () -> String?) {
+        pill(text())
+        pill.actor?.let { shown -> shown.live { text()?.let { t -> ((shown as Container<*>).actor as Label).setText(t) } } }
     }
 
     /** A text field and the text it had before the player typed. */

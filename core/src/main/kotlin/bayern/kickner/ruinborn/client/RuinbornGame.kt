@@ -226,6 +226,8 @@ class RuinbornGame(
     /** Back from the background (Android): the connection may have dropped silently, so reload state and map. */
     override fun pause() {
         super.pause()
+        baseRenderer.pause()
+        mapScreen().releaseLight()
         client.pause()
     }
 

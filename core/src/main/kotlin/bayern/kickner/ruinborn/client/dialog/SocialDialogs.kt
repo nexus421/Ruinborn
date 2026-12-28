@@ -559,7 +559,7 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
         content.add(ui.label(text, "bold", wrap = true)).row()
         if (r.lastHit.not()) return
         val trophy = if (r.trophy) tr("report.bossTrophy", state.rules?.let { bonusText(it.balance.boss.trophy) } ?: "") else tr("report.bossNoTrophy")
-        content.add(ui.entry(ui.icon(IconSprite.TROPHY), tr("report.bossLastHit"), trophy, background = ui.theme.cardGold, titleStyle = "accent", textStyle = "small")).row()
+        content.add(ui.entry(ui.icon(IconSprite.SKULL), tr("report.bossLastHit"), trophy, background = ui.theme.cardGold, titleStyle = "accent", textStyle = "small")).row()
     }
 
     private fun itemList(items: List<ItemCount>) = items.joinToString(", ") { tr("item.count", it.item.label(), it.count) }

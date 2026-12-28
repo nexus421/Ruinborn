@@ -125,3 +125,6 @@ fun latestChat(existing: List<ChatMessageDto>, newest: List<ChatMessageDto>): Li
 /** Merges chat history: append new messages, replace deletions, sort by ID. Older messages the player has loaded stay. */
 fun mergeChat(existing: List<ChatMessageDto>, incoming: List<ChatMessageDto>, keep: Int = maxOf(200, existing.size)): List<ChatMessageDto> =
     (existing.associateBy { it.id } + incoming.associateBy { it.id }).values.sortedBy { it.id }.takeLast(keep)
+
+/** Battles that are still shown. Older ones stay in the list until the next one begins. */
+fun GameState.runningBattles(now: Long): List<BattleFlash> = battles.filter { now < it.until }

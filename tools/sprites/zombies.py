@@ -141,10 +141,11 @@ def figure(sc, name, pose):
                             sc.beam((x, 0, -15.8), (x, 0, -7.8), .7, .7, (190, 190, 186))
 
 
-def skull(sc):
-    """Trophy beside the base of whoever beat the last boss: its skull with horns and crown on a pole."""
-    sc.prism(0, 0, 0, 26, 1.8, (108, 76, 50), n=6)
-    sc.box(-1.4, -9, 20, 1.4, 9, 22.4, (128, 92, 60))
+def skull(sc, pole=True):
+    """Trophy beside the base of whoever beat the last boss: its skull with horns and crown on a pole. As an icon it has none."""
+    if pole:
+        sc.prism(0, 0, 0, 26, 1.8, (108, 76, 50), n=6)
+        sc.box(-1.4, -9, 20, 1.4, 9, 22.4, (128, 92, 60))
     with sc.push(T(0, 0, 25) @ Rz(45) @ S(1.55)):
         sc.box(-4.2, -4.2, 2, 4.2, 4.2, 10, BONE)
         sc.box(1.0, -2.9, -0.6, 4.6, 2.9, 2, shade(BONE, 0.88))

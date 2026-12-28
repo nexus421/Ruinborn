@@ -21,6 +21,7 @@ import bayern.kickner.ruinborn.client.render.gfx.drawUnit
 import bayern.kickner.ruinborn.client.state.BattleFlash
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.MapData
+import bayern.kickner.ruinborn.client.state.runningBattles
 import bayern.kickner.ruinborn.client.state.territory
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.bossPercent
@@ -121,7 +122,12 @@ class MapRenderer(private val assets: Assets) : Disposable {
     private var sideFrom = 0
     private var sideTo = 0
 
-    fun tileAt(sx: Float, sy: Float): Pair<Int, Int> = floor(Iso.worldX(sx, sy)).toInt() to floor(Iso.worldY(sx, sy)).toInt()
+    private fun tileAt(sx: Float, sy: Float): Pair<Int, Int> = floor(Iso.worldX(sx, sy)).toInt() to floor(Iso.worldY(sx, sy)).toInt()
+
+    /** The tile a tap means: labels are on top of everything, then come the figures and last the ground. */
+    fun tapped(sx: Float, sy: Float, s: GameState): Pair<Int, Int> = labels.plates.lastOrNull { it.covers(sx, sy) }?.tile
+        ?: s.rules?.let { s.map.objects.values.figureAt(sx, sy, it) }?.let { it.x to it.y }
+        ?: tileAt(sx, sy)
 
     /** Someone who moves or fights, drawn between the fixed things of the map. */
     private class Figure(val unit: UnitSprite, val action: UnitAction, val dir: Dir, val x: Float, val y: Float, val time: Float) {
@@ -182,7 +188,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
     }
 
     /** Before the batch of the scene starts: paints the light. */
-    fun prepare(batch: Batch, cam: OrthographicCamera, s: GameState, rules: Rules, time: Float, night: Float) {
+    fun prepare(batch: Batch, cam: OrthographicCamera, s: GameState, rules: Rules, now: Long, time: Float, night: Float) {
         load(s, rules)
         look(cam)
         light.prepare(batch, cam, night, DAY, NIGHT) {
@@ -193,16 +199,24 @@ class MapRenderer(private val assets: Assets) : Disposable {
                 when (o?.kind) {
                     MapObjectKind.BASE -> light.spot(batch, Glow.WINDOW, x, y + 20f, 170f, 1.5f)
                     MapObjectKind.OUTPOST -> light.spot(batch, if (o.allianceId == null) Glow.RED else Glow.LAMP, x, y + 20f, 210f)
-                    MapObjectKind.BOSS -> light.spot(batch, Glow.FIRE, x, y + 60f, 260f, 0.9f + 0.1f * sin(time * 3f))
+                    MapObjectKind.BOSS -> bossLight(batch, x, y, time)
                     MapObjectKind.NEST -> light.spot(batch, Glow.RED, x, y, 130f, 0.7f + 0.3f * sin(time * 2.2f + tx))
                     else -> if (covers(tx, ty).not()) scatter.each(tx, ty) { kind, _, _, _ ->
                         if (KINDS[kind] == null) light.spot(batch, Glow.FIRE, x, y, 190f, 0.85f + 0.15f * sin(time * 7f + tx * 5f))
                     }
                 }
             }
-            s.battles.forEach { b -> light.spot(batch, Glow.FIRE, Iso.screenX(b.event.x + 0.5f, b.event.y + 0.5f), Iso.screenY(b.event.x + 0.5f, b.event.y + 0.5f), 200f) }
+            s.runningBattles(now).forEach { b ->
+                val x = Iso.screenX(b.event.x + 0.5f, b.event.y + 0.5f)
+                val y = Iso.screenY(b.event.x + 0.5f, b.event.y + 0.5f)
+                light.spot(batch, Glow.FIRE, x, y, 200f)
+                // After the last hit it is gone from the map already, but the fight is still shown.
+                if (b.event.targetKind == MapObjectKind.BOSS && objectAt(b.event.x, b.event.y) == null) bossLight(batch, x, y, time)
+            }
         }
     }
+
+    private fun bossLight(batch: Batch, x: Float, y: Float, time: Float) = light.spot(batch, Glow.FIRE, x, y + 60f, 260f, 0.9f + 0.1f * sin(time * 3f))
 
     private fun covers(tx: Int, ty: Int): Boolean {
         val x = tx + BORDER
@@ -218,7 +232,8 @@ class MapRenderer(private val assets: Assets) : Disposable {
         look(cam)
         threats.update(p, rules, p.bonuses(rules))
         labels.scale = (LABEL * cam.zoom).coerceIn(0.65f, 2.7f)
-        val battles = s.battles.filter { now < it.until }
+        labels.plates.clear()
+        val battles = s.runningBattles(now)
         val alarm = p.incoming.map { it.marchId }.toSet()
 
         ground(batch, cam)
@@ -269,7 +284,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         battles.forEach { b ->
             val x = Iso.screenX(b.event.x + 0.5f, b.event.y + 0.5f)
             val y = Iso.screenY(b.event.x + 0.5f, b.event.y + 0.5f)
-            labels.disc(batch, x, y + 66f + 14f * labels.scale, SWORD_RED, SWORD_LINE, IconSprite.SWORD, 1f + 0.08f * sin(time * 9f))
+            labels.disc(batch, x, y + battleBadgeY(b.event.targetKind, labels.scale), SWORD_RED, SWORD_LINE, IconSprite.SWORD, 1f + 0.08f * sin(time * 9f))
         }
         walking.forEach { m -> if (m.playerId == me || m.id in alarm) countdown(batch, m, now, if (m.playerId == me) OWN else ENEMY) }
     }
@@ -351,8 +366,10 @@ class MapRenderer(private val assets: Assets) : Disposable {
         val x = Iso.screenX(b.x + 0.5f, b.y + 0.5f)
         val y = Iso.screenY(b.x + 0.5f, b.y + 0.5f)
         if (visible(b.x, b.y).not()) return
-        if (b.isHere) labels.boss(batch, x, y + BOSS_HEIGHT + 20f * labels.scale, tr("map.boss", bossPercent(b.leftShare), Fmt.countdown(b.endsAt - now)), b.leftShare.toFloat())
+        labels.tile = b.x to b.y
+        if (b.isHere) labels.boss(batch, x, y + bossBarY(labels.scale), tr("map.boss", bossPercent(b.leftShare), Fmt.countdown(b.endsAt - now)), b.leftShare.toFloat())
         else labels.pill(batch, x, y + 24f, tr("map.bossPlanned", Fmt.time(b.startsAt)), Labels.GOLD, 18f)
+        labels.tile = null
     }
 
     private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, time: Float, fights: Boolean = false) {
@@ -361,20 +378,20 @@ class MapRenderer(private val assets: Assets) : Disposable {
         when (o.kind) {
             MapObjectKind.BASE -> {
                 batch.color = SpriteMap.skinTint(o.skin)
-                batch.drawAt(sprites, BuildingSprite.MAPBASE.at(o.hq), x, y, size = 0.62f)
+                batch.drawAt(sprites, BuildingSprite.MAPBASE.at(o.hq), x, y, size = BASE_SIZE)
                 batch.color = Color.WHITE
                 if (o.trophy) batch.drawAt(sprites, DecoSprite.TROPHY.def, x + 98f, y - 8f, size = 1.25f)
             }
             MapObjectKind.BOSS -> boss(batch, o.x, o.y, time, fights)
             MapObjectKind.OUTPOST -> {
-                batch.drawAt(sprites, SpriteMap.outpost(rules.outpostSite(o.site) ?: return).def, x, y, time, 0.78f)
+                batch.drawAt(sprites, SpriteMap.outpost(rules.outpostSite(o.site) ?: return).def, x, y, time, OUTPOST_SIZE)
                 if (o.allianceId == null) {
                     batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, o.x + 1.15f, o.y + 0.75f, time + o.id)
                     batch.drawUnit(sprites, UnitSprite.BRUTE, UnitAction.IDLE, Dir.SE, o.x + 0.8f, o.y + 1.15f, time + o.id * 0.7f)
                 }
             }
             MapObjectKind.NEST -> {
-                batch.drawAt(sprites, BuildingSprite.NEST.def, x, y, time, 0.62f)
+                batch.drawAt(sprites, BuildingSprite.NEST.def, x, y, time, NEST_SIZE)
             }
             MapObjectKind.FIELD -> batch.drawAt(sprites, SpriteMap.field(o.resType ?: return).at(o.level), x, y, time)
             MapObjectKind.ZOMBIE -> {
@@ -492,6 +509,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         // Small labels never overlap, so all shapes first and then all texts: that saves many texture changes.
         if (near) {
             eachObject { o ->
+                labels.tile = o.x to o.y
                 val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
                 val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - 27f * max(1f, z * 0.8f)
                 when (o.kind) {
@@ -505,6 +523,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
                 }
             }
             eachObject { o ->
+                labels.tile = o.x to o.y
                 val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
                 val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - 27f * max(1f, z * 0.8f)
                 when (o.kind) {
@@ -515,6 +534,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
             }
         }
         eachObject { o ->
+            labels.tile = o.x to o.y
             val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
             val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
             when (o.kind) {
@@ -533,10 +553,14 @@ class MapRenderer(private val assets: Assets) : Disposable {
                 else -> {}
             }
         }
+        labels.tile = null
     }
 
     /** March that works on a field. */
     private fun objectOwner(o: MapObjectDto): MarchDto? = o.occupiedByMarchId?.let { map?.marches?.get(it) }
+
+    /** The app goes to the background: nothing on the graphics card may be left that libGDX would have to rebuild, see [LightMap]. */
+    fun pause() = light.dispose()
 
     override fun dispose() = light.dispose()
 
@@ -550,9 +574,6 @@ class MapRenderer(private val assets: Assets) : Disposable {
         const val DETAIL_UNTIL = 1.7f
         const val SMALL_LABELS_UNTIL = 1.75f
         const val LABEL = 1.25f
-
-        /** From the feet of the boss to its horns, in units. */
-        const val BOSS_HEIGHT = 160f
 
         val DAY = Color(0.94f, 0.925f, 0.886f, 1f)
         val NIGHT = Color(0.33f, 0.37f, 0.525f, 1f)

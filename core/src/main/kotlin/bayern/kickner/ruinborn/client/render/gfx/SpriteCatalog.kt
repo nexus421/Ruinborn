@@ -311,6 +311,7 @@ enum class IconSprite(val def: SpriteDef) {
     GIFT(SpriteDef("icon/gift", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     STAR(SpriteDef("icon/star", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     TROPHY(SpriteDef("icon/trophy", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
+    SKULL(SpriteDef("icon/skull", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     TASK(SpriteDef("icon/task", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     MAP(SpriteDef("icon/map", 1, 1.0f, false, 128, 128, 64, 64, 2f)),
     BASE(SpriteDef("icon/base", 1, 1.0f, false, 128, 128, 64, 64, 2f)),

@@ -2087,6 +2087,18 @@
       "scale": 2
     },
     {
+      "name": "skull",
+      "region": "icon/skull",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 128,
+      "h": 128,
+      "ax": 64,
+      "ay": 64,
+      "scale": 2
+    },
+    {
       "name": "task",
       "region": "icon/task",
       "frames": 1,

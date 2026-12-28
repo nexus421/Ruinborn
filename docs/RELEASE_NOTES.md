@@ -43,6 +43,13 @@ read the new zombie values and stop before they send marches.
 **Better to use**
 
 - Before every attack the march dialog says whether the hospital has enough room, and how many units could die if not.
+- The march dialog notices when its target is gone or somebody else has reached the field first.
+
+**Fixed**
+
+- A tap on the roof or the name of a base, a zombie or an outpost opens it, no longer the free tile behind or in front of it.
+- At night the light of a battle on the map goes out when the battle is over.
+- On Android the app could freeze at night when the phone took its graphics memory away in the background.
 
 ## 0.4.0
 

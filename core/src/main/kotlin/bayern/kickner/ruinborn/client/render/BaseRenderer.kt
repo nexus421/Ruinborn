@@ -404,6 +404,9 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         return if (nearGate || layout.wallDistance(wx, wy) < WALL_TAP) Plot.MAUER else null
     }
 
+    /** The app goes to the background, see [LightMap]. */
+    fun pause() = light.dispose()
+
     override fun dispose() {
         light.dispose()
         atlas.dispose()

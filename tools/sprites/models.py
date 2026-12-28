@@ -1044,6 +1044,8 @@ def _icon_body(sc, name):  # noqa: F811 (extends the base set with Ruinborn icon
         sc.box(-8, -8, 0, 8, 8, 4, P["wood_dk"])
         sc.prism(0, 0, 4, 12, 2.5, P["yellow"], n=10)
         sc.prism(0, 0, 12, 28, 5, P["yellow"], n=12, r_top=10)
+    elif name == "skull":
+        zombies.skull(sc, pole=False)
     elif name == "task":
         sc.box(-10, -13, 0, 10, 13, 2, P["wood"], top=P["wood_lt"])
         sc.box(-8, -11, 2, 8, 11, 2.6, P["white"], top=P["white"])
@@ -1085,5 +1087,5 @@ def _icon_body(sc, name):  # noqa: F811 (extends the base set with Ruinborn icon
 
 
 ICONS += ["shield", "crate", "book", "relocate", "sword", "clock", "scout", "chat", "report", "alliance", "gear",
-          "lock", "research", "hospital", "gift", "star", "trophy", "task", "map", "base", "troops", "help", "power", "siren",
+          "lock", "research", "hospital", "gift", "star", "trophy", "skull", "task", "map", "base", "troops", "help", "power", "siren",
           "hero_rhea", "hero_viktor", "hero_kaya", "hero_brock", "hero_nova", "hero_hermes", "hero_zeus"]

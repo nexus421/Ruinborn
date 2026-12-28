@@ -30,6 +30,16 @@ class Labels(private val assets: Assets) {
 
     var scale = 1f
 
+    /** The tile whose labels are being drawn, `null` for labels that belong to none, e.g. the time of a march. */
+    var tile: Pair<Int, Int>? = null
+
+    /** The labels of tiles in this frame, so that a tap on a name finds its tile. The last one is on top. */
+    val plates = ArrayList<Plate>()
+
+    private fun remember(x: Float, y: Float, w: Float, h: Float) {
+        tile?.let { plates += Plate(it, x, y, w / 2, h / 2) }
+    }
+
     fun width(text: String, size: Float): Float {
         font.data.setScale(size * scale / EM * Assets.FONT_SCALE)
         glyph.setText(font, text)
@@ -64,6 +74,7 @@ class Labels(private val assets: Assets) {
 
     /** Rounded background with its middle at (x, y). [w] and [h] are already scaled. */
     fun plate(batch: Batch, x: Float, y: Float, w: Float, h: Float, line: Color, fill: Color = DARK, lineWidth: Float = 1.8f) {
+        remember(x, y, w, h)
         val e = lineWidth * scale
         capsule(batch, x, y, w + e * 2, h + e * 2, line)
         capsule(batch, x, y, w, h, fill)
@@ -85,7 +96,7 @@ class Labels(private val assets: Assets) {
 
     /** The bar over the boss: red is what is left of it. */
     fun boss(batch: Batch, x: Float, y: Float, text: String, fraction: Float) {
-        val h = 28f * scale
+        val h = BOSS_BAR * scale
         val w = maxOf(190f * scale, width(text, 18f) + 30f * scale)
         plate(batch, x, y, w, h, GOLD, DARK_RED)
         filling(batch, x, y, w, h, fraction, BOSS_RED)
@@ -118,6 +129,7 @@ class Labels(private val assets: Assets) {
     }
 
     fun hexShape(batch: Batch, x: Float, y: Float, line: Color, fill: Color = DARK) {
+        remember(x, y, hex.regionWidth * scale / 2, hex.regionHeight * scale / 2)
         batch.color = fill
         batch.drawCentered(hex, x, y, scale / 2)
         batch.color = line

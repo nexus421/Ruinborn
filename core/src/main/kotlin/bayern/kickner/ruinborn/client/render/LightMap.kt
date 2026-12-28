@@ -22,6 +22,9 @@ enum class Glow(r: Int, g: Int, b: Int, val strength: Float) {
 /**
  * Light of the night: a small picture of the visible area that starts with the dark color of the night, gets bright spots where lamps
  * and fires are, and is multiplied over the scene. During the day one plain color is enough, that costs almost nothing.
+ *
+ * [dispose] it when the app pauses, the next frame makes a new picture. If Android throws away the graphics context in the meantime, libGDX
+ * rebuilds all frame buffers in `GLFrameBuffer.invalidateAllFrameBuffers`. Every rebuilt one joins the list it walks through, so that never ends.
  */
 class LightMap(private val glow: AtlasRegion, private val white: TextureRegion) : Disposable {
     private var buffer: FrameBuffer? = null

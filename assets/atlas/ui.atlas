@@ -13,7 +13,7 @@ check
   index: 0
 chevron
   rotate: false
-  xy: 1296, 496
+  xy: 1884, 1592
   size: 64, 64
   orig: 64, 64
   offset: 0, 0
@@ -333,58 +333,65 @@ icon/siren
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/speedup
+icon/skull
   rotate: false
   xy: 1312, 960
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/star
+icon/speedup
   rotate: false
   xy: 1180, 900
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/steel
+icon/star
   rotate: false
   xy: 1164, 768
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/sword
+icon/steel
   rotate: false
   xy: 1164, 636
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/task
+icon/sword
   rotate: false
   xy: 1164, 504
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/troops
+icon/task
   rotate: false
   xy: 1312, 828
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/trophy
+icon/troops
   rotate: false
   xy: 1296, 696
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
-icon/wood
+icon/trophy
   rotate: false
   xy: 1296, 564
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: 0
+icon/wood
+  rotate: false
+  xy: 1296, 432
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
@@ -405,7 +412,7 @@ trample
   index: 0
 up
   rotate: false
-  xy: 1364, 496
+  xy: 1884, 1524
   size: 64, 64
   orig: 64, 64
   offset: 0, 0

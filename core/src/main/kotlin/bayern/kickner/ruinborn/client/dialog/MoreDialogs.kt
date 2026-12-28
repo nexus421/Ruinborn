@@ -194,7 +194,7 @@ class GuideDialog(game: RuinbornGame, private var tab: String = "basics") : Game
     private companion object {
         val BASICS = listOf(
             IconSprite.BASE to "build", IconSprite.FOOD to "resources", IconSprite.TROOPS to "troops", IconSprite.SWORD to "zombies", IconSprite.CRATE to "gather",
-            IconSprite.HERO_RHEA to "heroes", IconSprite.ALLIANCE to "alliance", IconSprite.SHIELD to "shield", IconSprite.RELOCATE to "relocate", IconSprite.STAR to "outposts", IconSprite.TROPHY to "boss",
+            IconSprite.HERO_RHEA to "heroes", IconSprite.ALLIANCE to "alliance", IconSprite.SHIELD to "shield", IconSprite.RELOCATE to "relocate", IconSprite.STAR to "outposts", IconSprite.SKULL to "boss",
         )
     }
 }

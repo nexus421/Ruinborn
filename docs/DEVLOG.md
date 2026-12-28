@@ -592,6 +592,11 @@ Plan and design: `docs/superpowers/plans/2026-12-28-map-boss.md` and `docs/super
 - Simulation of 60 days: normal player HQ 10/15/20 on day 7/15/26, all targets met. The bots do not fight the boss.
 - `longrun.py`: HQ 100 after 5.3 instead of 5.1 years for the normal player. Groups of the same strength give up to 40 % less loot between
   HQ 44 and 70, at level 30 it is the same as before.
+- Found in the Android emulator and fixed, `BossOnThePhoneTest`: a tap on the figure of the boss opened the tile behind it (the same for roofs,
+  heads and names of everything else), an open march dialog did not notice that its target was gone, and the badge of a battle covered the
+  face of the boss. At night the light of a battle stayed until the next battle.
+- Older and also fixed: libGDX 1.14.2 never ends rebuilding frame buffers (`GLFrameBuffer.invalidateAllFrameBuffers`) after Android has
+  thrown away the graphics context. The light of the night is the only frame buffer, so the app frees it whenever it pauses.
 
 ## Open items (after the v1 scope of this stage)
 
