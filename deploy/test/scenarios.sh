@@ -186,6 +186,7 @@ elif [ "$mode" = recover ]; then
     # the real systemctl refuses to stop a unit that does not exist.
     mkdir -p /tmp/nospace
     printf '#!/bin/sh\ncase "$*" in *ruinborn-server.jar.new*) exit 1 ;; esac\nexec /usr/bin/install "$@"\n' > /tmp/nospace/install
+    # shellcheck disable=SC2016 # the generated script expands them, not this one
     printf '#!/bin/sh\nif [ "$1" = stop ] && [ ! -f /etc/systemd/system/ruinborn.service ]; then exit 5; fi\nexec %s "$@"\n' "$(command -v systemctl)" > /tmp/nospace/systemctl
     chmod -R a+rx /tmp/nospace
     if PATH=/tmp/nospace:$PATH inst v1.0.0 --public-url https://ruinborn.test --admin anna >/dev/null 2>&1; then die "failed first install reported success"; fi
@@ -230,6 +231,7 @@ elif [ "$mode" = recover ]; then
     # The database cannot be copied back: an empty world must not start in its place. runuser sets its own PATH, so the
     # failing cp is simulated one step earlier.
     mkdir -p /tmp/failing
+    # shellcheck disable=SC2016 # the generated script expands them, not this one
     printf '#!/bin/sh\nfor last; do :; done\n[ "$4 $last" = "cp %s" ] && exit 1\nexec %s "$@"\n' "$data/ruinborn.db" "$(command -v runuser)" > /tmp/failing/runuser
     chmod -R a+rx /tmp/failing
     if out=$(PATH=/tmp/failing:$PATH inst v1.0.3 2>&1); then die "failed restore reported success"; fi
