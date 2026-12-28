@@ -19,6 +19,22 @@ fun strongest(available: List<TroopCount>, size: Long): List<TroopCount> {
     }
 }
 
+/**
+ * The smallest army for which [enough] holds, chosen like [strongest], or `null` if not even the biggest one is enough. More of the same
+ * troops never makes a fight worse, so it can halve its way to the limit.
+ */
+fun recommended(available: List<TroopCount>, size: Long, enough: (List<TroopCount>) -> Boolean): List<TroopCount>? {
+    val most = strongest(available, size).sumOf { it.count.toLong() }
+    if (most == 0L || enough(strongest(available, most)).not()) return null
+    var low = 1L
+    var high = most
+    while (low < high) {
+        val middle = (low + high) / 2
+        if (enough(strongest(available, middle))) high = middle else low = middle + 1
+    }
+    return strongest(available, high)
+}
+
 /** All healthy troops of the player, at home and on the way. */
 fun PlayerState.healthyTroops(): List<TroopCount> =
     (troops.map { TroopCount(it.type, it.tier, it.home) } + marches.flatMap { it.troops.orEmpty() }).normalized()

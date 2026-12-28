@@ -560,6 +560,24 @@ A local stand-in for GitHub served the files. Docker was not available, so this 
 - Emergency recall: brings attack and gathering marches home within 3 seconds (E-98, `EmergencyRecallTest` on both sides).
 - The hospital in the base shows its wounded and warns when space runs out (E-99, `HospitalTest`).
 
+## 32. Review of code and game (28.12.2026)
+
+The whole repository was read again: server, apps, install script and, for the first time, the rules as a player would try to get around
+them. Nothing gave access to other accounts or to the server. Every finding was reproduced before it was fixed, the tests failed first.
+
+- Rules: `LoopholeTest` (E-101 to E-107), `NestTimesTest` (E-108), `CounterTriangleTest` (E-111).
+- Server: `DowntimeTest` (E-110, E-118), `SmallServerFixesTest` (E-109, E-112, E-113).
+- Heroes: `HermesTest` (E-117).
+- App: `AppFixesTest` (E-112 to E-114), `MarchHelpTest` (E-115).
+- Install script: scenario `recover` (E-116). Docker was not available, so all three scenarios ran in a namespace like in section 30.
+  One mistake only showed up there: an interrupted update that worked after all would have been taken back weeks later.
+- Simulation of 33 days with the old and the new values: the same result to the last number, normal player HQ 10/15/20 on day 7/16/26. The
+  bots only train infantry and fight zombies, so it says nothing about players with many vehicles. For them `numbers.txt` shows about 7 %
+  more losses against zombies.
+
+Known and left as it is: from level 8 on the alliance center allows more helps than an alliance has members, only the space for
+reinforcements grows (level 20: 21,000 units, level 100: 101,000).
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

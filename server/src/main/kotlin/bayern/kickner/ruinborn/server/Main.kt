@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.server
 
 import bayern.kickner.klogger.KLogger
+import bayern.kickner.ruinborn.server.db.NewerDatabaseException
 import bayern.kickner.ruinborn.server.log.Logging
 import io.ktor.server.cio.CIO
 import io.ktor.server.engine.embeddedServer
@@ -28,7 +29,11 @@ fun main(args: Array<String>) {
     if (balance == null) { KLogger.crash("Main") { "balance.json fehlerhaft:\n" + problems.joinToString("\n") }; exitProcess(EXIT_CONFIG) }
 
     val app = App(config, balance)
-    app.start()
+    runCatching { app.start() }.onFailure {
+        if (it !is NewerDatabaseException) throw it
+        KLogger.crash("Main") { "${it.message} Installiere die neuere Version oder spiele eine passende Sicherung ein." }
+        exitProcess(EXIT_CONFIG)
+    }
     val server = embeddedServer(CIO, port = config.port, host = config.bindHost) { app.module(this) }
     Runtime.getRuntime().addShutdownHook(Thread {
         server.stop(1_000, 5_000)

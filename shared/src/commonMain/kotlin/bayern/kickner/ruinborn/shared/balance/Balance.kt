@@ -327,6 +327,8 @@ data class SpawnBalance(
     val maxAttempts: Int,
     /** Share of zombies, nests and fields that move to another tile of their zone at the daily reset (E-50). */
     val nightlyMoveShare: Double,
+    /** New nests come every so many hours, counted from midnight in the time zone of the server (E-108). Must divide a day evenly. */
+    val nestEveryHours: Int,
     val zones: List<ZoneSpawn>,
 )
 
@@ -401,6 +403,8 @@ data class ProtectionBalance(
     val recoveryLosses: Int,
     val recoveryWindowHours: Double,
     val recoveryShieldHours: Double,
+    /** Share of the plunderable resources or of all own units a defeat must cost to count (E-102). */
+    val recoveryMinLoss: Double,
     /** Days without login until the offline shield starts (E-37). */
     val inactivityDays: Double,
     /** The offline shield ends this many days after the last login. */
@@ -564,6 +568,10 @@ data class BadgesBalance(
     val perDonation: Long,
     /** Cap per player and day for badges from rallies and reinforcements, so tiny fights cannot farm them. */
     val combatPerDay: Long,
+    /** Cap per player and day for badges from alliance help. Helping itself has no limit (E-101). */
+    val helpPerDay: Long,
+    /** A lost attack only counts as a real fight if the attackers had this share of the defenders' combat power (E-105). */
+    val minPowerShare: Double,
 )
 
 /** One shop offer. [weeklyLimit] `null` means unlimited (E-40). */

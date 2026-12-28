@@ -16,7 +16,7 @@ cp "$repo/deploy/install.sh" "$repo/deploy/test/scenarios.sh" "$work/"
 chmod -R a+rX "$work"
 
 "${docker[@]}" build -q -t ruinborn-install-test "$repo/deploy/test" >/dev/null
-for scenario in main proxy; do
+for scenario in main proxy recover; do
     echo "=== $scenario"
     "${docker[@]}" run --rm -v "$work:/work:ro" ruinborn-install-test bash /work/scenarios.sh "$scenario"
 done

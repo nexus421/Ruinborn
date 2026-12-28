@@ -13,7 +13,7 @@ class ShopDialog(game: RuinbornGame) : GameDialog(game, tr("shop.title")) {
         val p = state.player ?: return
         val rules = state.rules ?: return
         content.add(ui.label(tr("shop.badges", Fmt.num(p.badges)), "bold")).row()
-        hint(tr("shop.hint"))
+        hint(tr("shop.hint", rules.balance.badges.helpPerDay))
         rules.balance.shop.forEach { o ->
             val left = o.weeklyLimit?.let { it - (p.shopBought[o.item] ?: 0) }
             val canBuy = p.badges >= o.price && (left == null || left > 0)

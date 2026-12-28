@@ -2,6 +2,9 @@ package bayern.kickner.ruinborn.server.db
 
 import java.sql.Connection
 
+/** The database belongs to a newer server. A restart does not help. */
+class NewerDatabaseException(message: String) : IllegalStateException(message)
+
 /**
  * Custom minimal migrations (concept section 14): `db/index.txt` lists the files `V001__….sql`, `V002__….sql`
  * and so on. At startup all files with a number greater than `schema_version` run in one transaction.
@@ -23,6 +26,9 @@ object Migrations {
     fun migrate(db: Db, upTo: Int = Int.MAX_VALUE): Int = db.newConnection(false).use { c ->
         c.autoCommit = false
         val current = currentVersion(c)
+        val newest = available().last().version
+        // Migrations only run forward: an older server would write into tables it does not know (E-33).
+        if (current > newest) throw NewerDatabaseException("Die Datenbank hat Schemaversion $current und ist neuer als dieser Server (kennt $newest).")
         val pending = available().filter { it.version in current + 1..upTo }
         runCatching {
             pending.forEach { m -> statements(m.sql).forEach { s -> c.createStatement().use { it.execute(s) } } }

@@ -154,6 +154,8 @@ data class IncomingDto(
     val rallyId: Long? = null,
     /** Name of the outpost under attack, `null` for the own base or a gathering march (E-55). */
     val target: String? = null,
+    /** Where the own gathering march under attack stands, `null` for the base or an outpost (E-112). */
+    val field: Pos? = null,
 )
 
 /** Derived limits so the client does not have to recompute them. */
@@ -205,6 +207,10 @@ data class PlayerState(
     val incoming: List<IncomingDto> = emptyList(),
     val openAllianceHelps: Int = 0,
     val openGifts: Int = 0,
+    /** Rallies of the alliance that are still waiting and that the player has not joined (E-113). */
+    val openRallies: Int = 0,
+    /** Requests to join, only for those who can answer them (E-113). */
+    val openRequests: Int = 0,
     val limits: LimitsDto = LimitsDto(),
     val allianceBlockUntil: Long = 0,
     val devMode: Boolean = false,

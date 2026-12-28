@@ -58,6 +58,9 @@ cd /
 os=$(. /etc/os-release && printf '%s %s' "${ID:-}" "${VERSION_ID:-}")
 [ "$os" = "debian 13" ] || die "Das Skript ist für Debian 13 gedacht (gefunden: ${os:-unbekannt})."
 { [ -d /run/systemd/system ] && command -v systemctl >/dev/null; } || die "systemd läuft nicht."
+# After a lost connection an update goes on unseen (E-96). A second one at the same time would overwrite its way back.
+exec 9> /run/ruinborn-install.lock
+flock -n 9 || die "install.sh läuft bereits, vielleicht nach einer abgebrochenen Verbindung. Warte ein paar Minuten und starte es dann erneut."
 for tool in curl sha256sum od; do
     command -v "$tool" >/dev/null || die "$tool fehlt (apt install $tool)."
 done
@@ -97,16 +100,23 @@ current=""
 first_install=true
 [ -f "$CFG" ] && first_install=false
 
+# Everything inside $DATA belongs to the service user. Root never touches files there: a symlink planted by a
+# compromised service must not make root write anywhere else. As the service user it can only hurt itself.
+as_svc() { runuser -u ruinborn -- "$@"; }
+# Half a copy must never look like a whole one.
+svc_copy() { as_svc rm -f "$2" && { as_svc cp -p "$1" "$2" || { as_svc rm -f "$2"; return 1; }; }; }
+
 # Newer of two versions (vX.Y.Z), compared numerically.
 newer() { printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n 1; }
 
-config_value() { sed -n "s/.*\"$1\": *\"\{0,1\}\([^\",]*\)\"\{0,1\}.*/\1/p" "$CFG" | head -n 1; }
+config_value() { sed -n "s/.*\"$1\" *: *\"\{0,1\}\([^\",]*\)\"\{0,1\}.*/\1/p" "$CFG" | head -n 1; }
 
 health_url() {
     local host
     host=$(config_value bindHost)
     case "$host" in
         ::1) host="[::1]" ;;
+        127.*) ;;
         *) host=127.0.0.1 ;;
     esac
     say "http://$host:$(config_value port)/api/health"
@@ -121,6 +131,14 @@ wait_healthy() {
     done
     return 1
 }
+
+# On any other address the server does not answer the health check, and every update would be rolled back.
+if [ "$first_install" = false ]; then
+    case "$(config_value bindHost)" in
+        "" | localhost | 127.* | 0.0.0.0 | :: | ::1) ;;
+        *) die "bindHost in $CFG muss 127.0.0.1, ::1, 0.0.0.0 oder :: sein, sonst kann das Skript nicht prüfen, ob der Server läuft. Fremde Zugriffe sperrt \"proxy\"." ;;
+    esac
+fi
 
 # Configs from before E-30 have no "proxy" key. The default 127.0.0.1 would lock out a proxy on another machine.
 if [ "$first_install" = false ] && ! grep -q '"proxy"' "$CFG"; then
@@ -191,7 +209,8 @@ if [ "$first_install" = true ]; then
     id ruinborn >/dev/null 2>&1 || useradd --system --home-dir "$DATA" --shell /usr/sbin/nologin ruinborn
     install -d -m 0755 "$OPT"
     install -d -m 0750 -o root -g ruinborn "$ETC"
-    install -d -m 0700 -o ruinborn -g ruinborn "$DATA" "$DATA/backups" "$DATA/apk"
+    install -d -m 0700 -o ruinborn -g ruinborn "$DATA"
+    as_svc install -d -m 0700 "$DATA/backups" "$DATA/apk"
 
     INVITE=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
     (
@@ -249,12 +268,11 @@ fi
 # ------------------------------------------------------------------ Install
 
 DB=$DATA/ruinborn.db
+APK=$DATA/apk/ruinborn.apk
 backup=""
-
-# Everything inside $DATA belongs to the service user. Root never touches files there: a symlink planted by a
-# compromised service must not make root write anywhere else. As the service user it can only hurt itself.
-as_svc() { runuser -u ruinborn -- "$@"; }
-svc_copy() { as_svc rm -f "$2" && as_svc cp -p "$1" "$2"; }
+# Exists while an update is not finished. Left over from an interrupted run it means: .prev and the backup belong to the
+# last version that worked, so they must stay.
+UPDATING=$OPT/UPDATING
 
 started=false
 
@@ -268,42 +286,65 @@ restore_previous() {
     say "Ruinborn $VERSION ließ sich nicht installieren oder starten, stelle ${current:-die vorige Version} wieder her ..." >&2
     systemctl stop ruinborn
     [ -f "$JAR.prev" ] && cp -p "$JAR.prev" "$JAR"
+    # The new app does not work with the old server.
+    [ -f "$APK.prev" ] && svc_copy "$APK.prev" "$APK"
     if [ "$started" = true ] && [ -n "$backup" ]; then
         as_svc rm -f "$DB-wal" "$DB-shm"
-        svc_copy "$backup" "$DB"
+        # Without its database the old version would start with an empty world.
+        svc_copy "$backup" "$DB" || die "Die Datenbank ließ sich nicht zurückspielen, der Dienst bleibt aus. Sie liegt unversehrt in $backup. Schaffe Platz und starte das Skript erneut."
         [ -f "$backup-wal" ] && svc_copy "$backup-wal" "$DB-wal"
     fi
-    systemctl start ruinborn
+    systemctl start ruinborn 9>&-
     wait_healthy || die "Auch die vorige Version startet nicht. Details: journalctl -u ruinborn -n 100"
+    rm -f "$UPDATING"
     die "Update auf $VERSION fehlgeschlagen, ${current:-die vorige Version} läuft wieder. Details: journalctl -u ruinborn -n 100"
 }
 
 if [ "$first_install" = false ]; then
     # Before the trap is set: a rollback must never find the JAR of an even older version here.
-    if [ -f "$JAR" ]; then cp -p "$JAR" "$JAR.prev"; fi
+    interrupted=false
+    # If the server answers, the interrupted update worked after all and somebody may have played since.
+    if [ -f "$UPDATING" ] && ! HEALTH_TIMEOUT=1 wait_healthy; then interrupted=true; fi
+    if [ -f "$JAR" ] && [ "$interrupted" = false ]; then cp -p "$JAR" "$JAR.prev"; fi
     # A lost SSH connection or Ctrl+C must not end the script while the service is down, nobody would start it again.
     trap '' HUP INT PIPE
     say "Stoppe den Dienst ..."
-    systemctl stop ruinborn
+    # Missing if the first install did not get this far.
+    if [ -f "$UNIT" ]; then systemctl stop ruinborn; fi
+    copy=$DATA/backups/before-update-${current:-unknown}.db
+    if [ "$interrupted" = true ] && [ -f "$copy" ]; then
+        backup=$copy
+        # The run before could not bring the database back.
+        if [ ! -f "$DB" ]; then
+            as_svc rm -f "$DB-wal" "$DB-shm"
+            svc_copy "$backup" "$DB" || die "Die Datenbank ließ sich nicht zurückspielen, der Dienst bleibt aus. Sie liegt unversehrt in $backup. Schaffe Platz und starte das Skript erneut."
+            if [ -f "$backup-wal" ]; then svc_copy "$backup-wal" "$DB-wal"; fi
+        fi
+        # Only for the case that somebody has played on this state already.
+        copy=$DATA/backups/before-update-interrupted.db
+    fi
     # From here on every failing command rolls back (set -E: also inside functions).
     set -E
     trap restore_previous ERR
+    if [ "$interrupted" = false ]; then
+        if [ -f "$APK" ]; then svc_copy "$APK" "$APK.prev"; else as_svc rm -f "$APK.prev"; fi
+    fi
     if [ -f "$DB" ]; then
-        copy=$DATA/backups/before-update-${current:-unknown}.db
         svc_copy "$DB" "$copy"
         if [ -f "$DB-wal" ]; then svc_copy "$DB-wal" "$copy-wal"; else as_svc rm -f "$copy-wal"; fi
-        backup=$copy
+        backup=${backup:-$copy}
         # Keep the three newest update backups.
         as_svc find "$DATA/backups" -maxdepth 1 -name 'before-update-*.db' -printf '%T@ %p\n' | sort -rn | tail -n +4 |
             cut -d' ' -f2- | while read -r old; do as_svc rm -f "$old" "$old-wal"; done
     fi
 fi
 
+touch "$UPDATING"
 install -m 0644 "$tmp/ruinborn-server.jar" "$JAR.new"
 mv -fT "$JAR.new" "$JAR"
-as_svc tee "$DATA/apk/ruinborn.apk.new" < "$tmp/ruinborn.apk" > /dev/null
-as_svc chmod 0600 "$DATA/apk/ruinborn.apk.new"
-as_svc mv -fT "$DATA/apk/ruinborn.apk.new" "$DATA/apk/ruinborn.apk"
+as_svc tee "$APK.new" < "$tmp/ruinborn.apk" > /dev/null
+as_svc chmod 0600 "$APK.new"
+as_svc mv -fT "$APK.new" "$APK"
 
 cat > "$UNIT" <<EOF
 [Unit]
@@ -335,11 +376,13 @@ systemctl daemon-reload
 systemctl enable ruinborn >/dev/null 2>&1
 say "Starte Ruinborn $VERSION ..."
 started=true
-systemctl start ruinborn
+# Restart: a server from a try before "Neu beginnen" may still run with the old config.
+systemctl restart ruinborn 9>&-
 
 if wait_healthy; then
     trap - ERR
     printf '%s\n' "$VERSION" > "$OPT/VERSION"
+    rm -f "$UPDATING"
 elif [ "$first_install" = true ]; then
     die "Ruinborn startet nicht. Details: journalctl -u ruinborn -n 100. Neu beginnen: rm $CFG, dann bash install.sh"
 else

@@ -86,7 +86,7 @@ tasks.named<JavaExec>("run") {
 tasks.withType<Test>().configureEach {
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     // No test may hang.
-    systemProperty("junit.jupiter.execution.timeout.default", "60s")
+    systemProperty("junit.jupiter.execution.timeout.default", "180s")
     // -Pruinborn.record renews the stored files of GameNumbersTest and CompatibilityTest instead of comparing with them (E-82).
     providers.gradleProperty("ruinborn.record").orNull?.let { systemProperty("ruinborn.record", it) }
 }

@@ -8,6 +8,10 @@ import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.balance.Balance
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
+import bayern.kickner.ruinborn.shared.model.HeroId
+import bayern.kickner.ruinborn.shared.model.UnitType
+import bayern.kickner.ruinborn.shared.rules.Bonuses
+import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
 import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.scenes.scene2d.Stage
@@ -31,6 +35,10 @@ class ConfirmDialog(
     }
 }
 
+/** Orders of more than an hour ask first (concept section 12): a mistaken tap would block the queue and cancelling costs half. */
+fun RuinbornGame.confirmLong(stage: Stage, durationMs: Long, action: () -> Unit) =
+    confirmIf(stage, durationMs > MS_PER_HOUR, tr("confirm.long", Fmt.duration(durationMs)), action)
+
 /**
  * Actions that take longer than 1 h or target players require confirmation (concept section 12).
  */
@@ -50,6 +58,8 @@ class UpdateDialog(game: RuinbornGame) : GameDialog(game, tr("update.title")) {
         val outdated = game.client.state.outdated
         content.add(ui.label(tr(if (outdated) "update.text" else "update.server"), wrap = true)).row()
         val url = game.updateUrl
+        // The session stays on this device, so without a way out the next start would end here again, whatever other servers there are.
+        content.add(ui.button(tr("settings.logout"), "secondary") { game.client.leaveServer() }).row()
         if (outdated.not()) content.add(ui.mainButton(tr("update.retry")) { game.io.launch { game.client.reloadAll() } }).row()
         else if (url != null) content.add(ui.mainButton(tr("update.download")) { Gdx.net.openURI(url) }).row()
     }
@@ -149,6 +159,16 @@ fun effectText(rules: Rules, type: BuildingType, level: Int, bonuses: Map<BonusK
         BuildingType.RALLY_POINT -> tr("effect.RALLY_POINT", Fmt.num(rules.marchSize(level, bonuses[BonusKind.MARCH_SIZE] ?: 0.0)))
         BuildingType.ALLIANCE_CENTER -> tr("effect.ALLIANCE_CENTER", rules.helpMax(level), Fmt.num(rules.reinforceCapacity(level)))
     }
+}
+
+/** What a hero is good at, attack and defense of the same troops in one go: "+20 % Angriff und Verteidigung Infanterie". */
+fun heroStrengths(rules: Rules, hero: HeroId, level: Int): String {
+    val bonuses = Bonuses.hero(rules.balance, hero, level).toMap()
+    val both = UnitType.entries.filter { u -> bonuses[BonusKind.atk(u)].let { it != null && it == bonuses[BonusKind.def(u)] } }
+    fun text(who: String, u: UnitType) = tr("hero.fights", Fmt.percent(bonuses.getValue(BonusKind.atk(u))), who)
+    val fights = if (both.size == UnitType.entries.size) listOf(text(tr("hero.allTroops"), both.first())) else both.map { text(it.label(), it) }
+    val rest = bonuses.filterKeys { k -> both.none { k == BonusKind.atk(it) || k == BonusKind.def(it) } }
+    return (fights + listOfNotNull(rest.takeIf { it.isNotEmpty() }?.let { bonusText(it) })).joinToString(", ")
 }
 
 /** Bonus description, e.g. "+5 % Nahrungsproduktion". */

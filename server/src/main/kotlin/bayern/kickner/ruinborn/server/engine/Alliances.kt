@@ -238,15 +238,18 @@ internal fun setRank(pid: Long, rank: AllianceRank) {
     AllianceMemberT.update({ AllianceMemberT.playerId eq pid }) { it[AllianceMemberT.rank] = rank }
 }
 
-/** Daily reset: after 7 days of inactivity, leadership passes to the officer (otherwise the member) with the most recent login. */
+/**
+ * Daily reset: after 7 days of inactivity, leadership passes to the officer (otherwise the member) with the most recent login. Whoever is
+ * away just as long does not count, otherwise it would go back and forth between them and never reach anybody who plays (E-109).
+ */
 fun Ctx.transferInactiveLeaders() {
     val limit = now - rules.daysMs(balance.alliance.leaderInactiveDays)
     AllianceT.selectAll().forEach { a ->
         val aid = a[AllianceT.id]
         val leader = a[AllianceT.leaderId]
         if ((playerOrNull(leader)?.lastActiveAt ?: 0) >= limit) return@forEach
-        val others = allianceMembers(aid).filter { it.playerId != leader }
-        val best = (others.filter { it.rank == AllianceRank.OFFICER }.ifEmpty { others })
+        val active = allianceMembers(aid).filter { it.playerId != leader && (playerOrNull(it.playerId)?.lastActiveAt ?: 0) >= limit }
+        val best = (active.filter { it.rank == AllianceRank.OFFICER }.ifEmpty { active })
             .maxByOrNull { playerOrNull(it.playerId)?.lastActiveAt ?: 0 } ?: return@forEach
         setRank(best.playerId, AllianceRank.LEADER)
         setRank(leader, AllianceRank.OFFICER)
@@ -301,7 +304,7 @@ fun Ctx.helpAll(pid: Long): Res<Int> {
     }
     if (list.isNotEmpty()) {
         addDaily(pid, DailyTask.COMRADE, list.size.toLong())
-        addBadges(pid, balance.badges.perHelp * list.size)
+        addHelpBadges(pid, balance.badges.perHelp * list.size)
         notifyAlliance(m.allianceId)
     }
     dirty(pid)

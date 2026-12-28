@@ -24,7 +24,9 @@ class FairnessRulesTest {
         assertFalse(rules.levelGapBlocks(actorHq = 14, targetHq = 9))
         assertTrue(rules.levelGapBlocks(actorHq = 15, targetHq = 9))
         assertFalse(rules.levelGapBlocks(actorHq = 30, targetHq = 15))
-        assertFalse(rules.levelGapBlocks(actorHq = 3, targetHq = 9))
+        assertTrue(rules.levelGapBlocks(actorHq = 3, targetHq = 9))
+        assertFalse(rules.levelGapBlocks(actorHq = 4, targetHq = 9))
+        assertFalse(rules.levelGapBlocks(actorHq = 15, targetHq = 100))
     }
 
     @Test

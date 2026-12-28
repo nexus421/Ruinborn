@@ -79,7 +79,7 @@ class PlayerActionsTest {
         can(ApiClient::build, """POST /api/build {"plot":"R4","type":"SAWMILL"}""", { BuildingDialog(it, Plot.R4) }) { tap("Bauen", near = "Sägewerk"); yesIfAsked() }
         can(ApiClient::demolish, """POST /api/demolish {"plot":"R1"}""", { BuildingDialog(it, Plot.R1) }) { tap("Abreißen"); tap("Ja") }
         can(ApiClient::research, """POST /api/research {"tech":"METALLURGY"}""", ::ResearchDialog) { tapButton(near = "Metallurgie") }
-        can(ApiClient::train, """POST /api/train {"building":"BARRACKS","tier":1,"count":#}""", { TrainDialog(it, BuildingType.BARRACKS) }) { tap("T1"); tap("# ausbilden") }
+        can(ApiClient::train, """POST /api/train {"building":"BARRACKS","tier":1,"count":#}""", { TrainDialog(it, BuildingType.BARRACKS) }) { tap("T1"); tap("# ausbilden"); tap("Ja") }
         can(ApiClient::heal, """POST /api/heal {"units":[{"type":"INFANTRY","tier":1,"count":50},{"type":"VEHICLE","tier":1,"count":50},{"type":"SHOOTER","tier":1,"count":50}]}""", ::HospitalDialog) { tap("150 heilen") }
         // An hour and a minute are left, that takes five times a quarter of an hour.
         can(ApiClient::speedup, """POST /api/timers/71/speedup {"item":"SPEED_15M","count":1}""", { TimerActionDialog(it, BUILD_TIMER) }) { tap("1×", near = "Beschleuniger 15 min") }

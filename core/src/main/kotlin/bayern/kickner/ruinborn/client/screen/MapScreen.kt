@@ -16,7 +16,8 @@ import ktx.actors.onClick
 class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
     private val renderer = MapRenderer(game.assets)
     private var selected: Pair<Int, Int>? = null
-    private var centered = false
+    /** Player whose base the map has been centered on. */
+    private var centered: Long? = null
     private var startDialogShown = false
     override val minZoom = 0.5f
     override val maxZoom = 3.0f
@@ -39,9 +40,10 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
     override fun show() {
         super.show()
         game.io.launch { game.client.reloadMap() }
-        if (centered.not()) {
+        val me = game.client.state.player?.playerId
+        if (me == null || centered != me) {
             centerOnBase()
-            centered = game.client.state.player != null
+            centered = me
         }
         if (startDialogShown.not() && game.options.startDialog != null) {
             startDialogShown = true

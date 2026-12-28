@@ -46,7 +46,8 @@ class Assets : Disposable {
         BitmapFont(Gdx.files.internal("fonts/$name.fnt"), page).apply {
             setOwnsTexture(packed == null)
             setUseIntegerPositions(false)
-            data.markupEnabled = true
+            // Off, otherwise "[SKY]" in a name or message would be a colour and not a text.
+            data.markupEnabled = false
             data.setScale(FONT_SCALE)
         }
     }

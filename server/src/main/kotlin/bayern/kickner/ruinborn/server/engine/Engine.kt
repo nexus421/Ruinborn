@@ -222,6 +222,8 @@ class Engine(private val game: Game) {
         }
         val missing = EventType.entries.filter { t -> t.recurring && game.events.all().none { it.type == t } }
         runTx(game.clock.now()) {
+            // The spawn job runs every few minutes, so its due time tells since when the server was off.
+            game.events.all().firstOrNull { it.type == EventType.SPAWN }?.let { skipDowntime(now - it.dueAt) }
             // The admin may have changed the outposts or the time of the horde. A horde missed during downtime still comes.
             placeOutposts()
             syncAdmins()

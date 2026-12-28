@@ -97,7 +97,7 @@ ruinborn.example.com {
 
 | Key | Meaning | Default |
 | --- | --- | --- |
-| `bindHost`, `port` | address the server listens on | `127.0.0.1`, `8080` |
+| `bindHost`, `port` | address the server listens on. The install script needs `127.0.0.1`, `::1`, `0.0.0.0` or `::` to check the server, `proxy` keeps everybody else out | `127.0.0.1`, `8080` |
 | `publicUrl` | public URL (used for `apkUrl`) | `http://localhost:8080` |
 | `proxy` | IP of the reverse proxy, `null` only for local development | `127.0.0.1` |
 | `dbPath` | SQLite file | required |
@@ -157,13 +157,16 @@ It downloads and checks the newest release while the service keeps running, then
 database to `backups/before-update-<old version>.db` (the newest three are kept), replaces JAR and APK, starts and
 checks `/api/health`. If the new version does not come up, it puts the old JAR **and** the copied database back
 (migrations only run forward) and starts the old version again. Actions taken in the seconds the new version ran are
-lost in that case. The same rollback happens if anything fails after the service was stopped (for example a full
+lost in that case. The old app comes back with it. The same rollback happens if anything fails after the service was stopped (for example a full
 disk). A lost SSH connection or Ctrl+C does not stop the update once the service is down, it finishes on its own (E-96).
+Starting the script a second time meanwhile is refused. After a power loss in the middle, start the same command again: it
+still knows the last version that worked and its database (E-116).
 Config and database are never rewritten by a successful update. A `config.json` without the `proxy` key
 (written before E-30) is refused: add the proxy IP first.
 
 - `--version vX.Y.Z` installs a specific release. The same version again only checks the service. An older version
-  is refused. A downgrade means restoring a backup by hand (below) and then installing the older version.
+  is refused. For a downgrade stop the service, restore the backup of the older version (below) but do not start the service,
+  delete `/opt/ruinborn/VERSION` and run the script with `--version`. An older server refuses the database of a newer one.
 - Players: Android shows a hint with a link to `/download/ruinborn.apk`, desktop apps a link to the release page.
   `minClientVersion` in `config.json` forces an update (426) when DTOs change incompatibly.
 
@@ -173,13 +176,14 @@ Config and database are never rewritten by a successful update. A `config.json` 
   60 days after the last login.
 - Accounts without login for 120 days are deleted with their base during the daily cleanup (03:45). Admins from
   `admins` are never deleted. For banned accounts the 120 days start at the end of a temporary ban, or at the start of
-  a permanent ban. After a new world they start over for everybody. Every deletion is in the audit log
+  a permanent ban. Time in which the server is off does not count, however long it is. After a new world they start over for everybody. Every deletion is in the audit log
   (`action = delete`). The name becomes free again.
 
 ## Backups
 
 - Daily at `backupTime` via `VACUUM INTO` to `backupDir/ruinborn-YYYY-MM-DD.db` (on a separate connection outside
-  the engine). The newest `backupKeep` backups are kept. An existing backup is never replaced. After a downtime the server
+  the engine). The newest `backupKeep` backups are kept. An existing backup is never replaced. While it is written it is called
+  `unfinished.db`, so a full disk never leaves half a backup behind. After a downtime the server
   makes one backup with the date of today.
 - Before every update the script copies the stopped database to `backups/before-update-<version>.db`.
 - Restore: `systemctl stop ruinborn`, copy the backup to `/var/lib/ruinborn/ruinborn.db` (owner `ruinborn`), delete

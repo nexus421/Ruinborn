@@ -1,9 +1,10 @@
 #!/bin/bash
 # Install script scenarios, run inside the test container by run.sh. "main" covers install, rerun, update,
 # broken download, failed update with rollback, downgrade and a lost connection. "proxy" covers the
-# interactive first install with a remote proxy. Each check prints PASS or stops the run with FAIL.
+# interactive first install with a remote proxy. "recover" covers updates that are started twice or interrupted, and
+# first installs that did not finish. Each check prints PASS or stops the run with FAIL.
 set -euo pipefail
-mode=${1:?main or proxy}
+mode=${1:?main, proxy or recover}
 assets=/srv/assets
 cfg=/etc/ruinborn/config.json
 data=/var/lib/ruinborn
@@ -165,6 +166,115 @@ PY
     [ "$(health)" = ok ] || die "service down after a lost connection"
     [ "$(installed)" = v1.0.4 ] || die "VERSION after a lost connection"
     pass "update finishes after a lost connection"
+elif [ "$mode" = recover ]; then
+    prev=/opt/ruinborn/ruinborn-server.jar.prev
+    jar=/opt/ruinborn/ruinborn-server.jar
+    accounts() { python3 -c "import sqlite3; print(sqlite3.connect('file:$data/ruinborn.db?mode=ro', uri=True).execute('select count(*) from account').fetchone()[0])"; }
+    register() {
+        curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' -H 'X-Forwarded-For: 198.51.100.1' \
+            -d "{\"username\":\"$1\",\"password\":\"geheim123\",\"inviteCode\":\"$2\",\"rulesAccepted\":true}" http://127.0.0.1:8080/api/auth/register
+    }
+    old_version_runs() {
+        [ "$(health)" = ok ] || die "$1: service down"
+        [ "$(installed)" = v1.0.0 ] || die "$1: VERSION"
+        cmp -s "$jar" "$assets/v1.0.0/ruinborn-server.jar" || die "$1: JAR"
+        [ "$(accounts)" = "${2:-1}" ] || die "$1: players lost"
+        [ "$(cat "$data/apk/ruinborn.apk")" = "apk v1.0.0" ] || die "$1: the APK does not fit the server"
+    }
+
+    # The disk was full after config.json was written: there is a config but no service yet. The stub does not know that
+    # the real systemctl refuses to stop a unit that does not exist.
+    mkdir -p /tmp/nospace
+    printf '#!/bin/sh\ncase "$*" in *ruinborn-server.jar.new*) exit 1 ;; esac\nexec /usr/bin/install "$@"\n' > /tmp/nospace/install
+    printf '#!/bin/sh\nif [ "$1" = stop ] && [ ! -f /etc/systemd/system/ruinborn.service ]; then exit 5; fi\nexec %s "$@"\n' "$(command -v systemctl)" > /tmp/nospace/systemctl
+    chmod -R a+rx /tmp/nospace
+    if PATH=/tmp/nospace:$PATH inst v1.0.0 --public-url https://ruinborn.test --admin anna >/dev/null 2>&1; then die "failed first install reported success"; fi
+    rm /tmp/nospace/install
+    out=$(PATH=/tmp/nospace:$PATH inst v1.0.0 2>&1) || die "second try of the first install failed: $out"
+    [ "$(health)" = ok ] || die "health after the second try"
+    pass "first install can be repeated after it failed"
+
+    # "Neu beginnen: rm config.json" while the server of the first try is still running.
+    rm "$cfg"
+    ln -s /root "$data/link" && mv -T "$data/backups" "$data/backups.keep" && ln -s /root "$data/backups"
+    chmod 0711 /root
+    inst v1.0.0 --public-url https://ruinborn.test --admin anna >/dev/null 2>&1 || true
+    [ "$(stat -c '%a %U' /root)" = "711 root" ] || die "root changed the owner behind a symlink of the service user"
+    chmod 0700 /root
+    rm -f "$data/backups" "$data/link" "$cfg" && mv -T "$data/backups.keep" "$data/backups"
+    inst v1.0.0 --public-url https://ruinborn.test --admin anna >/dev/null || die "new start"
+    code=$(sed -n 's/.*"inviteCode": "\([0-9a-f]*\)".*/\1/p' "$cfg")
+    [ "$(register anna "$code")" = 200 ] || die "the printed invite code does not work"
+    pass "starting over uses the new config"
+
+    # The admin starts the same command again although the first run is still busy, unseen after a lost connection (E-96).
+    inst v1.0.3 >/tmp/run1 2>&1 &
+    first=$!
+    for _ in $(seq 1 50); do grep -q 'Starte Ruinborn' /tmp/run1 && break; sleep 0.2; done
+    if out=$(inst v1.0.3 2>&1); then die "second run reported success"; fi
+    grep -q 'läuft bereits' <<< "$out" || die "second run was not refused: $out"
+    if wait "$first"; then die "broken release reported success"; fi
+    old_version_runs "after two runs at once"
+    pass "a second run at the same time is refused"
+
+    # Power loss while the new version is starting, then the same command again.
+    setsid env RUINBORN_BASE_URL=http://127.0.0.1:8000/v1.0.3 RUINBORN_HEALTH_TIMEOUT=30 bash /work/install.sh --version v1.0.3 >/tmp/run2 2>&1 &
+    for _ in $(seq 1 50); do grep -q 'Starte Ruinborn' /tmp/run2 && break; sleep 0.2; done
+    pkill -9 -f 'install.sh --version v1.0.3'
+    sleep 1
+    if inst v1.0.3 >/dev/null 2>&1; then die "broken release reported success"; fi
+    old_version_runs "after an interrupted update"
+    cmp -s "$prev" "$assets/v1.0.0/ruinborn-server.jar" || die "the previous JAR was overwritten"
+    pass "repeating an interrupted update keeps the way back"
+
+    # The database cannot be copied back: an empty world must not start in its place. runuser sets its own PATH, so the
+    # failing cp is simulated one step earlier.
+    mkdir -p /tmp/failing
+    printf '#!/bin/sh\nfor last; do :; done\n[ "$4 $last" = "cp %s" ] && exit 1\nexec %s "$@"\n' "$data/ruinborn.db" "$(command -v runuser)" > /tmp/failing/runuser
+    chmod -R a+rx /tmp/failing
+    if out=$(PATH=/tmp/failing:$PATH inst v1.0.3 2>&1); then die "failed restore reported success"; fi
+    [ "$(systemctl is-active ruinborn || true)" = inactive ] || die "the service runs without its database: $out"
+    grep -q 'before-update-v1.0.0.db' <<< "$out" || die "the message does not name the backup: $out"
+    if inst v1.0.3 >/dev/null 2>&1; then die "broken release reported success"; fi
+    old_version_runs "after repeating a failed restore"
+    pass "a failed restore leaves the service off and can be repeated"
+
+    # Power loss while a good version is starting: it runs after the reboot and everybody plays on. If a later update
+    # fails, nobody may lose what happened since.
+    setsid env RUINBORN_BASE_URL=http://127.0.0.1:8000/v1.0.1 RUINBORN_HEALTH_TIMEOUT=30 bash /work/install.sh --version v1.0.1 >/tmp/run3 2>&1 &
+    for _ in $(seq 1 50); do [ -f /run/ruinborn.pid ] && grep -q 'Starte Ruinborn' /tmp/run3 && break; sleep 0.2; done
+    pkill -9 -f 'install.sh --version v1.0.1' || die "the update was faster than the test"
+    [ "$(installed)" = v1.0.0 ] || die "the update was faster than the test"
+    systemctl restart ruinborn
+    for _ in $(seq 1 30); do [ "$(health)" = ok ] && break; sleep 0.5; done
+    code=$(sed -n 's/.*"inviteCode": "\([0-9a-f]*\)".*/\1/p' "$cfg")
+    [ "$(register bert "$code")" = 200 ] || die "register after the reboot"
+    if inst v1.0.3 >/dev/null 2>&1; then die "broken release reported success"; fi
+    [ "$(health)" = ok ] || die "service down after the failed update"
+    [ "$(accounts)" = 2 ] || die "a failed update took back what was played after an interrupted one"
+    pass "an interrupted update that worked is not taken back later"
+
+    # The health check asks 127.0.0.1, so a server on another address would be rolled back although it runs.
+    cp -p "$cfg" /tmp/cfg.keep
+    before=$(pid)
+    sed -i 's/"bindHost": "127.0.0.1"/"bindHost": "192.0.2.7"/' "$cfg"
+    if out=$(inst v1.0.1 2>&1); then die "unreachable bindHost accepted"; fi
+    grep -q 'bindHost' <<< "$out" || die "the message does not name bindHost: $out"
+    [ "$(pid)" = "$before" ] || die "the service was touched"
+    cp -p /tmp/cfg.keep "$cfg"
+    sed -i 's/"port": 8080/"port" : 8080/; s/"bindHost": /"bindHost" : /' "$cfg"
+    inst v1.0.0 >/dev/null || die "a space before the colon breaks the health check"
+    cp -p /tmp/cfg.keep "$cfg"
+    pass "bindHost and port are read correctly"
+
+    # The steps for a downgrade from docs/OPERATIONS.md.
+    inst v1.0.1 >/dev/null || die "update"
+    systemctl stop ruinborn
+    runuser -u ruinborn -- cp "$data/backups/before-update-v1.0.0.db" "$data/ruinborn.db"
+    rm -f "$data/ruinborn.db-wal" "$data/ruinborn.db-shm" /opt/ruinborn/VERSION
+    inst v1.0.0 >/dev/null || die "documented downgrade"
+    old_version_runs "after the documented downgrade" 2
+    pass "downgrade by hand"
 else
     out=$(printf 'https://ruinborn.test\nanna\n10.0.0.5\n\n' | inst v1.0.0) || die "interactive install failed: $out"
     grep -q '"bindHost": "0.0.0.0"' "$cfg" || die "bindHost for remote proxy"

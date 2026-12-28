@@ -23,9 +23,16 @@ class Backup(private val app: App) {
             KLogger.info("Backup") { "Die Sicherung ${target.path} gibt es schon, sie bleibt unverändert" }
             return target
         }
-        app.db.newConnection(false).use { c ->
-            c.prepareStatement("VACUUM INTO ?").use { it.setString(1, target.absolutePath); it.execute() }
-        }
+        // A full disk or a stop in the middle leaves an unfinished file. Only a complete one gets the name of the day (E-110).
+        val unfinished = File(dir, "unfinished.db")
+        fun discard() = listOf(unfinished, File(unfinished.path + "-journal")).forEach { it.delete() }
+        discard()
+        runCatching {
+            app.db.newConnection(false).use { c ->
+                c.prepareStatement("VACUUM INTO ?").use { it.setString(1, unfinished.absolutePath); it.execute() }
+            }
+            check(unfinished.renameTo(target)) { "${target.path} lässt sich nicht anlegen" }
+        }.onFailure { discard() }.getOrThrow()
         // Only the daily backups rotate. The backup made before a new world is left alone.
         dir.listFiles { f -> DAILY.matches(f.name) }
             ?.sortedByDescending { it.name }?.drop(app.config.backupKeep)?.forEach { it.delete() }

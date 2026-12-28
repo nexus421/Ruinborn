@@ -92,6 +92,7 @@ object PlayerT : Table("player") {
     val donations = integer("donations")
     val badgeDay = text("badge_day")
     val combatBadges = long("combat_badges")
+    val helpBadges = long("help_badges").default(0)
     val lastAttackAt = long("last_attack_at").default(0)
     val hqGiftSeen = integer("hq_gift_seen").default(1)
     val emergencyRecallAt = long("emergency_recall_at").default(0)

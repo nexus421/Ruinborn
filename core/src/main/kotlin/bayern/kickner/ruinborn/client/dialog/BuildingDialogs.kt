@@ -150,7 +150,7 @@ class BuildingDialog(game: RuinbornGame, private val plot: Plot) : GameDialog(ga
         val text = tr("common.withTime", if (level == 1) tr("build.build") else tr("build.upgrade"), Fmt.duration(duration))
         card.add(ui.mainButton(text, enabled = problem == null) {
             val req = BuildRequest(plot, if (plot.isResourcePlot && level == 1) type else null)
-            game.confirmIf(stage, duration > MS_PER_HOUR, tr("confirm.long", Fmt.duration(duration))) {
+            game.confirmLong(stage, duration) {
                 game.client.command({ build(req) }) { if (it is ApiResult.Ok) close() }
             }
         }).growX().padTop(12f)
@@ -270,7 +270,9 @@ class TrainDialog(game: RuinbornGame, private val building: BuildingType) : Game
         head.add(ui.label(tr("train.home", Fmt.num(home)), "muted"))
         val costs = Table()
         val send = ui.mainButton("") {
-            game.client.command({ train(TrainRequest(building, tier, count)) }) { if (it is ApiResult.Ok) { count = 0; refresh() } }
+            game.confirmLong(stage, rules.trainTimeMs(unit, tier, count, p.speedBonus(rules, BonusKind.TRAIN_SPEED))) {
+                game.client.command({ train(TrainRequest(building, tier, count)) }) { if (it is ApiResult.Ok) { count = 0; refresh() } }
+            }
         }
         fun update() {
             countLabel.setText(tr("train.count", Fmt.num(count), Fmt.num(orderSize)))

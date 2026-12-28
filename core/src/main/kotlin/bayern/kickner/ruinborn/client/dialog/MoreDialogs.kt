@@ -14,6 +14,7 @@ import bayern.kickner.ruinborn.client.ui.QueueKind
 import bayern.kickner.ruinborn.client.ui.Unlock
 import bayern.kickner.ruinborn.client.ui.claimable
 import bayern.kickner.ruinborn.client.ui.icon
+import bayern.kickner.ruinborn.client.ui.labTooSmall
 import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.queue
 import bayern.kickner.ruinborn.client.ui.researchWaits
@@ -77,6 +78,7 @@ class MoreDialog(game: RuinbornGame) : GameDialog(game, tr("nav.more")) {
             waits -> tr("more.labFree")
             research.total == 0 -> tr("more.labLocked", rules.building(BuildingType.LAB).unlockHq)
             research.used > 0 -> tr("more.labBusy")
+            p.labTooSmall(rules) -> tr("more.labTooSmall")
             else -> tr("more.labWaits")
         }
         tile(IconSprite.RESEARCH, tr("research.title"), researchText, if (waits) "!" else null) { ResearchDialog(game) }

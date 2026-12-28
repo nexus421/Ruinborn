@@ -20,6 +20,7 @@ import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.rules.Bonuses
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -48,7 +49,7 @@ private fun Ctx.rallyTargetProblem(pid: Long, target: MapObjectRow?, starting: B
             target.playerId == pid || sameAlliance(pid, target.playerId!!) -> fail(ErrorCode.TARGET_INVALID, "Allianzmitglieder können nicht angegriffen werden.")
             else -> {
                 settle(target.playerId)
-                if (isProtected(target.playerId)) fail(ErrorCode.TARGET_SHIELDED, "Die Basis ist geschützt.") else levelGapProblem(listOf(pid), target.playerId)
+                if (isProtected(target.playerId)) fail(ErrorCode.TARGET_SHIELDED, "Die Basis ist geschützt.") else levelGapProblem(listOf(pid), target.playerId, leader = pid.takeIf { starting })
             }
         }
         else -> fail(ErrorCode.TARGET_INVALID, "Sammelangriffe gehen nur gegen Nester, Außenposten und Spielerbasen.")
@@ -163,9 +164,9 @@ fun Ctx.onRallyLaunch(rallyId: Long) {
     val leaderMarch = waiting.firstOrNull { it.playerId == r.leaderId }
     val target = mapObject(r.targetId)
     val leaderBase = baseOf(r.leaderId)
-    // Attack limit at departure: the strongest participant counts (E-36).
-    val tooStrong = target?.playerId?.let { victim -> levelGapProblem(waiting.map { it.playerId }, victim) } != null
-    val obstacle = if (tooStrong) LEVEL_GAP_TEXT else target?.let { outpostOf(it.id) }?.let { outpostRallyObsolete(r, waiting, it) }
+    // Attack limit at departure: every participant may be too strong, only the starter too weak (E-36, E-104).
+    val gap = target?.playerId?.let { victim -> levelGapProblem(waiting.map { it.playerId }, victim, leader = r.leaderId) }
+    val obstacle = gap?.value?.message ?: target?.let { outpostOf(it.id) }?.let { outpostRallyObsolete(r, waiting, it) }
     if (obstacle != null) {
         waiting.map { it.playerId }.distinct().forEach { p ->
             addReport(p, SystemReport("Sammelangriff abgebrochen", obstacle), "Sammelangriff abgebrochen")
@@ -273,7 +274,7 @@ private fun Ctx.battleNest(r: RallyRow, marches: List<MarchRow>, nest: MapObject
     val out = fight(setup)
     announceBattle(marches, nest, out)
     marches.zip(fighters).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
-    if (out.result.fought) marches.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perRally) }
+    if (realFight(out)) marches.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perRally) }
     val loot = if (out.attackerWon) shareNestLoot(level, marches, fighters) else emptyMap()
     if (out.attackerWon) {
         marches.forEach { achievementValue(it.playerId, AchievementKind.NEST_LEVEL, level.toLong()) }
@@ -293,6 +294,13 @@ private fun Ctx.battleNest(r: RallyRow, marches: List<MarchRow>, nest: MapObject
         addReport(pid, own, if (out.attackerWon) "Nest Stufe $level besiegt" else "Niederlage gegen Nest Stufe $level")
     }
     marches.forEach { startReturn(it.id, nest.x.toDouble(), nest.y.toDouble()) }
+}
+
+/** Waiting rallies of the alliance without the player. They leave soon, so the app points them out (E-113). */
+fun Ctx.openRallyCount(pid: Long): Int {
+    val aid = allianceIdOf(pid) ?: return 0
+    val joined = marchesOf(pid).mapNotNull { it.rallyId }.toSet()
+    return RallyT.selectAll().where { (RallyT.allianceId eq aid) and (RallyT.state eq RallyState.WAITING) }.count { it[RallyT.id] !in joined }
 }
 
 /** Running rallies of the own alliance. */

@@ -28,11 +28,21 @@ fun PlayerState.tasksTab(): String = if (claimableDaily() == 0 && claimableAchie
 fun PlayerState.nextGoal(): AchievementDto? =
     achievements.filter { it.completed.not() }.let { open -> open.firstOrNull { it.id != AchievementId.SCOUT_PLAYER } ?: open.firstOrNull() }
 
-/** Tab of the alliance the number in the bottom bar is about (E-84). */
+/** Everything that waits in the alliance, the number in the bottom bar. */
+fun PlayerState.allianceNews(): Int = openRallies + openRequests + openGifts + openAllianceHelps
+
+/** Tab of the alliance the number in the bottom bar is about (E-84). What does not wait long comes first (E-113). */
 fun PlayerState.allianceTab(): String = when {
+    openRallies > 0 -> "rallies"
+    openRequests > 0 -> "requests"
     openGifts > 0 -> "gifts"
     openAllianceHelps > 0 -> "help"
     else -> "overview"
+}
+
+/** The laboratory is idle and even the lowest technology needs a better one. */
+fun PlayerState.labTooSmall(rules: Rules): Boolean = research.none { r ->
+    r.level < rules.balance.research.maxLevel && levelOf(BuildingType.LAB) >= rules.labRequiredFor(r.level + 1)
 }
 
 /** The laboratory stands idle although a technology could start right now. */

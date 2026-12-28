@@ -5,6 +5,7 @@ import bayern.kickner.ruinborn.server.db.AllianceT
 import bayern.kickner.ruinborn.server.db.AuditLogT
 import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.MarchT
+import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.db.RallyT
 import bayern.kickner.ruinborn.server.db.ServerMetaT
 import bayern.kickner.ruinborn.server.db.SessionT
@@ -13,6 +14,7 @@ import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Role
+import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
@@ -49,6 +51,33 @@ private fun Ctx.worldSince(): Long =
     }
 
 private const val WORLD_SINCE_KEY = "world_since"
+
+/** A normal restart is not worth a change. */
+private const val MIN_DOWNTIME_MS = MS_PER_HOUR
+
+/**
+ * Nobody could log in while the server was off for [ms], so this time must not count as inactivity (E-118). Moves everything that
+ * offline shields, leaders and the deletion are measured by, before the overdue jobs run. The end of a running ban stays.
+ */
+fun Ctx.skipDowntime(ms: Long) {
+    if (ms < MIN_DOWNTIME_MS) return
+    PlayerT.selectAll().toList().forEach { row ->
+        PlayerT.update({ PlayerT.id eq row[PlayerT.id] }) {
+            it[lastActiveAt] = row[PlayerT.lastActiveAt] + ms
+            if (row[PlayerT.offlineUntil] != 0L) it[offlineUntil] = row[PlayerT.offlineUntil] + ms
+        }
+    }
+    AccountT.selectAll().toList().forEach { row ->
+        AccountT.update({ AccountT.id eq row[AccountT.id] }) {
+            it[lastLoginAt] = row[AccountT.lastLoginAt] + ms
+            if (row[AccountT.bannedAt] != 0L) it[bannedAt] = row[AccountT.bannedAt] + ms
+            if (row[AccountT.bannedUntil] in 1..now) it[bannedUntil] = minOf(now, row[AccountT.bannedUntil] + ms)
+        }
+    }
+    ServerMetaT.selectAll().where { ServerMetaT.key eq WORLD_SINCE_KEY }.firstOrNull()?.get(ServerMetaT.value)?.toLongOrNull()?.let { since ->
+        ServerMetaT.update({ ServerMetaT.key eq WORLD_SINCE_KEY }) { it[value] = (since + ms).toString() }
+    }
+}
 
 /** Deletes every account whose inactivity period is over. Admins from `config.json` are never deleted. */
 fun Ctx.deleteInactiveAccounts() {

@@ -50,10 +50,10 @@ class CombatTest {
 
     @Test
     fun counterBonusApplies() {
-        // Infantry counters shooters: 25 % more damage
+        // Infantry counters shooters: 50 % more damage
         val vsShooter = simulateCombat(listOf(stack(1, 1, UnitType.INFANTRY, 100)), listOf(stack(2, 2, UnitType.SHOOTER, 100)), cfg)
         val vsVehicle = simulateCombat(listOf(stack(1, 1, UnitType.INFANTRY, 100)), listOf(stack(2, 2, UnitType.VEHICLE, 100)), cfg)
-        val expectedVsShooter = 100 * 10.0 * 1.25 * 100 / (100 + 8)
+        val expectedVsShooter = 100 * 10.0 * 1.5 * 100 / (100 + 8)
         val expectedVsVehicle = 100 * 10.0 * 1.0 * 100 / (100 + 10)
         assertEquals(expectedVsShooter, vsShooter.firstRoundDamage.getValue(2), 1e-9)
         assertEquals(expectedVsVehicle, vsVehicle.firstRoundDamage.getValue(2), 1e-9)
@@ -87,9 +87,9 @@ class CombatTest {
     fun damageIsSplitByHpShare() {
         val defenders = listOf(stack(2, 2, UnitType.INFANTRY, 100), stack(3, 2, UnitType.VEHICLE, 100))
         val r = simulateCombat(listOf(stack(1, 1, UnitType.VEHICLE, 100)), defenders, cfg)
-        val share2 = 100 * 100.0 / (100 * 100.0 + 100 * 120.0)
+        val share2 = 100 * 100.0 / (100 * 100.0 + 100 * 110.0)
         // Vehicles counter infantry
-        assertEquals(100 * 12.0 * share2 * 1.25 * 100 / 112, r.firstRoundDamage.getValue(2), 1e-9)
+        assertEquals(100 * 12.0 * share2 * 1.5 * 100 / 112, r.firstRoundDamage.getValue(2), 1e-9)
     }
 
     @Test

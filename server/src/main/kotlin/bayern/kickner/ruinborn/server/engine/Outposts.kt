@@ -275,12 +275,12 @@ private fun Ctx.fightForOutpost(attacker: Long, kind: MarchKind, marches: List<M
     announceBattle(marches, target, out)
     marches.zip(attackers).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
     if (held) garrison.zip(defenders).forEach { (m, f) -> setMarchTroops(m.id, f.survivors) }
-    if (out.result.fought) {
+    if (realFight(out)) {
         if (kind == MarchKind.RALLY) marches.forEach { addCombatBadges(it.playerId, balance.badges.perRally) }
-        if (held) {
-            garrison.forEach { addCombatBadges(it.playerId, balance.badges.perReinforcement) }
-            if (out.attackerWon) pvpXp(defenders).let { xp -> attackers.forEach { awardXp(it, xp) } } else pvpXp(attackers).let { xp -> defenders.forEach { awardXp(it, xp) } }
-        }
+        if (held) garrison.forEach { addCombatBadges(it.playerId, balance.badges.perReinforcement) }
+    }
+    if (out.result.fought && held) {
+        if (out.attackerWon) pvpXp(defenders).let { xp -> attackers.forEach { awardXp(it, xp) } } else pvpXp(attackers).let { xp -> defenders.forEach { awardXp(it, xp) } }
     }
 
     val involved = (marches + garrison).map { it.playerId }.toSet()

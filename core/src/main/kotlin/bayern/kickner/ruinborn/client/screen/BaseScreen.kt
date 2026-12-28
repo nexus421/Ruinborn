@@ -7,6 +7,7 @@ import bayern.kickner.ruinborn.client.dialog.openStartDialog
 import bayern.kickner.ruinborn.client.render.BaseContent
 import bayern.kickner.ruinborn.client.render.BaseLook
 import bayern.kickner.ruinborn.client.render.gfx.Iso
+import bayern.kickner.ruinborn.client.ui.onBase
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
@@ -53,7 +54,7 @@ class BaseScreen(game: RuinbornGame) : WorldScreen(game, onMap = false) {
         return BaseLook(
             time, now, night(), p.cosmetics.skin, game.settings.badges, lively = game.settings.saver.not(), selected = selected,
             battle = s.battles.any { it.event.targetKind == MapObjectKind.BASE && it.event.defenderId == p.playerId && now < it.until },
-            alarm = p.incoming.any { it.target == null && it.kind != MarchKind.SCOUT },
+            alarm = p.incoming.any { it.onBase },
         )
     }
 

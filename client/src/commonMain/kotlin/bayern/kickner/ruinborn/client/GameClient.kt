@@ -10,6 +10,7 @@ import bayern.kickner.ruinborn.client.state.BattleFlash
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.GameStore
 import bayern.kickner.ruinborn.client.state.MapData
+import bayern.kickner.ruinborn.client.state.latestChat
 import bayern.kickner.ruinborn.client.state.mergeChat
 import bayern.kickner.ruinborn.shared.Log
 import bayern.kickner.ruinborn.shared.dto.DeleteAccountRequest
@@ -167,6 +168,12 @@ class GameClient(
         }
     }
 
+    /** The way out if app and server do not fit together: another server can still work (E-114). */
+    fun leaveServer() {
+        store.update { it.copy(outdated = false, serverOutdated = false) }
+        if (state.loggedIn) logout()
+    }
+
     /** Deletes the own account for good (E-70). After that there is nothing left to log out from. */
     fun deleteAccount(password: String, name: String, onDone: (ApiResult<OkResponse>) -> Unit) = command({ deleteAccount(DeleteAccountRequest(password, name)) }) { r ->
         if (r is ApiResult.Ok) endSession(null)
@@ -178,7 +185,8 @@ class GameClient(
         socket.stop()
         api.token = null
         tokens.save(null)
-        store.update { GameState(version = it.version, balance = it.balance, rules = it.rules, outdated = it.outdated) }
+        // Whether app and server fit together is a matter of this server, the next one is asked again.
+        store.update { GameState(version = it.version, balance = it.balance, rules = it.rules) }
         onLoggedOut(reason)
     }
 
@@ -268,7 +276,7 @@ class GameClient(
     /** `false` = no answer. */
     suspend fun reloadChat(channel: String): Boolean {
         val r = api.chat(channel)
-        r.valueOrNull?.let { list -> onUi { store.update { it.copy(chat = it.chat + (channel to mergeChat(it.chat[channel].orEmpty(), list))) } } }
+        r.valueOrNull?.let { list -> onUi { store.update { it.copy(chat = it.chat + (channel to latestChat(it.chat[channel].orEmpty(), list))) } } }
         return r.worthRetrying.not()
     }
 

@@ -163,11 +163,16 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         return (b.reinforceBase!! + b.reinforcePerLevel!! * (allianceCenterLevel - 1)).toLong()
     }
 
-    /** Attack limit (E-36): `true` if an actor with [actorHq] may not act against a target with [targetHq]. */
-    fun levelGapBlocks(actorHq: Int, targetHq: Int): Boolean {
-        val g = balance.protection.levelGap
-        return targetHq < g.openFromHq && actorHq > targetHq + g.maxAbove
-    }
+    /**
+     * Attack limit (E-36, E-104): `true` if an actor with [actorHq] may not act against a target with [targetHq]. While one of them is
+     * below `openFromHq` they may be at most `maxAbove` levels apart, so whoever may attack can also be attacked.
+     */
+    fun levelGapBlocks(actorHq: Int, targetHq: Int): Boolean = targetTooWeak(actorHq, targetHq) || targetTooStrong(actorHq, targetHq)
+
+    fun targetTooWeak(actorHq: Int, targetHq: Int): Boolean =
+        with(balance.protection.levelGap) { targetHq < openFromHq && actorHq > targetHq + maxAbove }
+
+    fun targetTooStrong(actorHq: Int, targetHq: Int): Boolean = targetTooWeak(targetHq, actorHq)
 
     /** Resources of one donation into [tech] while the category is at [level] (E-39). */
     fun donationCost(tech: AllianceTech, level: Int): Cost {

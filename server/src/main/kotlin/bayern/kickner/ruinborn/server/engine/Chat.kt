@@ -12,6 +12,7 @@ import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.rules.Validation
 import org.jetbrains.exposed.v1.core.ResultRow
+import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -31,7 +32,7 @@ fun chatDto(row: ResultRow, names: Map<Long, String>, frames: Map<Long, Cosmetic
     val deleted = row[ChatMessageT.deleted]
     return ChatMessageDto(
         id = row[ChatMessageT.id], channel = row[ChatMessageT.channel].substringBefore(':'), senderId = sender,
-        senderName = sender?.let { names[it] } ?: "System", frame = sender?.let { frames[it] } ?: Cosmetic.FRAME_DEFAULT,
+        senderName = if (sender == null) "System" else names[sender] ?: "Gelöschtes Konto", frame = sender?.let { frames[it] } ?: Cosmetic.FRAME_DEFAULT,
         text = if (deleted) DELETED_TEXT else row[ChatMessageT.text], createdAt = row[ChatMessageT.createdAt], deleted = deleted,
         system = sender == null,
     )
@@ -82,6 +83,9 @@ fun Ctx.systemChat(text: String) {
 
 fun Ctx.reportChat(pid: Long, messageId: Long): Res<Unit> {
     ensure(ChatMessageT.selectAll().where { ChatMessageT.id eq messageId }.empty().not(), ErrorCode.NOT_FOUND) { "Nachricht nicht gefunden." }?.let { return it }
+    val again = ChatReportT.selectAll()
+        .where { (ChatReportT.messageId eq messageId) and (ChatReportT.reporterId eq pid) and (ChatReportT.resolved eq false) }.empty().not()
+    if (again) return OK
     ChatReportT.insert {
         it[ChatReportT.messageId] = messageId
         it[reporterId] = pid

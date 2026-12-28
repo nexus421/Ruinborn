@@ -8,6 +8,7 @@ import bayern.kickner.ruinborn.shared.balance.Cost
 import bayern.kickner.ruinborn.shared.dto.GatherReport
 import bayern.kickner.ruinborn.shared.dto.IncomingDto
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
+import bayern.kickner.ruinborn.shared.dto.Pos
 import bayern.kickner.ruinborn.shared.dto.ScoutReport
 import bayern.kickner.ruinborn.shared.dto.ScoutResource
 import bayern.kickner.ruinborn.shared.dto.SystemReport
@@ -27,12 +28,12 @@ import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.normalized
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.floorSafe
+import kotlin.math.roundToInt
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
-import kotlin.math.roundToInt
 
 // ---------------------------------------------------------------- Helpers
 
@@ -85,16 +86,30 @@ fun Ctx.endOwnProtection(pid: Long) {
 
 fun Ctx.isProtected(pid: Long): Boolean = player(pid).protectedAt(now)
 
-const val LEVEL_GAP_TEXT = "Dieses Ziel ist zu schwach für dich (HQ-Abstand)."
-
 /**
- * Attack limit (E-36): a failure if the strongest of [actors] is too strong for the player [targetPid]. Settles all of them first, an HQ
- * finished while its player is offline counts at once (E-92).
+ * Attack limit (E-36, E-104): a failure if one of [actors] is too strong for the player [targetPid], or if the target is too strong for
+ * [leader], who started the attack. Small members may help against somebody strong, so nobody else is checked in that direction. Settles
+ * all of them first, an HQ finished while its player is offline counts at once (E-92).
  */
-fun Ctx.levelGapProblem(actors: Collection<Long>, targetPid: Long): ResultFailure? {
+fun Ctx.levelGapProblem(actors: Collection<Long>, targetPid: Long, leader: Long? = null): ResultFailure? {
     (actors + targetPid).forEach { settle(it) }
-    val actorHq = actors.maxOfOrNull { hqOf(it) } ?: return null
-    return if (rules.levelGapBlocks(actorHq, hqOf(targetPid))) fail(ErrorCode.LEVEL_GAP, LEVEL_GAP_TEXT) else null
+    val targetHq = hqOf(targetPid)
+    return when {
+        actors.any { rules.targetTooWeak(hqOf(it), targetHq) } -> fail(ErrorCode.LEVEL_GAP, "Dieses Ziel ist zu schwach für dich (HQ-Abstand).")
+        leader != null && rules.targetTooStrong(hqOf(leader), targetHq) -> fail(ErrorCode.LEVEL_GAP, "Dieses Ziel ist zu stark für dich (HQ-Abstand).")
+        else -> null
+    }
+}
+
+/** Whether an own attack on a player or on the outpost of another alliance has not arrived yet, so no shield can be used (E-103). */
+fun Ctx.attackUnderWay(pid: Long): Boolean = marchesOf(pid).any { m ->
+    when {
+        m.kind == MarchKind.ATTACK && m.state == MarchState.OUTBOUND ->
+            m.targetId?.let { mapObject(it) }?.kind.let { it == MapObjectKind.BASE || it == MapObjectKind.FIELD }
+        m.kind == MarchKind.RALLY && m.state != MarchState.RETURNING ->
+            m.rallyId?.let { rallyRow(it) }?.let { it.versusAlliance || mapObject(it.targetId)?.kind == MapObjectKind.BASE } ?: false
+        else -> false
+    }
 }
 
 fun Ctx.insertMarch(
@@ -141,7 +156,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
         MarchKind.SCOUT -> {
             ensure(target.kind == MapObjectKind.BASE && target.playerId != pid, ErrorCode.TARGET_INVALID) { "Aufklären geht nur bei fremden Basen." }?.let { return it }
             ensure(sameAlliance(pid, target.playerId!!).not(), ErrorCode.TARGET_INVALID) { "Allianzmitglieder können nicht aufgeklärt werden." }?.let { return it }
-            levelGapProblem(listOf(pid), target.playerId)?.let { return it }
+            levelGapProblem(listOf(pid), target.playerId, leader = pid)?.let { return it }
             ensure(isProtected(target.playerId).not(), ErrorCode.TARGET_SHIELDED) { "Die Basis ist geschützt." }?.let { return it }
             val scouts = marchesOf(pid).count { it.kind == MarchKind.SCOUT }
             ensure(scouts < balance.marches.maxScouts, ErrorCode.MARCH_LIMIT) { "Es läuft bereits eine Aufklärung." }?.let { return it }
@@ -158,7 +173,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
             MapObjectKind.BASE -> {
                 ensure(target.playerId != pid, ErrorCode.TARGET_INVALID) { "Die eigene Basis kann nicht angegriffen werden." }?.let { return it }
                 ensure(sameAlliance(pid, target.playerId!!).not(), ErrorCode.TARGET_INVALID) { "Allianzmitglieder können nicht angegriffen werden." }?.let { return it }
-                levelGapProblem(listOf(pid), target.playerId)?.let { return it }
+                levelGapProblem(listOf(pid), target.playerId, leader = pid)?.let { return it }
                 ensure(isProtected(target.playerId).not(), ErrorCode.TARGET_SHIELDED) { "Die Basis ist geschützt." }?.let { return it }
                 pvp = true
             }
@@ -167,7 +182,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
                 ensure(g != null && g.playerId != pid && sameAlliance(pid, g.playerId).not(), ErrorCode.TARGET_INVALID) {
                     "Hier sammelt kein fremder Marsch."
                 }?.let { return it }
-                levelGapProblem(listOf(pid), g!!.playerId)?.let { return it }
+                levelGapProblem(listOf(pid), g!!.playerId, leader = pid)?.let { return it }
                 pvp = true
             }
             MapObjectKind.NEST -> return fail(ErrorCode.TARGET_INVALID, "Zombie-Nester sind nur per Sammelangriff angreifbar.")
@@ -252,7 +267,10 @@ fun Ctx.incomingFor(pid: Long): List<IncomingDto> {
         if (outpost != null && outpost.allianceId == allianceIdOf(pid) && allianceIdOf(m.playerId) != outpost.allianceId) {
             result += IncomingDto(m.id, accountName(m.playerId), m.kind, m.arriveAt, rallyId = m.rallyId, target = siteOf(outpost).name)
         }
-        if (victimOf(m) == pid) result += IncomingDto(m.id, accountName(m.playerId), m.kind, m.arriveAt, rallyId = m.rallyId)
+        if (victimOf(m) == pid) {
+            val field = m.targetId?.let { mapObject(it) }?.takeIf { it.kind == MapObjectKind.FIELD }?.let { Pos(it.x, it.y) }
+            result += IncomingDto(m.id, accountName(m.playerId), m.kind, m.arriveAt, rallyId = m.rallyId, field = field)
+        }
     }
     // Waiting rallies against the own base or an outpost of the own alliance.
     val own = (allianceIdOf(pid)?.let { outpostsOf(it) } ?: emptyList()).associate { it.objectId to siteOf(it).name } + listOfNotNull(baseOf(pid)?.let { it.id to null })
@@ -426,13 +444,13 @@ fun Ctx.validPlayerTarget(attacker: Long, target: MapObjectRow): Boolean {
     val owner = target.playerId ?: return false
     if (target.kind != MapObjectKind.BASE || owner == attacker) return false
     settle(owner)
-    return sameAlliance(attacker, owner).not() && isProtected(owner).not() && levelGapProblem(listOf(attacker), owner) == null
+    return sameAlliance(attacker, owner).not() && isProtected(owner).not() && levelGapProblem(listOf(attacker), owner, leader = attacker) == null
 }
 
 /** Attack limit on arrival at a gathering march: measured by the march owner's HQ (E-36). */
 private fun Ctx.gathererAllowed(attacker: Long, field: MapObjectRow): Boolean {
     val owner = field.occupiedBy?.let { march(it) }?.playerId ?: return true
-    return levelGapProblem(listOf(attacker), owner) == null
+    return levelGapProblem(listOf(attacker), owner, leader = attacker) == null
 }
 
 /** Report "target not available", with the [reason] if there is one, and turn back. */

@@ -317,7 +317,7 @@ class GiftsAndLuckTest {
         hero(pid, HeroId.HERMES, 20)
         hero(pid, HeroId.ZEUS, 20)
         fun time(h: HeroId?) = w.exec { ok(travelMs(pid, h, 0.0, 0.0, 10, 0, 12.0)) }
-        assertEquals(listOf(120_000L, 120_000L, 100_000L), listOf(null, HeroId.RHEA, HeroId.HERMES).map { time(it) })
+        assertEquals(listOf(120_000L, 120_000L, 67_000L), listOf(null, HeroId.RHEA, HeroId.HERMES).map { time(it) })
         fun size(h: HeroId?) = w.exec { ok(marchSizeOf(pid, h)) }
         assertEquals(listOf(2_100L, 2_100L, 2_520L), listOf(null, HeroId.HERMES, HeroId.ZEUS).map { size(it) })
         // The limit counts with the hero who leads this march, also on the way home.
@@ -329,7 +329,7 @@ class GiftsAndLuckTest {
         assertIs<ResultOf2.Success<*>>(go(HeroId.HERMES, 1_000))
         val out = w.state(pid).marches.single().let { it.arriveAt - it.departAt }
         arrive(pid)
-        assertEquals(20_000L to 20_000L, out to w.state(pid).marches.single().let { it.arriveAt - it.departAt })
+        assertEquals(14_000L to 14_000L, out to w.state(pid).marches.single().let { it.arriveAt - it.departAt })
     }
 
     @Test
@@ -342,7 +342,7 @@ class GiftsAndLuckTest {
         hero(b, HeroId.HERMES, 20)
         val rally = w.exec { createRally(a, RallyRequest(nest.first, nest.second, 5, HeroId.RHEA, inf(100))) }
         w.exec { joinRally(b, rally, RallyJoinRequest(HeroId.HERMES, inf(100))) }
-        assertEquals(20_000L, w.state(b).marches.single().let { it.arriveAt - it.departAt }, "zum Treffpunkt führt sein eigener Held")
+        assertEquals(14_000L, w.state(b).marches.single().let { it.arriveAt - it.departAt }, "zum Treffpunkt führt sein eigener Held")
         w.advance(5 * 60_000)
         w.state(a).marches.single().let { assertEquals(60_000L, it.arriveAt - w.clock.now(), "danach zählt nur der Held der Anführerin") }
     }

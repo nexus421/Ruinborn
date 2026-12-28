@@ -100,7 +100,7 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
     val out = fight(setup)
     announceBattle(attackMarches, target, out, defPid)
     lockRelocation(attackMarches)
-    if (out.result.fought) {
+    if (realFight(out)) {
         reinforcements.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perReinforcement) }
         // Rally badges only when there was a real fight (E-40).
         if (kind == MarchKind.RALLY) attackMarches.map { it.playerId }.distinct().forEach { addCombatBadges(it, balance.badges.perRally) }
@@ -118,7 +118,8 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
         val econ = economyOf(defPid)
         val stock = player(defPid).stock
         val loads = attackMarches.map { m -> loadOf(march(m.id)!!) }
-        totalLoot = loot(stock.plunderable(econ.protectedAmount), loads.sum())
+        val plunderable = stock.plunderable(econ.protectedAmount)
+        totalLoot = loot(plunderable, loads.sum())
         saveStock(defPid, stock - totalLoot)
         distributeCost(totalLoot, loads).forEachIndexed { i, share ->
             val m = attackMarches[i]
@@ -127,7 +128,12 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
         }
         val xp = pvpXp(out.defenders)
         attackers.forEach { awardXp(it, xp) }
-        registerDefenseLoss(defPid)
+        // Only a defeat that hurts counts, otherwise a friend with one soldier could give out shields (E-102).
+        val minLoss = balance.protection.recoveryMinLoss
+        val unitsLost = home.losses.values.sumOf { it.toLong() }
+        val unitsBefore = home.troops.sumOf { it.count.toLong() } + marchesOf(defPid).sumOf { it.units.toLong() }
+        val robbed = totalLoot.total > 0 && totalLoot.total >= plunderable.total * minLoss
+        if (robbed || unitsLost > 0 && unitsLost >= unitsBefore * minLoss) registerDefenseLoss(defPid)
     } else {
         val xp = pvpXp(out.attackers)
         (listOf(home) + reinfFighters).forEach { awardXp(it, xp) }
@@ -157,7 +163,7 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
     return true
 }
 
-/** Three lost defenses within 12 h trigger the recovery shield. Counting then starts over. */
+/** Three lost defenses within 12 h trigger the recovery shield. Counting then starts over, so the next three bring the next shield. */
 fun Ctx.registerDefenseLoss(pid: Long) {
     DefenseLossT.insert {
         it[playerId] = pid

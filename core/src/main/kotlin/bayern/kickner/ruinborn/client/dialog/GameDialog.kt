@@ -36,6 +36,9 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         setOverscroll(false, true)
     }
 
+    /** Stays visible above the scrolling part, for choices that everything below depends on. */
+    protected val head = Table()
+
     /** Stays visible below the scrolling part, for the most important button. */
     protected val footer = Table()
     private val pill = Container<Actor>()
@@ -64,6 +67,7 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         titleTable.add(titleLabel).minWidth(0f).left()
         titleTable.add(pill).left().padLeft(16f)
         titleTable.add().expandX()
+        add(head).growX().minWidth(0f).row()
         add(scroll).grow().row()
         // A row that wants more than there is must not widen the dialog, otherwise both of its sides leave the display (E-79).
         add(footer).growX().minWidth(0f)
@@ -123,6 +127,8 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         refreshLater = false
         val y = scroll.scrollY
         val typingIn = (stage?.keyboardFocus as? TextField)?.takeIf { it.isDescendantOf(content) }
+        head.clearChildren()
+        head.defaults().growX().minWidth(0f).padBottom(12f)
         content.clearChildren()
         content.defaults().growX().minWidth(0f).padBottom(14f)
         footer.clearChildren()
@@ -130,6 +136,7 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         build()
         // Removing a field takes the focus from it. If it is back, the player goes on typing.
         if (typingIn != null && typingIn.isDescendantOf(content)) stage?.keyboardFocus = typingIn
+        head.invalidateHierarchy()
         footer.invalidateHierarchy()
         content.invalidateHierarchy()
         stage?.let { layoutIn(it) }
@@ -196,7 +203,7 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         content.width = scroll.width
         content.invalidate()
         content.validate()
-        height = (content.prefHeight + footer.prefHeight + padTop + padBottom).coerceIn(DialogSpace.MIN_HEIGHT.coerceAtMost(space.maxHeight), space.maxHeight)
+        height = (head.prefHeight + content.prefHeight + footer.prefHeight + padTop + padBottom).coerceIn(DialogSpace.MIN_HEIGHT.coerceAtMost(space.maxHeight), space.maxHeight)
         restY = if (popup) space.bottom + (space.maxHeight - height) / 2 else space.bottom
         x = (stage.width - width) / 2
         place()

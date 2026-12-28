@@ -218,6 +218,9 @@ fun Ctx.useItem(pid: Long, req: ItemUseRequest): Res<Unit> {
         }
         item.isShield -> {
             ensure(req.count == 1, ErrorCode.VALIDATION) { "Schilde werden einzeln benutzt." }?.let { return it }
+            ensure(attackUnderWay(pid).not(), ErrorCode.REQUIREMENT_NOT_MET) {
+                "Solange dein Angriff auf andere Spieler läuft, geht kein Schild. Sobald deine Truppen auf dem Rückweg sind, geht es wieder."
+            }?.let { return it }
             addItem(pid, item, -1)
             activateShield(pid, rules.hoursMs(balance.items.shields.getValue(item)), "Friedensschild")
         }

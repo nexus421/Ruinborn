@@ -7,6 +7,7 @@ import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.ErrorCode
+import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
@@ -45,16 +46,25 @@ fun Ctx.addBadges(pid: Long, amount: Long) {
 }
 
 /** Badges from rallies and reinforcements, capped per day (`badges.combatPerDay`). */
-fun Ctx.addCombatBadges(pid: Long, amount: Long) {
+fun Ctx.addCombatBadges(pid: Long, amount: Long) = addCappedBadges(pid, amount, balance.badges.combatPerDay, PlayerT.combatBadges)
+
+/** Badges for alliance help. Without the cap, starting, helping and cancelling the same order gave as many as anybody wanted (E-101). */
+fun Ctx.addHelpBadges(pid: Long, amount: Long) = addCappedBadges(pid, amount, balance.badges.helpPerDay, PlayerT.helpBadges)
+
+/** [column] counts what the player got on `badge_day`. */
+private fun Ctx.addCappedBadges(pid: Long, amount: Long, limit: Long, column: Column<Long>) {
     val row = PlayerT.selectAll().where { PlayerT.id eq pid }.firstOrNull() ?: return
     val today = dayKey()
-    val used = if (row[PlayerT.badgeDay] == today) row[PlayerT.combatBadges] else 0L
-    val granted = minOf(amount, balance.badges.combatPerDay - used).coerceAtLeast(0)
-    if (granted <= 0) return
-    PlayerT.update({ PlayerT.id eq pid }) {
+    val newDay = row[PlayerT.badgeDay] != today
+    if (newDay) PlayerT.update({ PlayerT.id eq pid }) {
         it[badgeDay] = today
-        it[combatBadges] = used + granted
+        it[combatBadges] = 0
+        it[helpBadges] = 0
     }
+    val used = if (newDay) 0L else row[column]
+    val granted = minOf(amount, limit - used).coerceAtLeast(0)
+    if (granted <= 0) return
+    PlayerT.update({ PlayerT.id eq pid }) { it[column] = used + granted }
     addBadges(pid, granted)
 }
 
@@ -69,7 +79,8 @@ fun Ctx.allianceTechDtos(allianceId: Long): List<AllianceTechDto> = techState(al
 }
 
 /**
- * One donation into [tech]: member only, category below its maximum, daily limit not reached, enough resources.
+ * One donation into [tech]: member only, daily limit not reached, enough resources. A category at its maximum still takes donations,
+ * they no longer raise anything but count for badges and "Kamerad" (E-106).
  * The player pays the cost of the current level and gets badges, the category gets one step of progress. When the
  * threshold is reached the level rises; all members are settled first so production before the change keeps the
  * old bonus.
@@ -79,7 +90,6 @@ fun Ctx.donate(pid: Long, tech: AllianceTech): Res<Unit> {
     val m = membership(pid) ?: return fail(ErrorCode.NOT_IN_ALLIANCE, "Spenden geht nur in einer Allianz.")
     val c = balance.allianceTech.categories.getValue(tech)
     val (level, progress) = techState(m.allianceId).getValue(tech)
-    ensure(level < c.maxLevel, ErrorCode.MAX_LEVEL) { "Diese Kategorie ist voll ausgebaut." }?.let { return it }
     val left = donationsLeft(pid)
     ensure(left > 0, ErrorCode.VALIDATION) { "Du hast heute schon ${balance.allianceTech.donationsPerDay} Mal gespendet." }?.let { return it }
     pay(pid, rules.donationCost(tech, level)).orReturn { return it }
@@ -90,6 +100,10 @@ fun Ctx.donate(pid: Long, tech: AllianceTech): Res<Unit> {
     addBadges(pid, balance.badges.perDonation)
     // Without other members there is nobody to help (E-95).
     addDaily(pid, DailyTask.COMRADE, 1)
+    if (level >= c.maxLevel) {
+        notifyAlliance(m.allianceId)
+        return OK
+    }
     val members = allianceMembers(m.allianceId).map { it.playerId }
     val levelUp = progress + 1 >= c.donationsPerLevel[level]
     if (levelUp) members.forEach { settle(it) }

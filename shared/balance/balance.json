@@ -60,7 +60,7 @@
   },
   "units": {
     "INFANTRY": { "atk": 10, "def": 12, "hp": 100, "load": 12, "secPerTile": 12, "cost": [30, 20, 5],  "trainSec": 10 },
-    "VEHICLE":  { "atk": 12, "def": 10, "hp": 120, "load": 8,  "secPerTile": 6,  "cost": [20, 30, 10], "trainSec": 12 },
+    "VEHICLE":  { "atk": 12, "def": 10, "hp": 110, "load": 8,  "secPerTile": 6,  "cost": [20, 30, 10], "trainSec": 12 },
     "SHOOTER":  { "atk": 14, "def": 8,  "hp": 80,  "load": 10, "secPerTile": 10, "cost": [25, 25, 5],  "trainSec": 11 }
   },
   "tiers": { "maxTier": 8, "statGrowth": 1.6, "loadGrowth": 1.3, "trainGrowth": 1.4, "unlockLevels": [1, 5, 9, 13, 17, 35, 60, 90] },
@@ -77,7 +77,7 @@
       "KAYA":   { "unlockHq": 15, "bonusPerLevel": { "GATHER_SPEED": 0.02, "LOAD": 0.01 } },
       "BROCK":  { "unlockHq": 35, "bonusPerLevel": { "VEHICLE_ATK": 0.01, "VEHICLE_DEF": 0.01 } },
       "NOVA":   { "unlockHq": 50, "bonusPerLevel": { "SHOOTER_ATK": 0.01, "SHOOTER_DEF": 0.01 } },
-      "HERMES": { "unlockHq": 75, "bonusPerLevel": { "MARCH_SPEED": 0.01, "LOAD": 0.01 } },
+      "HERMES": { "unlockHq": 75, "bonusPerLevel": { "MARCH_SPEED": 0.04, "LOAD": 0.01 } },
       "ZEUS":   { "unlockHq": 100, "bonusPerLevel": { "INFANTRY_ATK": 0.01, "INFANTRY_DEF": 0.01, "VEHICLE_ATK": 0.01, "VEHICLE_DEF": 0.01, "SHOOTER_ATK": 0.01, "SHOOTER_DEF": 0.01, "MARCH_SIZE": 0.01 } }
     }
   },
@@ -121,6 +121,7 @@
     "intervalSec": 300,
     "maxAttempts": 50,
     "nightlyMoveShare": 0.2,
+    "nestEveryHours": 4,
     "zones": [
       { "zone": 1, "zombies": { "minLevel": 1,  "maxLevel": 7,  "count": 300 }, "nests": { "minLevel": 1, "maxLevel": 1, "count": 0 }, "fields": { "minLevel": 1, "maxLevel": 2, "count": 150 } },
       { "zone": 2, "zombies": { "minLevel": 6,  "maxLevel": 18, "count": 200 }, "nests": { "minLevel": 1, "maxLevel": 3, "count": 3 }, "fields": { "minLevel": 2, "maxLevel": 3, "count": 100 } },
@@ -131,7 +132,7 @@
   "marches": { "maxScouts": 1, "minUnits": 1, "emergencyRecall": { "unlockHq": 10, "cooldownHours": 4, "returnSec": 3 } },
   "combat": {
     "maxRounds": 500,
-    "counterMultiplier": 1.25,
+    "counterMultiplier": 1.5,
     "defenseConstant": 100,
     "luck": 0.05,
     "rating": { "hopelessKillShare": 0.5, "superiorLossShare": 0.2 },
@@ -140,7 +141,7 @@
   },
   "scouting": { "foodCost": 500, "secPerTile": 4 },
   "protection": {
-    "newbieHours": 168, "newbieEndsAtHq": 10, "recoveryLosses": 3, "recoveryWindowHours": 12, "recoveryShieldHours": 4,
+    "newbieHours": 168, "newbieEndsAtHq": 10, "recoveryLosses": 3, "recoveryWindowHours": 12, "recoveryShieldHours": 4, "recoveryMinLoss": 0.05,
     "inactivityDays": 7, "offlineShieldDays": 60, "deleteAfterDays": 120,
     "levelGap": { "openFromHq": 15, "maxAbove": 5 }
   },
@@ -263,7 +264,7 @@
       "DEFENSE":    { "maxLevel": 5, "donationsPerLevel": [80, 140, 220, 300, 380], "cost": [0, 375, 375],      "costGrowth": 1.5, "bonusPerLevel": { "INFANTRY_DEF": 0.01, "VEHICLE_DEF": 0.01, "SHOOTER_DEF": 0.01 } }
     }
   },
-  "badges": { "perHelp": 1, "perRally": 10, "perReinforcement": 10, "perDonation": 1, "combatPerDay": 50 },
+  "badges": { "perHelp": 1, "perRally": 10, "perReinforcement": 10, "perDonation": 1, "combatPerDay": 50, "helpPerDay": 30, "minPowerShare": 0.25 },
   "shop": [
     { "item": "SHIELD_24H", "price": 300, "weeklyLimit": 1 },
     { "item": "SHIELD_3D",  "price": 800, "weeklyLimit": 1 },

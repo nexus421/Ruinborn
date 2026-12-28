@@ -9,17 +9,16 @@ import bayern.kickner.ruinborn.client.render.outpostRelation
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Palette
-import bayern.kickner.ruinborn.client.ui.label
-import bayern.kickner.ruinborn.client.ui.tiles
-import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.client.ui.allianceTab
 import bayern.kickner.ruinborn.client.ui.claimableAchievements
 import bayern.kickner.ruinborn.client.ui.claimableDaily
+import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.tasksTab
+import bayern.kickner.ruinborn.client.ui.tiles
+import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.balance.Reward
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceDetailDto
-import bayern.kickner.ruinborn.shared.dto.DonateRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceRequestDto
 import bayern.kickner.ruinborn.shared.dto.AllianceSettingsRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceSummaryDto
@@ -27,6 +26,7 @@ import bayern.kickner.ruinborn.shared.dto.BattleParticipant
 import bayern.kickner.ruinborn.shared.dto.BattleReport
 import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
 import bayern.kickner.ruinborn.shared.dto.CosmeticEquipRequest
+import bayern.kickner.ruinborn.shared.dto.DonateRequest
 import bayern.kickner.ruinborn.shared.dto.GatherReport
 import bayern.kickner.ruinborn.shared.dto.GiftDto
 import bayern.kickner.ruinborn.shared.dto.HelpRequestDto
@@ -40,11 +40,13 @@ import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.dto.ScoutReport
 import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.model.AllianceRank
+import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.JoinMode
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Role
+import bayern.kickner.ruinborn.shared.rules.Rules
 import bayern.kickner.ruinborn.shared.rules.Validation
 import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -74,6 +76,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
     private var outposts: OutpostsDto? = null
     private var query = ""
     private var version = -1
+    private var rank: AllianceRank? = null
 
     /** Chosen for a new alliance. */
     private var newMode = JoinMode.OPEN
@@ -82,8 +85,11 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
     private var changedMode: JoinMode? = null
 
     override fun onState(s: GameState) {
-        if (s.player != null && s.allianceVersion != version) {
+        // The new rank arrives after the message about the change, and officers get to see more.
+        val newRank = s.player?.alliance?.rank
+        if (s.player != null && (s.allianceVersion != version || newRank != rank)) {
             version = s.allianceVersion
+            rank = newRank
             reload()
         }
         super.onState(s)
@@ -107,6 +113,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
         val p = state.player ?: return
         if (version < 0) {
             version = state.allianceVersion
+            rank = p.alliance?.rank
             reload()
         }
         val a = p.alliance
@@ -173,20 +180,30 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
             val r = ui.row()
             val info = Table()
             info.add(ui.label(tr("alliance.techTitle", t.tech.label(), t.level, max), "bold", wrap = true)).growX().left().row()
-            info.add(ui.label(tr("alliance.techEffect.${t.tech.name}"), "small", wrap = true)).growX().left().row()
+            info.add(ui.label(techEffect(rules, t.tech), "small", wrap = true)).growX().left().row()
             val cost = t.nextCost
             if (cost != null) {
                 info.add(ui.bar({ t.progress.toFloat() / t.needed.coerceAtLeast(1) }, Palette.barInfo)).growX().padTop(8f).row()
                 info.add(ui.label(tr("alliance.techProgress", t.progress, t.needed), "small")).left().row()
                 info.add(ui.cost(cost, available)).left()
-            } else info.add(ui.label(tr("alliance.techMax"), "small")).left()
+            } else {
+                // Donations still count for badges and "Kamerad" (E-106).
+                info.add(ui.label(tr("alliance.techMax"), "small", wrap = true)).growX().left().row()
+                info.add(ui.cost(rules.donationCost(t.tech, t.level), available)).left()
+            }
             r.add(info).growX().row()
-            val canDonate = cost != null && p.donationsLeft > 0
+            val canDonate = p.donationsLeft > 0
             r.add(ui.button(tr("alliance.donate"), enabled = canDonate) {
                 game.client.command({ donate(DonateRequest(t.tech)) }) { reload() }
             }).growX().padTop(10f)
             content.add(r).row()
         }
+    }
+
+    /** What one level of a category brings, with the numbers of this server. */
+    private fun techEffect(rules: Rules, tech: AllianceTech): String {
+        val c = rules.balance.allianceTech.categories.getValue(tech)
+        return tr("alliance.techEffect.${tech.name}", c.bonusPerLevel.values.firstOrNull()?.let { Fmt.percent(it) } ?: c.membersPerLevel)
     }
 
     private fun buildNoAlliance(p: bayern.kickner.ruinborn.shared.dto.PlayerState) {
@@ -246,13 +263,14 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
             content.add(ui.button(tr("common.save"), "secondary") { game.client.command({ allianceSettings(AllianceSettingsRequest(changedMode ?: saved, desc.text)) }) }).row()
         }
         val alone = d.members.size <= 1
+        val blockHours = Fmt.num(state.rules?.balance?.alliance?.joinBlockHours ?: 0.0)
         if (rank == AllianceRank.LEADER && alone) {
             content.add(ui.button(tr("alliance.disband"), "danger") {
-                ConfirmDialog(game, tr("alliance.disband"), tr("alliance.disbandConfirm"), danger = true) { game.client.command({ disband() }) }.show(stage)
+                ConfirmDialog(game, tr("alliance.disband"), tr("alliance.disbandConfirm", blockHours), danger = true) { game.client.command({ disband() }) }.show(stage)
             }).padTop(20f).row()
         } else if (rank != AllianceRank.LEADER || alone) {
             content.add(ui.button(tr("alliance.leave"), "danger") {
-                ConfirmDialog(game, tr("alliance.leave"), tr("alliance.leaveConfirm"), danger = true) { game.client.command({ leaveAlliance() }) }.show(stage)
+                ConfirmDialog(game, tr("alliance.leave"), tr("alliance.leaveConfirm", blockHours), danger = true) { game.client.command({ leaveAlliance() }) }.show(stage)
             }).padTop(20f).row()
         } else hint(tr("alliance.leaderLeave"))
     }

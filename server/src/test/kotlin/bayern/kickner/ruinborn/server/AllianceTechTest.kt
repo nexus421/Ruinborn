@@ -106,11 +106,13 @@ class AllianceTechTest {
     }
 
     @Test
-    fun maxedCategoryRejects() {
+    fun maxedCategoryTakesDonationsWithoutProgress() {
         val a = player("anna")
         val aid = alliance(a)
         setTech(aid, AllianceTech.DEFENSE, 5, 0)
-        expectError(ErrorCode.MAX_LEVEL, w.tryExec { donate(a, AllianceTech.DEFENSE) })
+        w.run { credit(a, Cost(0, 100_000, 100_000)) }
+        w.exec { donate(a, AllianceTech.DEFENSE) }
+        assertEquals(5 to 0, tech(a, aid, AllianceTech.DEFENSE).let { it.level to it.progress })
         assertEquals(null, tech(a, aid, AllianceTech.DEFENSE).nextCost)
     }
 

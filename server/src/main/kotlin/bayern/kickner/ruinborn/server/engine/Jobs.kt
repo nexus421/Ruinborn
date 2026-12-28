@@ -22,6 +22,9 @@ import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
+import bayern.kickner.ruinborn.shared.rules.MS_PER_SEC
+import java.time.Instant
+import java.time.LocalTime
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
@@ -33,7 +36,6 @@ import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.jetbrains.exposed.v1.jdbc.update
 import org.jetbrains.exposed.v1.jdbc.upsert
-import java.time.LocalTime
 
 // ---------------------------------------------------------------- Event dispatch
 
@@ -94,6 +96,8 @@ fun Ctx.scheduleNextRecurring(type: EventType, dueAt: Long) {
 fun Ctx.onSpawn() {
     placeOutposts()
     settleFinishedHqs()
+    announceEndedProtection()
+    val nestsDue = nestTimeCame()
     val objects = MapObjectT.selectAll().toList()
     val occupied = objects.map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
     val levels = objects.groupBy({ it[MapObjectT.kind] to it[MapObjectT.zone] }, { it[MapObjectT.level] })
@@ -136,7 +140,7 @@ fun Ctx.onSpawn() {
             }
         }
         fill(MapObjectKind.ZOMBIE, zs.zombies)
-        fill(MapObjectKind.NEST, zs.nests)
+        if (nestsDue) fill(MapObjectKind.NEST, zs.nests)
         fill(MapObjectKind.FIELD, zs.fields)
     }
 }
@@ -148,6 +152,30 @@ fun Ctx.onSpawn() {
 private fun Ctx.settleFinishedHqs() {
     TimerT.selectAll().where { (TimerT.kind eq TimerKind.BUILD) and (TimerT.target eq Plot.HQ.name) and (TimerT.endsAt lessEq now) }
         .map { it[TimerT.playerId] }.forEach { settle(it) }
+}
+
+/**
+ * New nests come at fixed times, every `spawn.nestEveryHours` from midnight on (E-108). `true` once after each of them, also if the server
+ * was off at that time, and for a new world.
+ */
+private fun Ctx.nestTimeCame(): Boolean {
+    val local = Instant.ofEpochMilli(now).atZone(config.zone)
+    val slot = "${local.toLocalDate()}/${local.hour / balance.spawn.nestEveryHours}"
+    if (ServerMetaT.selectAll().where { ServerMetaT.key eq NEST_TIME_KEY }.firstOrNull()?.get(ServerMetaT.value) == slot) return false
+    ServerMetaT.upsert {
+        it[key] = NEST_TIME_KEY
+        it[value] = slot
+    }
+    return true
+}
+
+private const val NEST_TIME_KEY = "nest_time"
+
+/** Beginner protection and offline shield run out without anybody doing something. Open maps have to know (E-109). */
+private fun Ctx.announceEndedProtection() {
+    val since = now - balance.spawn.intervalSec * MS_PER_SEC
+    PlayerT.selectAll().filter { row -> listOf(row[PlayerT.protectionUntil], row[PlayerT.offlineUntil]).any { it > since && it <= now } }
+        .forEach { row -> changedObjects += listOfNotNull(baseOf(row[PlayerT.id])?.id) }
 }
 
 private fun Ctx.zoneTiles(): Map<Int, List<Pair<Int, Int>>> = (1..3).associateWith { z ->

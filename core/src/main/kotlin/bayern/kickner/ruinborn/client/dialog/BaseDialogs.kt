@@ -77,8 +77,10 @@ class ResearchDialog(game: RuinbornGame) : GameDialog(game, tr("research.title")
                 left.add(ui.cost(cost, p.stock())).left().row()
                 if (lab in 1 until need) left.add(ui.label(tr("research.needLab", need), "bad", wrap = true)).growX().left()
                 foot.add(left).growX()
-                val time = Fmt.duration(rules.researchTimeMs(next, p.speedBonus(rules, BonusKind.RESEARCH_SPEED)))
-                foot.add(ui.button(time, enabled = lab >= need && running == null && p.canAfford(cost)) { game.client.command({ research(ResearchRequest(tech)) }) }).minWidth(190f)
+                val time = rules.researchTimeMs(next, p.speedBonus(rules, BonusKind.RESEARCH_SPEED))
+                foot.add(ui.button(Fmt.duration(time), enabled = lab >= need && running == null && p.canAfford(cost)) {
+                    game.confirmLong(stage, time) { game.client.command({ research(ResearchRequest(tech)) }) }
+                }).minWidth(190f)
                 card.add(foot).growX().padTop(8f)
             } else card.add(ui.label(bonusText(total(level)), "small", wrap = true)).growX()
             content.add(card).row()
@@ -103,11 +105,14 @@ class HospitalDialog(game: RuinbornGame) : GameDialog(game, tr("hospital.title")
         if (wounded.isEmpty()) {
             empty(tr("hospital.empty")); return
         }
+        // What has been healed meanwhile must not stay chosen, there is no slider for it any more.
+        selection.keys.retainAll(wounded.map { it.type to it.tier }.toSet())
         fun units() = selection.filterValues { it > 0 }.map { (k, v) -> TroopCount(k.first, k.second, v) }
         val costs = Table()
         val heal = ui.mainButton("") {
             val u = units()
-            if (u.isNotEmpty()) game.client.command({ heal(HealRequest(u)) })
+            val time = rules.healTimeMs(u, p.speedBonus(rules, BonusKind.HEAL_SPEED))
+            if (u.isNotEmpty()) game.confirmLong(stage, time) { game.client.command({ heal(HealRequest(u)) }) }
         }
         fun update() {
             val u = units()
@@ -246,7 +251,11 @@ class InventoryDialog(game: RuinbornGame) : GameDialog(game, tr("inventory.title
 }
 
 private fun GameDialog.shieldButton(item: ItemId) = ui.button(tr("inventory.use")) {
-    ConfirmDialog(game, item.label(), tr("inventory.shieldConfirm")) { game.client.command({ useItem(ItemUseRequest(item, 1)) }) }.show(stage)
+    // Shields do not add up (E-38). Whoever is protected for longer already would lose the item for nothing.
+    val now = game.client.api.serverTime.now()
+    val left = (state.player?.protection(now)?.second ?: 0) - now
+    val lasts = state.rules?.let { it.hoursMs(it.balance.items.shields.getValue(item)) } ?: 0
+    ConfirmDialog(game, item.label(), if (left >= lasts) tr("inventory.shieldUseless", Fmt.rough(left)) else tr("inventory.shieldConfirm")) { game.client.command({ useItem(ItemUseRequest(item, 1)) }) }.show(stage)
 }
 
 fun itemDescription(rules: Rules, item: ItemId): String = when {

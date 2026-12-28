@@ -200,16 +200,16 @@ Forschungseffekte gelten für alle eigenen Einheiten, auch in Märschen, als Ver
 
 ## 5. Militär: Truppen, Lazarett und Helden
 
-Es gibt drei Truppentypen in einem Konter-Dreieck, jeweils in acht Stufen T1 bis T8. Wer seinen Gegentyp trifft, macht 25 % mehr Schaden.
+Es gibt drei Truppentypen in einem Konter-Dreieck, jeweils in acht Stufen T1 bis T8. Wer seinen Gegentyp trifft, macht 50 % mehr Schaden.
 
-**Konter:** Infanterie schlägt Schützen, Schützen schlagen Fahrzeuge, Fahrzeuge schlagen Infanterie. Zombies und Nester haben keinen Typ, gegen sie gibt es keinen Konterbonus.
+**Konter:** Infanterie schlägt Schützen, Schützen schlagen Fahrzeuge, Fahrzeuge schlagen Infanterie. Das gilt bei gleicher Anzahl auf jeder Stufe: Der Konter gewinnt schon mit höchstens 96 % der gegnerischen Einheiten (E-111). Zombies und Nester haben keinen Typ, gegen sie gibt es keinen Konterbonus.
 
 **Grundwerte T1**
 
 | Typ | Angriff | Verteidigung | Lebenspunkte | Traglast | Tempo (s pro Feld) | Kosten N / H / S | Ausbildung pro Einheit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | Infanterie | 10 | 12 | 100 | 12 | 12 | 30 / 20 / 5 | 10 s |
-| Fahrzeuge | 12 | 10 | 120 | 8 | 6 | 20 / 30 / 10 | 12 s |
+| Fahrzeuge | 12 | 10 | 110 | 8 | 6 | 20 / 30 / 10 | 12 s |
 | Schützen | 14 | 8 | 80 | 10 | 10 | 25 / 25 / 5 | 11 s |
 
 **Stufen-Multiplikatoren** (gelten für alle drei Typen; das Tempo bleibt gleich)
@@ -254,7 +254,7 @@ Helden führen Märsche. Jeder Marsch außer der Aufklärung braucht genau einen
 | Demeter (`KAYA`) | HQ 15 | +2 % Sammeltempo, +1 % Traglast |
 | Hephaistos (`BROCK`) | HQ 35 | +1 % Angriff und Verteidigung der Fahrzeuge |
 | Artemis (`NOVA`) | HQ 50 | +1 % Angriff und Verteidigung der Schützen |
-| Hermes (`HERMES`) | HQ 75 | +1 % Marschtempo, +1 % Traglast |
+| Hermes (`HERMES`) | HQ 75 | +4 % Marschtempo, +1 % Traglast |
 | Zeus (`ZEUS`) | HQ 100 | +1 % Angriff und Verteidigung aller Truppen, +1 % Marschgröße |
 
 Die IDs in Klammern bleiben wie in Version 0.1, nur die Namen haben sich geändert. Wer einen Helden schon früher freigeschaltet hat, behält ihn.
@@ -263,7 +263,7 @@ Die IDs in Klammern bleiben wie in Version 0.1, nur die Namen haben sich geände
 - Erfahrung gibt es aus Zombiekämpfen (Abschnitt 6), aus PvP-Kämpfen (2 × Summe über getötete gegnerische Einheiten × deren Stufe) und aus Heldenhandbüchern.
 - Erfahrung erhalten nur die Helden der siegreichen Seite, auch der Verteidigungsheld. In Sammelangriffen erhält jeder beteiligte Held die volle Erfahrung.
 - Der Heldenbonus gilt nur für die Einheiten seines Marsches, auch bei Tempo und Marschgröße.
-- Verteidigungsheld: Der Held mit der höchsten Stufe, der gerade zu Hause ist, gibt seinen Bonus allen eigenen Verteidigern. Bei Gleichstand gilt die Freischalt-Reihenfolge der Tabelle.
+- Verteidigungsheld: Von den Helden zu Hause verteidigt der, dessen Bonus den Truppen zu Hause am meisten hilft, bei Gleichstand der mit der höheren Stufe, danach gilt die Freischalt-Reihenfolge der Tabelle. Er gibt seinen Bonus allen eigenen Verteidigern. So verdrängt Herakles, der nur gegen Zombies hilft, niemanden, der wirklich verteidigen kann (E-107).
 - Helden sterben nicht, werden nicht verwundet und nicht gefangen.
 - Helden werden fest freigeschaltet, es gibt kein Ziehen oder Sammeln von Helden.
 
@@ -297,6 +297,7 @@ Die Welt ist ein Raster aus 100 × 100 Feldern mit drei Zonen um das Zentrum: Au
 | Außenposten (Stufe, fest) | 1, 4 Stück | 2, 4 Stück | 3, 1 Stück |
 | Spielerbasis | Neuspawn nur hier | per Umzug ab HQ 8 | per Umzug ab HQ 14 |
 
+- Zombiegruppen und Ressourcenfelder füllt der Server alle 5 Minuten auf. Neue Nester kommen nur alle 4 Stunden, um 0, 4, 8, 12, 16 und 20 Uhr (Zeitzone des Servers): Sie sind knapp, und Allianzen können sich darauf vorbereiten und darum streiten (E-108).
 - Ein neues Objekt bekommt die Stufe, die in seiner Zone gerade am seltensten ist (bei Gleichstand Zufall). So bleiben immer auch schwache Zombies für Neue übrig. Der Typ eines Ressourcenfelds (Nahrung, Holz, Stahl) wird gleichverteilt gezogen.
 - Spawn-Job alle 5 Minuten Echtzeit: Je Zone und Objektart wird bis zur Zielanzahl aufgefüllt, auf zufälligen freien Feldern der Zone. Nach 50 erfolglosen Versuchen wird das Objekt übersprungen. Fehlt eine Stufe, wird sie auch in einer vollen Zone nachgeliefert.
 - Beim Tagesreset ziehen 20 % der Zombies, Nester und Felder an eine andere freie Stelle ihrer Zone (`spawn.nightlyMoveShare`). Ziele laufender Märsche und besammelte Felder bleiben stehen. Ohne diese Wanderung stünde nach etwa zwei Monaten alles außer Reichweite, wenn nur wenige Spieler auf dem Server sind.
@@ -430,7 +431,7 @@ Jede Seite besteht aus Stapeln. Ein Stapel sind alle Einheiten eines Besitzers m
 
 Gekämpft wird, bis eine Seite keine Einheiten mehr hat. Jede Runde, höchstens 500, läuft so ab:
 
-1. Mit den Anzahlen vom Rundenbeginn berechnet der Server für jedes Paar aus Stapel X und gegnerischem Stapel Y den Schaden S. Dabei ist k = 1,25, wenn X den Typ von Y kontert, sonst 1.
+1. Mit den Anzahlen vom Rundenbeginn berechnet der Server für jedes Paar aus Stapel X und gegnerischem Stapel Y den Schaden S. Dabei ist k = 1,5, wenn X den Typ von Y kontert, sonst 1.
 2. Jeder Stapel Y sammelt den Schaden aller Gegner in seinem Übertrag Ü (Startwert 0). Verluste = min(n, ⌊Ü ÷ h⌋), danach Ü = Ü − Verluste × h.
 3. Die Verluste beider Seiten werden gleichzeitig abgezogen. Hat eine Seite keine Einheiten mehr, endet der Kampf.
 
@@ -476,8 +477,8 @@ Jeder darf jeden angreifen, außer Mitglieder der eigenen Allianz, geschützte B
 
 **Angriffsgrenze**
 
-- Liegt das HQ des Ziels unter 15, darf das HQ des Handelnden höchstens 5 Stufen höher sein. Ab HQ 15 ist eine Basis für alle offen.
-- Gilt für Angriff und Aufklärung einer Basis, den Angriff auf einen Sammelmarsch (gemessen am HQ des Marschbesitzers) und Sammelangriffe: beim Start der Starter, beim Beitritt der Beitretende, beim Losmarschieren der stärkste Teilnehmer. Bei Ankunft wird erneut geprüft; schlägt die Prüfung fehl, kehrt der Marsch um wie bei einem geschützten Ziel. Fehlercode `LEVEL_GAP`.
+- Ist einer von beiden unter HQ 15, dürfen höchstens 5 Stufen zwischen ihnen liegen, nach oben wie nach unten. Sind beide ab HQ 15, ist alles offen. Wen man angreifen darf, der darf also auch zurückschlagen (E-104).
+- Gilt für Angriff und Aufklärung einer Basis, den Angriff auf einen Sammelmarsch (gemessen am HQ des Marschbesitzers) und Sammelangriffe: beim Start der Starter, beim Beitritt der Beitretende, beim Losmarschieren der stärkste Teilnehmer. Ob das Ziel zu stark ist, wird bei Sammelangriffen nur beim Starter geprüft, damit auch kleine Mitglieder helfen können. Bei Ankunft wird erneut geprüft; schlägt die Prüfung fehl, kehrt der Marsch um wie bei einem geschützten Ziel. Fehlercode `LEVEL_GAP`.
 - Ein HQ-Ausbau, der fertig wird, während der Spieler offline ist, zählt sofort. Die Karte zeigt die neue Stufe spätestens nach 5 Minuten (Spawn-Job). Endet mit ihr der Neulingsschutz, gilt dasselbe (E-92).
 - Verstärkungen sind nicht begrenzt (bewusste Entscheidung, E-36).
 - Für Außenposten gilt die Grenze nicht: Wer einen hält, stellt sich allen (E-55).
@@ -486,14 +487,14 @@ Jeder darf jeden angreifen, außer Mitglieder der eigenen Allianz, geschützte B
 | --- | --- | --- |
 | Neulingsschutz | Registrierung | 7 Tage; endet vorzeitig bei HQ 10 oder bei eigener PvP-Aktion |
 | Friedensschild | Spieler benutzt Item | 1 h bis 7 Tage je nach Item |
-| Erholungsschild | 3 verlorene Verteidigungen der Basis innerhalb von 12 h | 4 h; danach beginnt die Zählung neu |
+| Erholungsschild | 3 verlorene Verteidigungen der Basis innerhalb von 12 h, die wehgetan haben: mindestens 5 % der plünderbaren Rohstoffe oder 5 % aller eigenen Einheiten verloren (E-102) | 4 h, startet von selbst; danach beginnt die Zählung neu, ohne Wartezeit |
 | Offline-Schild | 7 Tage ohne Login, geprüft beim Tagesreset | bis zum nächsten Login, längstens 60 Tage nach dem letzten Login; auf der Karte mit „Zz“ erkennbar |
 | Sperrschild | Admin sperrt einen Spieler | Dauer der Sperre |
 
 **Wirkung jedes Schutzes**
 
 - Die Basis kann nicht angegriffen, aufgeklärt oder Ziel eines Sammelangriffs werden. Bereits laufende fremde Märsche finden bei Ankunft ein ungültiges Ziel und kehren um.
-- Schilde lassen sich jederzeit aktivieren, auch wenn schon ein Angriff unterwegs ist. Das Schildende ist max(bisheriges Ende, jetzt + Dauer), Schilde addieren sich also nicht.
+- Schilde lassen sich jederzeit aktivieren, auch wenn schon ein Angriff auf die eigene Basis unterwegs ist. Ausnahme: Solange ein eigener Angriff auf eine Basis, einen Sammelmarsch oder den Außenposten einer anderen Allianz hinläuft oder als Sammelangriff wartet, geht kein Schild-Item. Auf dem Rückweg geht es wieder (E-103). Der Erholungsschild ist davon nicht betroffen. Das Schildende ist max(bisheriges Ende, jetzt + Dauer), Schilde addieren sich also nicht.
 - Jeder Schutz ist gut zu sehen: mit Restzeit auf dem Hauptbildschirm und als blaue Kuppel über der Basis auf der Karte.
 - Märsche auf der Karte sind nie geschützt. Das betrifft vor allem Sammelmärsche.
 - Startet ein Spieler selbst einen Angriff, eine Aufklärung oder einen Sammelangriff gegen einen Spieler (Basis oder Sammelmarsch) oder gegen den Außenposten einer anderen Allianz oder tritt er einem solchen bei, enden sein Friedensschild und sein Neulingsschutz sofort. Aktionen gegen Zombies, Nester und Außenposten der Zombies sowie Sammeln und eine Besatzung beenden keinen Schutz.
@@ -506,7 +507,7 @@ Eine Allianz hat 5 Plätze, durch Allianz-Fortschritt bis zu 10, und bietet Time
 
 **Allianz-Fortschritt**
 
-Fünf Kategorien mit je Stufe 0 bis 5 werden durch Spenden der Mitglieder ausgebaut. Jede Kategorie verlangt andere Rohstoffe; eine Spende wird mit der Stufe der Kategorie teurer (Kosten × 1,5 je Stufe). Jedes Mitglied spendet höchstens 20 Mal am Tag, in welche Kategorie es will. Für Stufe 1 bis 5 braucht eine Kategorie 80, 140, 220, 300 und 380 Spenden; mit 5 aktiven Mitgliedern ist alles nach etwa 8 Wochen ausgebaut. Stufen bleiben beim Austritt von Mitgliedern erhalten und sinken nie.
+Fünf Kategorien mit je Stufe 0 bis 5 werden durch Spenden der Mitglieder ausgebaut. Jede Kategorie verlangt andere Rohstoffe; eine Spende wird mit der Stufe der Kategorie teurer (Kosten × 1,5 je Stufe). Jedes Mitglied spendet höchstens 20 Mal am Tag, in welche Kategorie es will. Für Stufe 1 bis 5 braucht eine Kategorie 80, 140, 220, 300 und 380 Spenden; mit 5 aktiven Mitgliedern ist alles nach etwa 8 Wochen ausgebaut. Stufen bleiben beim Austritt von Mitgliedern erhalten und sinken nie. Auch eine voll ausgebaute Kategorie nimmt noch Spenden an, sie zählen dann nur für Abzeichen und „Kamerad“ (E-106).
 
 | Kategorie | Wirkung je Stufe | Spende auf Stufe 0 |
 | --- | --- | --- |
@@ -541,7 +542,7 @@ Die Boni gelten für alle Mitglieder wie Forschungsboni (addiert). Vor jeder Än
 | Allianz auflösen | nur als letztes Mitglied | nein | nein |
 
 - Der Anführer kann erst austreten, wenn er die Anführung übergeben hat. Als letztes Mitglied löst sein Austritt die Allianz auf.
-- Hat sich der Anführer 7 Tage nicht eingeloggt, geht die Anführung beim Tagesreset an den Offizier mit dem jüngsten Login, ohne Offiziere an das Mitglied mit dem jüngsten Login.
+- Hat sich der Anführer 7 Tage nicht eingeloggt, geht die Anführung beim Tagesreset an den Offizier mit dem jüngsten Login, ohne Offiziere an das Mitglied mit dem jüngsten Login. Wer selbst 7 Tage weg war, zählt dabei nicht. Ist niemand übrig, bleibt alles, wie es ist (E-109).
 
 **Allianzhilfe**
 
@@ -704,7 +705,7 @@ Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt a
 **Schilde, Ehrenabzeichen und Shop**
 
 - Schild-Items: 1 h, 8 h, 1 Tag, 3 Tage und 7 Tage (`SHIELD_1H`, `SHIELD_8H`, `SHIELD_24H`, `SHIELD_3D`, `SHIELD_7D`). 1 h und 8 h fallen selten bei Zombies (2 % bzw. 0,5 % je Sieg) und Nestern (8 h: 10 %). 7 Tage gibt es als HQ-Geschenk (15, 20, 50, 75, 100), für 200 besiegte Zombiegruppen sowie zwei Stück für jedes Konto beim ersten Tagesreset eines Jahres, zusammen mit zwei Umzugsgutscheinen. 1 Tag und 3 Tage gibt es nur im Shop.
-- Ehrenabzeichen verdient man durch Unterstützung der Allianz: +1 je Allianzhilfe, +10 je Teilnahme an einem Sammelangriff mit echtem Kampf (ein direkter Angriff zählt nicht), +10 wenn die eigene Verstärkung oder Besatzung bei einer Verteidigung mitkämpft (Kampf-Abzeichen zusammen höchstens 50 pro Tag), +1 je Spende. Sie gehören dem Spieler und bleiben beim Austritt erhalten.
+- Ehrenabzeichen verdient man durch Unterstützung der Allianz: +1 je Allianzhilfe (höchstens 30 pro Tag, helfen darf man weiter, E-101), +10 je Teilnahme an einem Sammelangriff mit echtem Kampf (ein direkter Angriff zählt nicht), +10 wenn die eigene Verstärkung oder Besatzung bei einer Verteidigung mitkämpft (Kampf-Abzeichen zusammen höchstens 50 pro Tag), +1 je Spende. Ein Kampf ist echt, wenn die Angreifer gewinnen oder mindestens ein Viertel der Kampfkraft der Verteidiger hatten (E-105). Sie gehören dem Spieler und bleiben beim Austritt erhalten.
 - Shop (unter „Mehr“): Schild 1 Tag (300) und 3 Tage (800) sowie Umzugsgutschein (200), je höchstens 1 pro Woche (Montag bis Sonntag, Zeitzone des Servers); ohne Limit Beschleuniger 60 min (30), 3 h (80), Heldenhandbuch klein (40) und groß (140) sowie Vorratskisten jeder Ressource zu 10.000 (25), 100.000 (150) und 1 Million (1.000).
 
 **Kosmetik**
@@ -801,11 +802,11 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 **Layout**
 
-- Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Darunter die Macht (Spielermacht, Abschnitt 11) und der Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
-- Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe. Ist der Notfall-Rückruf bereit und kann er Märsche heimholen, trägt das erste Angriffsbanner den Knopf „Alle zurückbeordern“. Aufklärungen und Angriffe auf Außenposten zählen dabei nicht, dort helfen Truppen zu Hause nicht.
-- Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
+- Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Ist der Spielstand älter als eine Minute, lädt die App ihn neu, damit der Bestand nicht stehen bleibt. Darunter die Macht (Spielermacht, Abschnitt 11) und der Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
+- Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe. Ist der Notfall-Rückruf bereit und kann er Märsche heimholen, trägt das erste Angriffsbanner den Knopf „Alle zurückbeordern“. Aufklärungen und Angriffe auf Außenposten zählen dabei nicht, dort helfen Truppen zu Hause nicht. Ein Angriff auf einen Sammelmarsch steht mit dessen Ort im Banner und löst keinen Alarm der Basis aus (E-112).
+- Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler für wartende Sammelangriffe ohne einen selbst, Beitrittsanfragen für Anführer und Offiziere, offene Geschenke und Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
 - „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
-- Jeder Hinweis öffnet genau das, was er ankündigt: Aufgaben und Erfolge den Tab mit der abholbaren Belohnung, die Zahl an „Allianz“ den Tab „Geschenke“, ohne offene Geschenke den Tab „Hilfe“.
+- Jeder Hinweis öffnet genau das, was er ankündigt: Aufgaben und Erfolge den Tab mit der abholbaren Belohnung, die Zahl an „Allianz“ den Tab mit dem, was am wenigsten warten kann: Sammelangriffe, Beitrittsanfragen, Geschenke, Hilfe (E-113).
 - Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf. Bei Sammelmärschen steht dort die Ressource, auf dem Hinweg („Holz sammeln“) wie auf dem Feld („Sammelt Holz“). Ab HQ 10 steht über den Märschen der Notfall-Rückruf: mit dem Knopf „Rückruf“, wenn er etwas bewirkt, sonst „Bereit“ oder die Restzeit. Beide Knöpfe fragen nach und nennen, wer heimkommt und wer bleibt.
 - Aktionen, die länger als 1 h dauern oder sich gegen Spieler richten, fordern eine Bestätigung.
 
@@ -844,7 +845,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Märsche sind eine Linie mit laufenden Pfeilen in Laufrichtung, eigene zusätzlich mit Restzeit. Die Position wird linear aus Start- und Ankunftszeit berechnet.
 - Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Aufklären, Verstärken, Sammelangriff starten, Besatzung schicken, Außenposten aufgeben, Hierher umziehen. Bei Außenposten nennt es Halter, Bonus, Besatzung, Kampfzeit und nächste Horde. Der Reiter „Gebiet“ im Allianzmenü listet alle Außenposten, Tippen springt auf die Karte. Ein Knopf zentriert die eigene Basis.
 
-**Marsch-Dialog:** Auswahl eines freien Helden, ein Schieberegler je Typ und Stufe, Knopf „Maximum“ (füllt mit höchster Stufe zuerst), Anzeige von Einheiten und Marschgröße, Kampfkraft beider Seiten, Traglast und Laufzeit. Bei Zombies kommen Einschätzung, Verluste und die Belohnung für den ersten Sieg dazu. Bei Spielern steht dort die Kampfkraft aus dem letzten eigenen Aufklärungsbericht mit seinem Alter oder ein Fragezeichen.
+**Marsch-Dialog:** Auswahl eines freien Helden mit Stichwort, wofür er gut ist, darunter die genauen Boni des gewählten. Direkt unter den Helden stehen fest, ohne Scrollen, die Knöpfe „Empfehlung“ (gegen Zombies, Nester und Außenposten der Zombies: die kleinste Armee, mit der man „Überlegen“ ist, sonst die stärkste mit einem Hinweis), „Maximum“ (füllt mit höchster Stufe zuerst) und „Leeren“ (E-115). Dann ein Schieberegler je Typ und Stufe, Anzeige von Einheiten und Marschgröße, Kampfkraft beider Seiten, Traglast und Laufzeit. Bei Zombies kommen Einschätzung, Verluste und die Belohnung für den ersten Sieg dazu. Bei Spielern steht dort die Kampfkraft aus dem letzten eigenen Aufklärungsbericht mit seinem Alter oder ein Fragezeichen.
 
 **Grafik (Platzhalter)**
 
@@ -956,7 +957,7 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
 | `MARCH_HOME` | Heimkehr | Truppen und Ladung gutschreiben, Held frei |
 | `GATHER_END` | Sammelende | Feldvorrat reduzieren, Rückweg starten |
 | `RALLY_LAUNCH` | Ende der Wartezeit | gemeinsamen Marsch starten |
-| `SPAWN` | alle 5 min | Kartenobjekte auffüllen, fertige HQ-Ausbauten von Spielern abrechnen, die offline sind |
+| `SPAWN` | alle 5 min | Kartenobjekte auffüllen (Nester nur alle 4 h), fertige HQ-Ausbauten von Spielern abrechnen, die offline sind, abgelaufenen Schutz auf der Karte melden |
 | `DAILY_RESET` | täglich 04:00 | Tagesaufgaben, Offline-Schilde, Anführerwechsel, ein Fünftel der Kartenobjekte zieht um |
 | `HORDE` | sonntags 12:00 | Horden gegen die Außenposten (Abschnitt 9). Nach einem Ausfall einmal, nicht mehrfach |
 | `BACKUP` | täglich 03:30 | Datenbanksicherung (Abschnitt 16). Nach einem Ausfall einmal, nicht mehrfach |
@@ -964,6 +965,7 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
 
 - Wiederkehrende Ereignisse planen sich bei der Verarbeitung selbst neu.
 - Beim Start lädt der Server alle Ereignisse und holt überfällige sofort in Reihenfolge nach. Ein Absturz verliert deshalb nichts.
+- War der Server länger als eine Stunde aus, zählt diese Zeit nicht als Abwesenheit: weder für die Löschung nach 120 Tagen noch für Offline-Schilde und den Anführerwechsel (E-118).
 - Die Zeitquelle ist ein Interface `Clock`. Tests ersetzen es durch eine steuerbare Uhr.
 
 **Balance-Datei**
@@ -981,7 +983,7 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
     "INFANTRY": { "atk": 10, "def": 12, "hp": 100, "load": 12, "secPerTile": 12, "cost": [30, 20, 5], "trainSec": 10 }
   },
   "tiers": { "statGrowth": 1.6, "loadGrowth": 1.3, "trainGrowth": 1.4, "unlockLevels": [1, 5, 9, 13, 17] },
-  "combat": { "maxRounds": 500, "counterMultiplier": 1.25, "defenseConstant": 100 }
+  "combat": { "maxRounds": 500, "counterMultiplier": 1.5, "defenseConstant": 100 }
 }
 ```
 
@@ -1026,7 +1028,7 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 34 Tabellen. Verschachtelte Wer
 | `account` | id, username (unique, nocase), pw\_hash (Format v1$salt$hash), role, created\_at, last\_login\_at, banned\_until, ban\_reason, muted\_until, invite\_code | Konten; `invite_code` ist der Code, mit dem das Konto entstanden ist |
 | `invite_code` | code (PK), note, max\_uses, uses, expires\_at, revoked, created\_at, created\_by | in der App erstellte Einladungscodes; ohne `max_uses` oder `expires_at` ohne Grenze |
 | `session` | token\_hash (PK), account\_id, created\_at, expires\_at | Sitzungen |
-| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until, last\_attack\_at, hq\_gift\_seen, emergency\_recall\_at | Spielstand je Spieler; `last_attack_at` für die Umzugssperre, `hq_gift_seen` für das Geschenkfenster, `emergency_recall_at` für den Notfall-Rückruf |
+| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until, last\_attack\_at, hq\_gift\_seen, emergency\_recall\_at, help\_badges | Spielstand je Spieler; `last_attack_at` für die Umzugssperre, `hq_gift_seen` für das Geschenkfenster, `emergency_recall_at` für den Notfall-Rückruf |
 | `building` | player\_id, plot, type, level; PK (player\_id, plot) | Gebäude |
 | `timer` | id, player\_id, kind (BUILD, RESEARCH, TRAIN, HEAL), target, payload, cost, started\_at, ends\_at, total\_ms, help\_max, help\_count | laufende Aufträge |
 | `timer_help` | timer\_id, helper\_id; PK beide | geleistete Hilfen |
@@ -1642,3 +1644,21 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 7, 12, 14, 15 | Notfall-Rückruf ab HQ 10: Angriffs- und Sammelmärsche sind in 3 Sekunden zu Hause (E-98). |
 | 12 | Das Lazarett in der Basis zeigt Verwundete und warnt, wenn der Platz knapp wird (E-99). |
 | 12 | Der Wert in der oberen Leiste heißt „Macht“ statt „Kampfkraft“ (E-100). |
+
+**Änderungen vom 28.12.2026: Prüfung von Code und Spiel** (E-101 bis E-118)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 9, 11, 13 | Zeit, in der der Server aus ist, zählt nicht als Abwesenheit (E-118). |
+| 10 | Höchstens 30 Abzeichen am Tag für Allianzhilfe (E-101), Kampf-Abzeichen nur für echte Kämpfe (E-105). |
+| 8 | Erholungsschild nur nach Niederlagen, die wehgetan haben (E-102). Kein Schild-Item, solange ein eigener Angriff auf Spieler hinläuft (E-103). |
+| 8 | Die Angriffsgrenze unter HQ 15 gilt in beide Richtungen (E-104, ändert E-36). |
+| 9, 10 | Eine voll ausgebaute Allianz nimmt weiter Spenden an (E-106). |
+| 5 | Es verteidigt der Held, der den Truppen zu Hause am meisten hilft (E-107). |
+| 6, 13 | Neue Nester alle 4 Stunden zu festen Uhrzeiten (E-108). |
+| 9, 11, 12 | Die Anführung geht nur an Aktive; weitere kleine Fehler (E-109). |
+| 16 | Eine abgebrochene Sicherung gilt nicht als Sicherung (E-110), ein doppeltes oder abgebrochenes Update behält den Rückweg (E-116). |
+| 5, 7 | Konterbonus 50 % statt 25 %, Fahrzeuge 110 statt 120 Lebenspunkte. Damit schlägt jeder Typ den, den er kontert (E-111). |
+| 12, 15 | Bestand bleibt aktuell, Angriffe auf Sammelmärsche nennen das Feld (E-112), Hinweise auf Sammelangriffe und Beitrittsanfragen (E-113), Ausweg, wenn App und Server nicht zusammenpassen (E-114). |
+| 12 | Marsch-Dialog mit Empfehlung, festen Knöpfen und den Stärken der Helden (E-115). |
+| 5 | Hermes gibt 4 % statt 1 % Marschtempo je Stufe (E-117). |

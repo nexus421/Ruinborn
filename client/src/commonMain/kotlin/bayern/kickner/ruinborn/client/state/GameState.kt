@@ -46,6 +46,15 @@ fun MapData.territory(rules: Rules): Map<Pair<Int, Int>, TerritoryTile> = outpos
         .map { (x, y) -> (x to y) to TerritoryTile(o, listOf(x - 1 to y, x + 1 to y, x to y - 1, x to y + 1).any { (nx, ny) -> inside(nx, ny).not() }) }
 }.toMap()
 
+/** Extra gather speed on a field in the land of the own alliance (E-55). */
+fun MapData.gatherBonus(rules: Rules, field: MapObjectDto, mine: Long?): Double {
+    if (mine == null) return 0.0
+    val o = outposts.filter { it.allianceId != null }.firstOrNull { o ->
+        rules.outpostSite(o.site)?.let { rules.distance(field.x, field.y, o.x, o.y) <= rules.outpostLevel(it).radius } == true
+    }
+    return if (o?.allianceId == mine) rules.outpostLevel(rules.outpostSite(o.site)!!).gatherBonus else 0.0
+}
+
 /** How long the maps show a battle that is already decided. */
 const val BATTLE_SHOW_MS = 4_000L
 
@@ -104,6 +113,15 @@ class GameStore {
     }
 }
 
-/** Merges chat history: append new messages, replace deletions, sort by ID. */
-fun mergeChat(existing: List<ChatMessageDto>, incoming: List<ChatMessageDto>, keep: Int = 200): List<ChatMessageDto> =
+/** Pages the server hands out. A full one may leave out messages before it. */
+private const val CHAT_PAGE = 50
+
+/** The newest messages after a break. If they do not reach back to the known ones, those go, so that "older" loads on without a gap. */
+fun latestChat(existing: List<ChatMessageDto>, newest: List<ChatMessageDto>): List<ChatMessageDto> {
+    val gap = newest.size >= CHAT_PAGE && existing.isNotEmpty() && newest.first().id > existing.last().id
+    return if (gap) newest else mergeChat(existing, newest)
+}
+
+/** Merges chat history: append new messages, replace deletions, sort by ID. Older messages the player has loaded stay. */
+fun mergeChat(existing: List<ChatMessageDto>, incoming: List<ChatMessageDto>, keep: Int = maxOf(200, existing.size)): List<ChatMessageDto> =
     (existing.associateBy { it.id } + incoming.associateBy { it.id }).values.sortedBy { it.id }.takeLast(keep)

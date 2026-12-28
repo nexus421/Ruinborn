@@ -146,8 +146,8 @@ class FairnessFlowTest {
     }
 
     @Test
-    fun weakerMayAttackStronger() {
-        val a = player("anna", 3)
+    fun weakerMayAttackSlightlyStronger() {
+        val a = player("anna", 7)
         val b = player("bert", 12)
         near(a, b)
         val bb = w.state(b).base

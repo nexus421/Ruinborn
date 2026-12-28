@@ -6,19 +6,20 @@ import bayern.kickner.ruinborn.client.dialog.AllianceDialog
 import bayern.kickner.ruinborn.client.dialog.ChatDialog
 import bayern.kickner.ruinborn.client.dialog.HeroesDialog
 import bayern.kickner.ruinborn.client.dialog.MoreDialog
-import bayern.kickner.ruinborn.client.dialog.ReportsDialog
-import bayern.kickner.ruinborn.client.dialog.TasksDialog
 import bayern.kickner.ruinborn.client.dialog.QueueDialog
+import bayern.kickner.ruinborn.client.dialog.ReportsDialog
 import bayern.kickner.ruinborn.client.dialog.ShieldDialog
+import bayern.kickner.ruinborn.client.dialog.TasksDialog
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.MapData
+import bayern.kickner.ruinborn.shared.dto.IncomingDto
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.TimerDto
+import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
-import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.rules.Rules
@@ -215,7 +216,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             val l = row.cells.first().actor as Label
             countdowns += Countdown(l, inc.arriveAt) { left ->
                 // A waiting rally has not started yet, the countdown runs to its start.
-                tr(if (inc.launchAt != null) "hud.incomingWaiting" else "hud.incoming", inc.target?.let { tr("hud.incomingOutpost", it) } ?: inc.kind.label(), inc.attacker, Fmt.countdown(left))
+                tr(if (inc.launchAt != null) "hud.incomingWaiting" else "hud.incoming", inc.place() ?: inc.kind.label(), inc.attacker, Fmt.countdown(left))
             }
             if (inc === recallAt) {
                 row.row()
@@ -301,7 +302,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         if (onMap) add(ui.iconButton(IconSprite.BASE, tr("nav.base")) { game.showBase() })
         else add(ui.iconButton(IconSprite.MAP, tr("nav.map")) { game.showMap() })
         add(ui.iconButton(IconSprite.HERO_RHEA, tr("nav.heroes")) { HeroesDialog(game).show(stage) })
-        add(ui.iconButton(IconSprite.ALLIANCE, tr("nav.alliance"), p.openAllianceHelps + p.openGifts) { AllianceDialog(game).show(stage) })
+        add(ui.iconButton(IconSprite.ALLIANCE, tr("nav.alliance"), p.allianceNews()) { AllianceDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.CHAT, tr("nav.chat")) { ChatDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.REPORT, tr("nav.reports"), p.unreadReports) { ReportsDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.GEAR, tr("nav.more"), MoreDialog.news(game, p)) { MoreDialog(game).show(stage) })
@@ -315,6 +316,8 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     /** Space the bars take away at the bottom, for buttons above them. */
     val bottomHeight: Float get() = queues.y + queues.height
 
+    private var stockAsked = 0L
+
     /** Updates countdowns every frame. Expired timers trigger one reload. */
     fun act() {
         val now = game.client.api.serverTime.now()
@@ -322,6 +325,12 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             val left = c.endsAt - now
             c.label.setText(c.format(left))
             if (left <= 0 && refreshedFor.add(c.endsAt)) game.client.refreshState()
+        }
+        // The server does not report plain production. Without this the stock would stand still until something else happens (E-112).
+        val shown = last?.player?.serverTime
+        if (shown != null && now - shown > STOCK_OLD_AFTER_MS && now - stockAsked > STOCK_OLD_AFTER_MS) {
+            stockAsked = now
+            game.client.refreshState()
         }
         // The recall gets ready, or the last march gets home, without a new game state.
         if (offline() != offlineShown || last?.let { recallHelps(it) != recallShown } == true) last?.let { s -> last = null; update(s) }
@@ -338,3 +347,12 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
 }
 
 private const val OFFLINE_SHOWN_AFTER_MS = 1_500L
+
+/** From this age on the app asks for the current stock. */
+private const val STOCK_OLD_AFTER_MS = 60_000L
+
+/** What is under attack, if it is not the own base. */
+private fun IncomingDto.place(): String? = target?.let { tr("hud.incomingOutpost", it) } ?: field?.let { tr("hud.incomingField", it.x, it.y) }
+
+/** Whether this attack is meant for the own base (E-112). */
+val IncomingDto.onBase: Boolean get() = target == null && field == null && kind != MarchKind.SCOUT

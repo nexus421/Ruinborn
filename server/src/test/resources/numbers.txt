@@ -221,7 +221,7 @@ balance.units.INFANTRY.cost[2] = 5
 balance.units.INFANTRY.trainSec = 10
 balance.units.VEHICLE.atk = 12
 balance.units.VEHICLE.def = 10
-balance.units.VEHICLE.hp = 120
+balance.units.VEHICLE.hp = 110
 balance.units.VEHICLE.load = 8
 balance.units.VEHICLE.secPerTile = 6
 balance.units.VEHICLE.cost[0] = 20
@@ -271,7 +271,7 @@ balance.heroes.heroes.NOVA.unlockHq = 50
 balance.heroes.heroes.NOVA.bonusPerLevel.SHOOTER_ATK = 0.01
 balance.heroes.heroes.NOVA.bonusPerLevel.SHOOTER_DEF = 0.01
 balance.heroes.heroes.HERMES.unlockHq = 75
-balance.heroes.heroes.HERMES.bonusPerLevel.MARCH_SPEED = 0.01
+balance.heroes.heroes.HERMES.bonusPerLevel.MARCH_SPEED = 0.04
 balance.heroes.heroes.HERMES.bonusPerLevel.LOAD = 0.01
 balance.heroes.heroes.ZEUS.unlockHq = 100
 balance.heroes.heroes.ZEUS.bonusPerLevel.INFANTRY_ATK = 0.01
@@ -377,6 +377,7 @@ balance.fields.minProductionLevel.10 = 80
 balance.spawn.intervalSec = 300
 balance.spawn.maxAttempts = 50
 balance.spawn.nightlyMoveShare = 0.2
+balance.spawn.nestEveryHours = 4
 balance.spawn.zones[0].zone = 1
 balance.spawn.zones[0].zombies.minLevel = 1
 balance.spawn.zones[0].zombies.maxLevel = 7
@@ -417,7 +418,7 @@ balance.marches.emergencyRecall.unlockHq = 10
 balance.marches.emergencyRecall.cooldownHours = 4
 balance.marches.emergencyRecall.returnSec = 3
 balance.combat.maxRounds = 500
-balance.combat.counterMultiplier = 1.25
+balance.combat.counterMultiplier = 1.5
 balance.combat.defenseConstant = 100
 balance.combat.luck = 0.05
 balance.combat.rating.hopelessKillShare = 0.5
@@ -435,6 +436,7 @@ balance.protection.newbieEndsAtHq = 10
 balance.protection.recoveryLosses = 3
 balance.protection.recoveryWindowHours = 12
 balance.protection.recoveryShieldHours = 4
+balance.protection.recoveryMinLoss = 0.05
 balance.protection.inactivityDays = 7
 balance.protection.offlineShieldDays = 60
 balance.protection.deleteAfterDays = 120
@@ -813,6 +815,8 @@ balance.badges.perRally = 10
 balance.badges.perReinforcement = 10
 balance.badges.perDonation = 1
 balance.badges.combatPerDay = 50
+balance.badges.helpPerDay = 30
+balance.badges.minPowerShare = 0.25
 balance.shop[SHIELD_24H].item = SHIELD_24H
 balance.shop[SHIELD_24H].price = 300
 balance.shop[SHIELD_24H].weeklyLimit = 1
@@ -1431,21 +1435,21 @@ troops INFANTRY T7 = atk 167.77216, def 201.32659, hp 1677.7216, load 57.921708,
 100 troops INFANTRY T7 = train 50300/33500/8300, 7530 s, heal 25150/16750/4150, 2259 s
 troops INFANTRY T8 = atk 268.43546, def 322.12255, hp 2684.3546, load 75.29822, power 858.99346, 12 s per tile
 100 troops INFANTRY T8 = train 80500/53600/13400, 10542 s, heal 40250/26800/6700, 3163 s
-troops VEHICLE T1 = atk 12, def 10, hp 120, load 8, power 34, 6 s per tile
+troops VEHICLE T1 = atk 12, def 10, hp 110, load 8, power 33, 6 s per tile
 100 troops VEHICLE T1 = train 2000/3000/1000, 1200 s, heal 1000/1500/500, 360 s
-troops VEHICLE T2 = atk 19.2, def 16, hp 192, load 10.4, power 54.4, 6 s per tile
+troops VEHICLE T2 = atk 19.2, def 16, hp 176, load 10.4, power 52.8, 6 s per tile
 100 troops VEHICLE T2 = train 3200/4800/1600, 1680 s, heal 1600/2400/800, 504 s
-troops VEHICLE T3 = atk 30.72, def 25.6, hp 307.2, load 13.52, power 87.04, 6 s per tile
+troops VEHICLE T3 = atk 30.72, def 25.6, hp 281.6, load 13.52, power 84.48, 6 s per tile
 100 troops VEHICLE T3 = train 5100/7600/2500, 2352 s, heal 2550/3800/1250, 706 s
-troops VEHICLE T4 = atk 49.152, def 40.96, hp 491.52, load 17.576, power 139.264, 6 s per tile
+troops VEHICLE T4 = atk 49.152, def 40.96, hp 450.56, load 17.576, power 135.168, 6 s per tile
 100 troops VEHICLE T4 = train 8100/12200/4000, 3293 s, heal 4050/6100/2000, 988 s
-troops VEHICLE T5 = atk 78.6432, def 65.536, hp 786.432, load 22.8488, power 222.8224, 6 s per tile
+troops VEHICLE T5 = atk 78.6432, def 65.536, hp 720.896, load 22.8488, power 216.2688, 6 s per tile
 100 troops VEHICLE T5 = train 13100/19600/6500, 4610 s, heal 6550/9800/3250, 1383 s
-troops VEHICLE T6 = atk 125.82912, def 104.8576, hp 1258.2912, load 29.70344, power 356.51584, 6 s per tile
+troops VEHICLE T6 = atk 125.82912, def 104.8576, hp 1153.4336, load 29.70344, power 346.03008, 6 s per tile
 100 troops VEHICLE T6 = train 20900/31400/10400, 6454 s, heal 10450/15700/5200, 1937 s
-troops VEHICLE T7 = atk 201.32659, def 167.77216, hp 2013.2659, load 38.614472, power 570.42534, 6 s per tile
+troops VEHICLE T7 = atk 201.32659, def 167.77216, hp 1845.4938, load 38.614472, power 553.64813, 6 s per tile
 100 troops VEHICLE T7 = train 33500/50300/16700, 9036 s, heal 16750/25150/8350, 2711 s
-troops VEHICLE T8 = atk 322.12255, def 268.43546, hp 3221.2255, load 50.198814, power 912.68055, 6 s per tile
+troops VEHICLE T8 = atk 322.12255, def 268.43546, hp 2952.79, load 50.198814, power 885.837, 6 s per tile
 100 troops VEHICLE T8 = train 53600/80500/26800, 12650 s, heal 26800/40250/13400, 3795 s
 troops SHOOTER T1 = atk 14, def 8, hp 80, load 10, power 30, 10 s per tile
 100 troops SHOOTER T1 = train 2500/2500/500, 1100 s, heal 1250/1250/250, 330 s
@@ -1463,7 +1467,7 @@ troops SHOOTER T7 = atk 234.88102, def 134.21773, hp 1342.1773, load 48.26809, p
 100 troops SHOOTER T7 = train 41900/41900/8300, 8283 s, heal 20950/20950/4150, 2485 s
 troops SHOOTER T8 = atk 375.80964, def 214.74836, hp 2147.4836, load 62.748517, power 805.30637, 10 s per tile
 100 troops SHOOTER T8 = train 67100/67100/13400, 11596 s, heal 33550/33550/6700, 3479 s
-army of 1500 = power 165811, load 25874, player power 169311
+army of 1500 = power 162534, load 25874, player power 166034
 zombie 1 = MonsterStats(count=60, atk=9, def=8, hp=90), power 1560, 400/400/160, xp 50, first win SPEED_15M 1, HERO_XP_S 1
 fight army against zombie 1 = FightForecast(rating=SUPERIOR, lossMin=0, lossMax=0)
 zombie 2 = MonsterStats(count=75, atk=10.08, def=8.96, hp=100.8), power 2184, 520/520/208, xp 62, first win SPEED_15M 1, HERO_XP_S 1
@@ -1477,23 +1481,23 @@ fight army against zombie 5 = FightForecast(rating=SUPERIOR, lossMin=3, lossMax=
 zombie 6 = MonsterStats(count=183, atk=15.861075, def=14.098733, hp=158.61075), power 8385, 1485/1485/594, xp 152, first win SPEED_15M 1, HERO_XP_S 1
 fight army against zombie 6 = FightForecast(rating=SUPERIOR, lossMin=5, lossMax=5)
 zombie 7 = MonsterStats(count=228, atk=17.764404, def=15.790581, hp=177.64404), power 11700, 1930/1930/772, xp 190, first win SPEED_15M 1, HERO_XP_S 1
-fight army against zombie 7 = FightForecast(rating=SUPERIOR, lossMin=7, lossMax=8)
+fight army against zombie 7 = FightForecast(rating=SUPERIOR, lossMin=8, lossMax=8)
 zombie 8 = MonsterStats(count=286, atk=19.896133, def=17.685451, hp=198.96133), power 16438, 2509/2509/1003, xp 238, first win SPEED_15M 1, HERO_XP_S 1
 fight army against zombie 8 = FightForecast(rating=SUPERIOR, lossMin=11, lossMax=13)
 zombie 9 = MonsterStats(count=357, atk=22.283669, def=19.807705, hp=222.83669), power 22981, 3262/3262/1305, xp 298, first win SPEED_15M 1, HERO_XP_S 1
-fight army against zombie 9 = FightForecast(rating=SUPERIOR, lossMin=20, lossMax=23)
+fight army against zombie 9 = FightForecast(rating=SUPERIOR, lossMin=21, lossMax=25)
 zombie 10 = MonsterStats(count=447, atk=24.957709, def=22.18463, hp=249.57709), power 32228, 4241/4241/1696, xp 372, first win SPEED_60M 1, HERO_XP_S 1
-fight army against zombie 10 = FightForecast(rating=SUPERIOR, lossMin=34, lossMax=42)
+fight army against zombie 10 = FightForecast(rating=SUPERIOR, lossMin=36, lossMax=44)
 zombie 11 = MonsterStats(count=558, atk=27.952634, def=24.846786, hp=279.52634), power 45059, 5514/5514/2205, xp 465, first win SPEED_60M 1, HERO_XP_S 1
-fight army against zombie 11 = FightForecast(rating=SUPERIOR, lossMin=62, lossMax=76)
+fight army against zombie 11 = FightForecast(rating=SUPERIOR, lossMin=66, lossMax=81)
 zombie 12 = MonsterStats(count=698, atk=31.30695, def=27.8284, hp=313.0695), power 63128, 7168/7168/2867, xp 582, first win SPEED_60M 1, HERO_XP_S 1
-fight army against zombie 12 = FightForecast(rating=SUPERIOR, lossMin=118, lossMax=141)
+fight army against zombie 12 = FightForecast(rating=SUPERIOR, lossMin=126, lossMax=151)
 zombie 13 = MonsterStats(count=873, atk=35.063784, def=31.167808, hp=350.63784), power 88430, 9319/9319/3727, xp 727, first win SPEED_60M 1, HERO_XP_S 1
-fight army against zombie 13 = FightForecast(rating=SUPERIOR, lossMin=229, lossMax=279)
+fight army against zombie 13 = FightForecast(rating=SUPERIOR, lossMin=245, lossMax=298)
 zombie 14 = MonsterStats(count=1091, atk=39.271438, def=34.907945, hp=392.71438), power 123774, 12115/12115/4846, xp 909, first win SPEED_60M 1, HERO_XP_S 1
-fight army against zombie 14 = FightForecast(rating=GOOD, lossMin=468, lossMax=583)
+fight army against zombie 14 = FightForecast(rating=GOOD, lossMin=501, lossMax=627)
 zombie 15 = MonsterStats(count=1364, atk=43.984011, def=39.096898, hp=439.84011), power 173316, 15749/15749/6299, xp 1136, first win SPEED_60M 1, HERO_XP_S 1
-fight army against zombie 15 = FightForecast(rating=CLOSE, lossMin=1126, lossMax=1500)
+fight army against zombie 15 = FightForecast(rating=CLOSE, lossMin=1277, lossMax=1500)
 zombie 16 = MonsterStats(count=1705, atk=49.262092, def=43.788526, hp=492.62092), power 242643, 20474/20474/8189, xp 1421, first win SPEED_60M 1, HERO_XP_S 1
 fight army against zombie 16 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
 zombie 17 = MonsterStats(count=2131, atk=55.173543, def=49.043149, hp=551.73543), power 339660, 26616/26616/10646, xp 1776, first win SPEED_60M 1, HERO_XP_S 1

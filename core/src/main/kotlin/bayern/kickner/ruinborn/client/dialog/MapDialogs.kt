@@ -7,9 +7,11 @@ import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.render.color
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.healthyTroops
+import bayern.kickner.ruinborn.client.render.recommended
 import bayern.kickner.ruinborn.client.render.relationOf
 import bayern.kickner.ruinborn.client.render.strongest
 import bayern.kickner.ruinborn.client.state.GameState
+import bayern.kickner.ruinborn.client.state.gatherBonus
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.Ui
@@ -46,6 +48,7 @@ import bayern.kickner.ruinborn.shared.model.ReportKind
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.Bonuses
+import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
 import bayern.kickner.ruinborn.shared.rules.MonsterStats
 import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.graphics.Color
@@ -54,6 +57,7 @@ import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Button
 import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup
 import com.badlogic.gdx.scenes.scene2d.ui.Label
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.Widget
 import com.badlogic.gdx.utils.Align
@@ -127,14 +131,15 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                 pill(tr("common.level", o.level))
                 content.add(ui.entry(ui.icon(IconSprite.SWORD), tr("tile.power", Fmt.num(n.power)), tr("tile.zombieCount", Fmt.num(n.count)))).row()
                 rewards(tr("tile.nestPot"), rules.nestReward(o.level).value, tr("tile.nestPotText", rules.balance.nests.potMaxShares))
-                hint(tr("tile.nestHint"))
+                hint(tr("tile.nestHint", rules.balance.spawn.nestEveryHours))
                 if (inAlliance) action(tr("tile.rally")) { MarchDialog(game, MarchMode.RallyCreate, x, y).show(stage) }
                 else hint(tr("tile.needAlliance"))
             }
             o.kind == MapObjectKind.FIELD -> {
                 titleLabel.setText(tr("tile.field", o.resType!!.label()))
                 pill(tr("common.level", o.level))
-                content.add(ui.entry(ui.resourceIcon(o.resType!!), tr("tile.fieldStock", Fmt.num(o.amount ?: 0)), tr("tile.fieldRate", Fmt.num(rules.gatherRatePerHour(o.level, o.resType!!).toLong())))).row()
+                val rate = rules.gatherRatePerHour(o.level, o.resType!!, p.bonuses(rules)[BonusKind.GATHER_SPEED] + state.map.gatherBonus(rules, o, p.alliance?.id))
+                content.add(ui.entry(ui.resourceIcon(o.resType!!), tr("tile.fieldStock", Fmt.num(o.amount ?: 0)), tr("tile.fieldRate", Fmt.num(rate.toLong())))).row()
                 val occupant = o.occupiedByMarchId?.let { id -> state.allMarches.firstOrNull { it.id == id } }
                 // Bigger fields need better machines (E-49): the best own building of the same resource counts.
                 val producer = rules.producerOf(o.resType!!)
@@ -146,7 +151,10 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                     else -> {
                         hint(tr("tile.gatheredBy", occupant.playerName ?: "?"))
                         val rel = relationOf(occupant.playerId, occupant.allianceId, p.playerId, p.alliance?.id)
-                        if (rel == Relation.ENEMY) action(tr("tile.attackGatherer"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
+                        val hq = state.map.objects.values.firstOrNull { it.kind == MapObjectKind.BASE && it.playerId == occupant.playerId }?.hq
+                        val gap = if (rel == Relation.ENEMY && hq != null) levelGapText(rules, p.hq(), hq) else null
+                        if (gap != null) hint(gap)
+                        else if (rel == Relation.ENEMY) action(tr("tile.attackGatherer"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
                     }
                 }
             }
@@ -156,13 +164,13 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                 pill(tr("tile.hq", o.hq))
                 if (o.shielded) content.add(ui.entry(ui.icon(IconSprite.SHIELD), tr(if (o.offline) "hud.shield.OFFLINE" else "tile.shielded"), tr(if (o.offline) "tile.offline" else "tile.shielded.text"), background = ui.theme.cardBlue, textStyle = "small")).row()
                 // Attack limit (E-36): the server checks it too, the dialog only explains it beforehand.
-                val gap = rules.levelGapBlocks(p.hq(), o.hq)
+                val gap = levelGapText(rules, p.hq(), o.hq)
                 when (rel) {
                     Relation.OWN -> action(tr("tile.enterBase")) { close(); game.showBase() }
                     Relation.ALLY -> {
                         action(tr("tile.reinforce")) { MarchDialog(game, MarchMode.Normal(MarchKind.REINFORCE), x, y).show(stage) }
                     }
-                    else -> if (o.shielded.not() && gap) hint(tr("tile.levelGap", o.hq, rules.balance.protection.levelGap.openFromHq, rules.balance.protection.levelGap.maxAbove))
+                    else -> if (o.shielded.not() && gap != null) hint(gap)
                     else if (o.shielded.not()) {
                         action(tr("tile.attack"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
                         action(tr("tile.scout"), "secondary") { MarchDialog(game, MarchMode.Normal(MarchKind.SCOUT), x, y).show(stage) }
@@ -282,6 +290,20 @@ sealed class MarchMode {
     data class RallyJoin(val rallyId: Long, val leaderX: Int, val leaderY: Int) : MarchMode()
 }
 
+/** Why the attack limit protects a player of [targetHq] (E-36, E-104), `null` if it does not. */
+fun levelGapText(rules: Rules, ownHq: Int, targetHq: Int): String? {
+    val g = rules.balance.protection.levelGap
+    return when {
+        rules.targetTooWeak(ownHq, targetHq) -> tr("tile.levelGap", targetHq, g.openFromHq, g.maxAbove)
+        rules.targetTooStrong(ownHq, targetHq) -> tr("tile.levelGapStrong", targetHq, g.openFromHq, g.maxAbove)
+        else -> null
+    }
+}
+
+/** Two rows of heroes fit above the troops, more of them scroll on their own. */
+private const val HEROES_IN_VIEW = 4
+private const val HEROES_HEIGHT = 224f
+
 /**
  * March dialog: hero, one slider per type and tier, "maximum" (highest tier first), combat power of both sides, load and
  * travel time (concept section 12). Against zombies it also rates the fight, against players it shows the last scout report.
@@ -295,7 +317,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
     override val rebuildOnState = false
     private val counts = mutableMapOf<Pair<UnitType, Int>, Int>()
     private var hero: HeroId? = null
-    private var waitMinutes = 5
+    private var waitMinutes = 0
 
     /** Last own scout report about the target. */
     private var scout: ScoutReport? = null
@@ -320,8 +342,21 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         if (free.isEmpty()) return hint(tr("march.noHero"))
         if (free.none { it.hero == hero }) hero = free.maxBy { it.level }.hero
         val update = Summary(p, rules, dist)
-        heroCards(free) { update.show() }
+        val strengths = ui.label("", "small", wrap = true)
+        fun showStrengths() {
+            val h = free.first { it.hero == hero }
+            strengths.setText(tr("march.hero", h.hero.label(), heroStrengths(rules, h.hero, h.level)))
+        }
+        heroCards(free) {
+            showStrengths()
+            update.show()
+            // The text can need another line.
+            stage?.let { layoutIn(it) }
+        }
+        showStrengths()
+        head.add(strengths).row()
         if (mode == MarchMode.RallyCreate) {
+            if (waitMinutes !in rules.balance.rally.waitMinutes) waitMinutes = rules.balance.rally.waitMinutes.first()
             content.add(ui.label(tr("rally.wait"), "bold")).row()
             content.add(ui.segments(rules.balance.rally.waitMinutes.map { it to tr("rally.minutes", it) }, waitMinutes) { waitMinutes = it }).row()
         }
@@ -333,14 +368,23 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             counts.putIfAbsent(key, 0)
             content.add(troopStepper("${t.type.label()} T${t.tier}", t.home, counts.getValue(key), { steppers[key] = it }) { counts[key] = it; update.show() }).row()
         }
+        val available = home.map { TroopCount(it.type, it.tier, it.home) }
+        fun choose(army: List<TroopCount>) {
+            val chosen = army.associate { (it.type to it.tier) to it.count }
+            steppers.forEach { (k, s) -> s.value = chosen[k] ?: 0 }
+        }
+        // Above the troops and always in view: with many kinds of troops nobody wants to scroll for them (E-115).
         val buttons = Table()
-        buttons.defaults().growX().uniformX()
-        buttons.add(ui.button(tr("march.max"), "secondary") {
-            val best = strongest(home.map { TroopCount(it.type, it.tier, it.home) }, update.marchSize()).associate { (it.type to it.tier) to it.count }
-            steppers.forEach { (k, s) -> s.value = best[k] ?: 0 }
-        }).padRight(12f)
-        buttons.add(ui.button(tr("march.clear"), "secondary") { steppers.values.forEach { it.value = 0 } })
-        content.add(buttons).row()
+        buttons.defaults().growX().uniformX().minWidth(0f).prefWidth(0f).space(10f)
+        if (update.rated) buttons.add(ui.button(tr("march.recommend"), "secondary") {
+            val size = update.marchSize()
+            val army = recommended(available, size) { update.forecast(it)?.rating == FightRating.SUPERIOR }
+            choose(army ?: strongest(available, size))
+            if (army == null) game.client.onToast(tr("march.recommendMax"))
+        })
+        buttons.add(ui.button(tr("march.max"), "secondary") { choose(strongest(available, update.marchSize())) })
+        buttons.add(ui.button(tr("march.clear"), "secondary") { choose(emptyList()) })
+        head.add(buttons).row()
         content.add(update.more).row()
         footer.add(update.box).row()
         footer.add(update.send)
@@ -369,12 +413,16 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
     private fun heroCards(free: List<HeroDto>, onChange: () -> Unit) {
         val heroes = Table()
         val group = ButtonGroup<Button>().apply { setMaxCheckCount(1); setMinCheckCount(1) }
-        free.forEachIndexed { i, h ->
+        // The strongest first, with many heroes the others are only a swipe away.
+        free.sortedByDescending { it.level }.forEachIndexed { i, h ->
             val b = Button(ui.skin, "choice").apply { pad(8f, 12f, 8f, 12f) }
             b.add(ui.icon(SpriteMap.hero(h.hero), 64f)).size(64f).padRight(10f)
             val col = Table()
             col.add(ui.line(h.hero.label(), "bold")).minWidth(0f).growX().row()
-            col.add(ui.label(tr("common.level", h.level), "muted")).left()
+            val line = Table()
+            line.add(ui.label(tr("common.level", h.level), "muted")).left().padRight(10f)
+            line.add(ui.line(tr("hero.short.${h.hero.name}"), "small")).minWidth(0f).growX()
+            col.add(line).growX()
             b.add(col).growX()
             group.add(b)
             b.isChecked = h.hero == hero
@@ -384,7 +432,8 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         }
         // A single hero does not need half a row of nothing beside it.
         if (free.size > 1 && free.size % 2 == 1) heroes.add().growX().uniformX()
-        content.add(heroes).row()
+        if (free.size <= HEROES_IN_VIEW) head.add(heroes).row()
+        else head.add(ScrollPane(heroes, ui.skin).apply { setScrollingDisabled(true, false); setOverscroll(false, true) }).height(HEROES_HEIGHT).row()
     }
 
     private fun troops(): List<TroopCount> = counts.filterValues { it > 0 }.map { (k, v) -> TroopCount(k.first, k.second, v) }
@@ -449,18 +498,42 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
                 row(tr("march.enemy"), { share(enemy ?: 0) }, Palette.barBad, ui.label(enemy?.let { Fmt.num(it) } ?: "?", "bold", align = Align.right))
                 box.add(vs).row()
             }
-            if (zombies()) {
+            if (rated) {
                 val g = Table()
                 FightRating.entries.forEach { r -> g.add(GaugeStep(r) { gauge[r.ordinal] }).growX().uniformX().height(24f).pad(3f) }
                 box.add(g).row()
                 box.add(rating).row()
                 box.add(losses).minHeight(losses.style.font.lineHeight).row()
-                if (guards == null) firstWinCard(p, rules, target!!.level)?.let { more.add(it).row() }
+                if (target?.kind == MapObjectKind.ZOMBIE) firstWinCard(p, rules, target!!.level)?.let { more.add(it).row() }
             } else if (target?.kind == MapObjectKind.BASE && (kind == MarchKind.ATTACK || kind == MarchKind.RALLY)) scoutInfo()
-            else if (kind == MarchKind.RALLY && target?.kind == MapObjectKind.NEST) more.add(ui.label(tr("march.nestHint"), "muted", wrap = true)).row()
+            if (kind == MarchKind.RALLY && target?.kind == MapObjectKind.NEST) more.add(ui.label(tr("march.nestHint"), "muted", wrap = true)).row()
         }
 
-        private fun zombies() = kind == MarchKind.ATTACK && (target?.kind == MapObjectKind.ZOMBIE || guards != null)
+        /**
+         * Zombies have fixed values, so the outcome can be estimated. For a rally the starter sees what the own troops can do, everybody
+         * who joins only makes it better.
+         */
+        val rated: Boolean get() = when (target?.kind) {
+            MapObjectKind.ZOMBIE -> kind == MarchKind.ATTACK
+            MapObjectKind.NEST -> mode == MarchMode.RallyCreate
+            else -> guards != null && (kind == MarchKind.ATTACK || mode == MarchMode.RallyCreate)
+        }
+
+        fun forecast(t: List<TroopCount>): FightForecast? = target?.let { o ->
+            when {
+                guards != null -> rules.guardForecast(t, bonuses(), guards)
+                o.kind == MapObjectKind.NEST -> rules.guardForecast(t, bonuses(), o.level)
+                else -> rules.zombieForecast(t, bonuses(), o.level)
+            }
+        }
+
+        /** How long gathering takes with the chosen troops, `null` without any. */
+        private fun gatherTime(carried: Long): String? {
+            val o = target?.takeIf { it.kind == MapObjectKind.FIELD } ?: return null
+            val rate = rules.gatherRatePerHour(o.level, o.resType!!, bonuses()[BonusKind.GATHER_SPEED] + state.map.gatherBonus(rules, o, p.alliance?.id))
+            val amount = minOf(carried, o.amount ?: 0)
+            return if (amount <= 0 || rate <= 0) null else Fmt.duration((amount / rate * MS_PER_HOUR).toLong())
+        }
 
         /** Nobody knows the outcome against a player. The scout report is all there is, and it gets old (E-64). */
         private fun scoutInfo() {
@@ -488,11 +561,13 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             own = rules.power(t)
             units.setText(tr("march.units", Fmt.num(n), Fmt.num(size)))
             units.color = if (n > size) Palette.bad else Palette.text
-            val carried = Fmt.num(rules.load(t, bon[BonusKind.LOAD]))
-            load.setText(if (kind == MarchKind.GATHER) tr("march.loadOf", carried, Fmt.num(target?.amount ?: 0)) else tr("march.load", carried))
+            val capacity = rules.load(t, bon[BonusKind.LOAD])
+            val carried = Fmt.num(capacity)
+            val stock = Fmt.num(target?.amount ?: 0)
+            load.setText(if (kind != MarchKind.GATHER) tr("march.load", carried) else gatherTime(capacity)?.let { tr("march.loadOfTime", carried, stock, it) } ?: tr("march.loadOf", carried, stock))
             ownPower.setText(Fmt.num(own))
-            if (zombies()) {
-                val f = if (guards != null) rules.guardForecast(t, bon, guards) else rules.zombieForecast(t, bon, target!!.level)
+            if (rated) {
+                val f = forecast(t)
                 gauge.indices.forEach { gauge[it] = it == f?.rating?.ordinal }
                 rating.setText(f?.rating?.label() ?: tr("march.choose"))
                 rating.color = f?.rating.color().takeIf { f != null } ?: Palette.muted

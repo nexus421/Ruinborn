@@ -60,7 +60,9 @@ object Fmt {
         val h = s / 3600
         val m = (s % 3600) / 60
         val sec = s % 60
-        return if (h > 0) "%d:%02d:%02d".format(h, m, sec) else "%02d:%02d".format(m, sec)
+        // With the language of the device it could be digits the font does not have.
+        fun two(v: Long) = v.toString().padStart(2, '0')
+        return if (h > 0) "$h:${two(m)}:${two(sec)}" else "${two(m)}:${two(sec)}"
     }
 
     /** Remaining time without seconds while there is plenty of it: "5 Tage 12 h", "3 h 20 min", "04:10". */

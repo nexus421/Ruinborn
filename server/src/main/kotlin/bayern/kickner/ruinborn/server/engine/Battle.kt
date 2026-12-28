@@ -114,6 +114,15 @@ fun Ctx.fight(setup: BattleSetup): BattleOutcome {
     return BattleOutcome(result, setup.attackers, setup.defenders, attackerLuck, defenderLuck)
 }
 
+/**
+ * Whether a battle is worth badges: the attackers won or were at least a serious threat (`badges.minPowerShare`). Otherwise single
+ * soldiers sent to their death would be enough (E-105).
+ */
+fun Ctx.realFight(out: BattleOutcome): Boolean {
+    fun power(side: List<Fighter>) = side.sumOf { it.monster?.power ?: rules.power(it.troops) }
+    return out.result.fought && (out.attackerWon || power(out.attackers) >= power(out.defenders) * balance.badges.minPowerShare)
+}
+
 /** Tells every open map about a battle so it can show it for a moment (E-73). [marches] is empty for a horde. */
 fun Ctx.announceBattle(marches: List<MarchRow>, target: MapObjectRow, out: BattleOutcome, defender: Long? = null) {
     broadcast(
@@ -158,9 +167,19 @@ fun Ctx.marchFighter(m: MarchRow, reinforcement: Boolean = false): Fighter {
     )
 }
 
-/** Defense hero: highest level at home, ties broken by unlock order. */
-fun Ctx.defenseHero(pid: Long): HeroRow? =
-    heroes(pid).filter { it.marchId == null }.sortedWith(compareByDescending<HeroRow> { it.level }.thenBy { it.hero.ordinal }).firstOrNull()
+/**
+ * Defense hero: whoever at home helps the troops at home most, then the highest level, then the unlock order. By level alone the hero
+ * against zombies would push out the one who really defends (E-107).
+ */
+fun Ctx.defenseHero(pid: Long): HeroRow? {
+    val home = homeTroops(pid)
+    fun help(h: HeroRow): Double {
+        val b = Bonuses.hero(balance, h.hero, h.level)
+        return home.sumOf { rules.power(listOf(it)) * (b[BonusKind.atk(it.type)] + b[BonusKind.def(it.type)]) }
+    }
+    return heroes(pid).filter { it.marchId == null }
+        .sortedWith(compareByDescending<HeroRow> { help(it) }.thenByDescending { it.level }.thenBy { it.hero.ordinal }).firstOrNull()
+}
 
 /** The troops at home of a base with research and defense hero. */
 fun Ctx.homeFighter(pid: Long): Fighter {

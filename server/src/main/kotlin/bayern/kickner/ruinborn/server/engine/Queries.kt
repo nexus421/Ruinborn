@@ -23,6 +23,7 @@ import bayern.kickner.ruinborn.shared.dto.RankingEntryDto
 import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.model.AllianceRank
 import bayern.kickner.ruinborn.shared.model.ErrorCode
+import kotnexlib.ResultOf2
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -99,15 +100,20 @@ fun Ctx.searchAlliances(viewer: Long, query: String?): List<AllianceSummaryDto> 
 
 fun Ctx.allianceDetail(viewer: Long, id: Long): Res<AllianceDetailDto> {
     val row = AllianceT.selectAll().where { AllianceT.id eq id }.firstOrNull() ?: return fail(ErrorCode.NOT_FOUND, "Allianz nicht gefunden.")
+    // When the members of another alliance are away is the best time to attack them, so nobody else gets to know it (E-109).
+    val own = allianceIdOf(viewer) == id
     val members = allianceMembers(id).map { m ->
         val p = playerOrNull(m.playerId)
-        AllianceMemberDto(m.playerId, accountName(m.playerId), m.rank, powerOf(m.playerId), hqOf(m.playerId), p?.lastActiveAt ?: 0, p?.frame ?: balance.cosmetics.defaultFrame)
+        AllianceMemberDto(m.playerId, accountName(m.playerId), m.rank, powerOf(m.playerId), hqOf(m.playerId), p?.lastActiveAt?.takeIf { own } ?: 0, p?.frame ?: balance.cosmetics.defaultFrame)
     }.sortedWith(compareBy<AllianceMemberDto> { it.rank.ordinal }.thenByDescending { it.power })
     return ok(AllianceDetailDto(
         allianceSummary(row, viewer), row[AllianceT.description], row[AllianceT.createdAt], members,
         allianceTechDtos(row[AllianceT.id]), memberLimit(row[AllianceT.id]),
     ))
 }
+
+/** Requests the player can answer, 0 for members (E-113). */
+fun Ctx.openRequestCount(pid: Long): Int = allianceRequests(pid).let { if (it is ResultOf2.Success) it.value.size else 0 }
 
 fun Ctx.allianceRequests(pid: Long): Res<List<AllianceRequestDto>> {
     val m = membership(pid) ?: return fail(ErrorCode.NOT_IN_ALLIANCE, "Du bist in keiner Allianz.")

@@ -242,6 +242,7 @@ fun Balance.validate(): List<String> {
 
     // spawn
     pos("spawn.intervalSec", spawn.intervalSec); pos("spawn.maxAttempts", spawn.maxAttempts); share("spawn.nightlyMoveShare", spawn.nightlyMoveShare)
+    if (spawn.nestEveryHours !in 1..24 || 24 % spawn.nestEveryHours != 0) p += "spawn.nestEveryHours muss 24 ohne Rest teilen (ist ${spawn.nestEveryHours})"
     complete("spawn.zones", spawn.zones.map { it.zone }.toSet(), listOf(1, 2, 3))
     spawn.zones.forEach { z ->
         fun range(name: String, r: SpawnRange, min: Int, max: Int) {
@@ -280,7 +281,8 @@ fun Balance.validate(): List<String> {
     with(protection) {
         pos("protection.newbieHours", newbieHours); pos("protection.newbieEndsAtHq", newbieEndsAtHq)
         pos("protection.recoveryLosses", recoveryLosses); pos("protection.recoveryWindowHours", recoveryWindowHours)
-        pos("protection.recoveryShieldHours", recoveryShieldHours); pos("protection.inactivityDays", inactivityDays)
+        pos("protection.recoveryShieldHours", recoveryShieldHours); share("protection.recoveryMinLoss", recoveryMinLoss)
+        pos("protection.inactivityDays", inactivityDays)
         pos("protection.offlineShieldDays", offlineShieldDays); pos("protection.deleteAfterDays", deleteAfterDays)
         if (offlineShieldDays < inactivityDays) p += "protection.offlineShieldDays < inactivityDays"
         if (deleteAfterDays < offlineShieldDays) p += "protection.deleteAfterDays < offlineShieldDays"
@@ -358,7 +360,10 @@ fun Balance.validate(): List<String> {
         c.bonusPerLevel.forEach { (b, v) -> pos("allianceTech.$k.$b", v) }
         if (c.membersPerLevel < 0) p += "allianceTech.$k.membersPerLevel negativ"
     }
-    with(badges) { listOf(perHelp, perRally, perReinforcement, perDonation, combatPerDay).forEach { pos("badges.wert", it) } }
+    with(badges) {
+        listOf(perHelp, perRally, perReinforcement, perDonation, combatPerDay, helpPerDay).forEach { pos("badges.wert", it) }
+        share("badges.minPowerShare", minPowerShare)
+    }
     if (shop.map { it.item }.toSet().size != shop.size) p += "shop enthält doppelte Items"
     shop.forEach { o -> pos("shop.${o.item}.price", o.price); o.weeklyLimit?.let { pos("shop.${o.item}.weeklyLimit", it) } }
 

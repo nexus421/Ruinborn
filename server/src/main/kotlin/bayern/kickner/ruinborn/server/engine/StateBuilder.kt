@@ -126,6 +126,8 @@ fun Ctx.playerState(pid: Long): PlayerState {
         incoming = incomingFor(pid),
         openAllianceHelps = openHelpCount(pid),
         openGifts = openGiftCount(pid),
+        openRallies = openRallyCount(pid),
+        openRequests = openRequestCount(pid),
         limits = LimitsDto(
             buildQueues = rules.buildQueues(hq),
             marchSize = marchSizeOf(pid),

@@ -21,6 +21,7 @@ import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.MapData
 import bayern.kickner.ruinborn.client.state.territory
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.onBase
 import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
 import bayern.kickner.ruinborn.shared.dto.MarchDto
@@ -260,7 +261,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         battles.forEach { explosions(batch, it, time) }
         eachObject { o -> if (o.kind == MapObjectKind.BASE && o.shielded) shield(batch, o, time) }
         val home = p.base
-        if (p.incoming.any { it.target == null && it.kind != MarchKind.SCOUT }) pulse(batch, home.x, home.y, time)
+        if (p.incoming.any { it.onBase }) pulse(batch, home.x, home.y, time)
         battles.filter { it.event.targetKind == MapObjectKind.BASE }.forEach { pulse(batch, it.event.x, it.event.y, time) }
         labels(batch, cam, rules, me, myAlliance)
         battles.forEach { b ->

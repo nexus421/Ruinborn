@@ -1,5 +1,60 @@
 # Release notes
 
+## 0.4.0
+
+Fairer fights, a march dialog that helps you choose, and safer updates and backups. All progress is kept.
+
+**Update the server first, then the apps.** The new app does not work with an older server. The app from 0.3.0 keeps working with the
+new server.
+
+**Update your server**
+
+Run this as root, in any directory:
+
+```bash
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
+```
+
+Check before you update:
+
+- Look into `/var/lib/ruinborn/backups`. A daily backup that is much smaller than the others, or that has a file ending in `-journal`
+  beside it, is not complete. Delete both.
+- `bindHost` in `config.json` must be `127.0.0.1`, `::1`, `0.0.0.0` or `::`.
+
+**Fairer**
+
+- Every troop type now really beats the one it counters. The counter bonus is 50 % instead of 25 %, and vehicles have about 8 % fewer hit points.
+- Below HQ 15 the attack limit works both ways: whoever may attack you can also be attacked by you.
+- No shield while your own attack on another player is on its way.
+- The recovery shield only starts after defeats that hurt.
+- New nests come every four hours, at 0, 4, 8, 12, 16 and 20 o'clock.
+- At most 30 badges a day for alliance help. Rallies only bring badges if they were a real fight.
+- Your base is defended by the hero who helps the troops at home most.
+- Hermes makes marches much faster: 4 % instead of 1 % per level.
+
+**Better to use**
+
+- "Empfehlung" picks just enough troops for a safe win against zombies, nests and guarded outposts. The buttons stay in view below the
+  heroes, and every hero says what it is good for.
+- Emergency recall from HQ 10 on: all your attack and gathering marches are home within three seconds.
+- The hospital in the base shows the wounded and warns when it runs out of space.
+- Open all supply chests of one size at once.
+- The number at "Allianz" also counts waiting rallies and requests to join.
+- An attack on a gathering march says where it happens and no longer looks like an attack on your base.
+- Fields show your own gathering rate and how long it takes.
+- Orders of more than an hour ask first, and so does a shield that would be wasted.
+- A finished alliance still takes donations.
+
+**Fixed**
+
+- Time in which the server is switched off no longer counts as absence. Before, a pause of more than 120 days deleted almost all accounts.
+- An interrupted backup no longer counts as a backup, and starting an update twice no longer destroys the way back.
+- The stock in the app no longer stands still, and the hospital no longer gets stuck after healing.
+- Alliance tags such as SKY or RED are visible, and chat messages can no longer be coloured or hidden.
+- The leadership of an alliance only goes to players who are active.
+- Messages of deleted accounts no longer look like messages of the system.
+- After logging in on an older server you can log out again.
+
 ## 0.3.0
 
 This update closes security gaps, protects your backups and makes the game playable alone. All progress is kept.
