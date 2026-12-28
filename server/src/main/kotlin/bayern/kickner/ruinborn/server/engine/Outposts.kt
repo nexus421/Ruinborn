@@ -144,7 +144,7 @@ fun Ctx.outpostBonuses(pid: Long): Bonuses {
 fun Ctx.allianceBonuses(pid: Long): Bonuses = Bonuses.alliance(balance, allianceLevels(pid)) + outpostBonuses(pid)
 
 /** All permanent bonuses of a player. Heroes only count for their own march and are added there. */
-fun Ctx.playerBonuses(pid: Long): Bonuses = Bonuses.research(balance, researchLevels(pid)) + allianceBonuses(pid)
+fun Ctx.playerBonuses(pid: Long): Bonuses = Bonuses.research(balance, researchLevels(pid)) + allianceBonuses(pid) + trophyBonuses(pid)
 
 // ---------------------------------------------------------------- Territory
 

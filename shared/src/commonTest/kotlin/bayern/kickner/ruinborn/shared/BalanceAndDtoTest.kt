@@ -34,7 +34,7 @@ class BalanceAndDtoTest {
     @Test
     fun defaultBalanceIsValid() {
         assertEquals(emptyList(), b.validate())
-        assertEquals(32, b.achievements.size)
+        assertEquals(33, b.achievements.size)
         assertEquals(15, b.research.techs.size)
     }
 

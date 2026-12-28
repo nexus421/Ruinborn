@@ -11,9 +11,11 @@ import bayern.kickner.ruinborn.client.render.Walker
 import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
 import bayern.kickner.ruinborn.client.render.gfx.Dir
+import bayern.kickner.ruinborn.client.render.gfx.UnitAction
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
 import bayern.kickner.ruinborn.client.render.healthyTroops
 import bayern.kickner.ruinborn.client.render.hordeSize
+import bayern.kickner.ruinborn.client.render.zombieGroup
 import bayern.kickner.ruinborn.client.render.positionOf
 import bayern.kickner.ruinborn.client.render.strongest
 import bayern.kickner.ruinborn.client.state.TerritoryTile
@@ -248,6 +250,25 @@ class RenderLogicTest {
         val sizes = (1..BalanceCodec.default.zombies.maxLevel).map(::hordeSize)
         assertEquals(sizes.sorted(), sizes)
         assertTrue(sizes.first() >= 1 && sizes.last() > sizes.first())
+    }
+
+    /** Every five levels another look, the leader in front (E-123). */
+    @Test
+    fun zombiesLookDifferentEveryFiveLevels() {
+        val groups = listOf(
+            listOf(UnitSprite.ZOMBIE, UnitSprite.ZOMBIE),
+            listOf(UnitSprite.BITER, UnitSprite.ZOMBIE, UnitSprite.BITER),
+            listOf(UnitSprite.BITER, UnitSprite.ARMORED, UnitSprite.ARMORED),
+            listOf(UnitSprite.ARMORED, UnitSprite.ARMORED, UnitSprite.BASHER),
+            listOf(UnitSprite.BASHER, UnitSprite.BASHER, UnitSprite.MUTANT),
+            listOf(UnitSprite.MUTANT, UnitSprite.MUTANT, UnitSprite.NIGHTMARE),
+        )
+        val max = BalanceCodec.default.zombies.maxLevel
+        assertEquals(30, max)
+        (1..max).forEach { l -> assertEquals(groups[(l - 1) / 5], zombieGroup(l).map { it.unit }, "Stufe $l") }
+        assertEquals(groups.last(), zombieGroup(99).map { it.unit }, "ein älterer Server mit mehr Stufen")
+        groups.forEach { g -> zombieGroup(groups.indexOf(g) * 5 + 1).zipWithNext { a, b -> assertTrue(a.dx + a.dy <= b.dx + b.dy + 1e-3f, "von hinten nach vorn") } }
+        groups.flatten().distinct().forEach { u -> assertTrue(UnitAction.IDLE in u.actions && UnitAction.ATTACK in u.actions, "$u steht und kämpft") }
     }
 
     @Test

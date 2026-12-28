@@ -141,6 +141,8 @@ fun Ctx.playerState(pid: Long): PlayerState {
         devMode = config.devMode,
         gameSpeed = rules.gameSpeed,
         allianceBonuses = allianceBonuses(pid).toMap(),
+        trophyBonuses = trophyBonuses(pid).toMap(),
+        boss = currentBoss()?.let { bossDto(it) },
         relocationLockedUntil = rules.relocationLockedUntil(p.lastAttackAt),
         newHqGifts = (p.hqGiftSeen + 1..hq).toList(),
         emergencyRecallAt = if (hq >= balance.marches.emergencyRecall.unlockHq) rules.emergencyRecallReadyAt(p.emergencyRecallAt) else null,

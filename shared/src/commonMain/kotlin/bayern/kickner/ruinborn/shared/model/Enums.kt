@@ -135,14 +135,14 @@ enum class AchievementId {
     HQ_2, FIRST_ZOMBIE, FIRST_GATHER, HQ_3, FIRST_RESEARCH, TRAIN_500, JOIN_ALLIANCE, HQ_5, ZOMBIE_5, SCOUT_PLAYER,
     RALLY_FIGHT, HQ_10, ZOMBIE_10, DEFENSE_WIN, NEST_3, HQ_15, ZOMBIE_15, ZOMBIES_200, ZOMBIE_20, HQ_20,
     HQ_30, ZOMBIE_30, HQ_40, HQ_50, HQ_60, ZOMBIE_40, HQ_70, HQ_80, HQ_90, ZOMBIE_50, HQ_100,
-    OUTPOST,
+    OUTPOST, BOSS_1,
 }
 
 /** What an achievement measures. */
 @Serializable
 enum class AchievementKind {
     HQ_LEVEL, ZOMBIE_WINS, ZOMBIE_LEVEL, GATHER_HOME, RESEARCH_DONE, UNITS_TRAINED, ALLIANCE_JOINED,
-    SCOUT_PLAYER, RALLY_FIGHT, DEFENSE_WIN, NEST_LEVEL, OUTPOST_TAKEN,
+    SCOUT_PLAYER, RALLY_FIGHT, DEFENSE_WIN, NEST_LEVEL, OUTPOST_TAKEN, BOSS_WINS,
 }
 
 /** Cosmetics without game stats: base skins and profile frames. */
@@ -151,7 +151,7 @@ enum class Cosmetic(val isSkin: Boolean) {
     SKIN_DEFAULT(true), SKIN_TIN(true), SKIN_FORT(true), SKIN_CITADEL(true),
     SKIN_MINE(true), SKIN_EMERALD(true), SKIN_FROST(true), SKIN_OBSIDIAN(true), SKIN_CROWN(true),
     FRAME_DEFAULT(false), FRAME_BULWARK(false), FRAME_NEST(false), FRAME_PLAGUE(false), FRAME_LEGEND(false),
-    FRAME_STEEL(false), FRAME_EMBER(false), FRAME_STORM(false), FRAME_SLAYER(false), FRAME_WARLORD(false), FRAME_DOOM(false),
+    FRAME_STEEL(false), FRAME_EMBER(false), FRAME_STORM(false), FRAME_SLAYER(false), FRAME_WARLORD(false), FRAME_DOOM(false), FRAME_COLOSSUS(false),
 }
 
 @Serializable
@@ -183,7 +183,7 @@ enum class ReportKind { BATTLE, SCOUT, GATHER, SYSTEM }
 enum class FightRating { HOPELESS, BAD, CLOSE, GOOD, SUPERIOR }
 
 @Serializable
-enum class MapObjectKind { BASE, ZOMBIE, NEST, FIELD, OUTPOST }
+enum class MapObjectKind { BASE, ZOMBIE, NEST, FIELD, OUTPOST, BOSS }
 
 /** Error codes with HTTP status (section 15). */
 @Serializable

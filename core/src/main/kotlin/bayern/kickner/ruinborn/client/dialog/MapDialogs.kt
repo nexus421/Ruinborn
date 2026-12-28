@@ -15,19 +15,28 @@ import bayern.kickner.ruinborn.client.state.gatherBonus
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.Ui
+import bayern.kickner.ruinborn.client.ui.bossPercent
+import bayern.kickner.ruinborn.client.ui.isHere
 import bayern.kickner.ruinborn.client.ui.label
+import bayern.kickner.ruinborn.client.ui.leftShare
 import bayern.kickner.ruinborn.client.ui.live
 import bayern.kickner.ruinborn.client.ui.marchIcon
 import bayern.kickner.ruinborn.client.ui.marchTitle
+import bayern.kickner.ruinborn.client.ui.powerLeft
 import bayern.kickner.ruinborn.client.ui.protection
+import bayern.kickner.ruinborn.client.ui.stats
 import bayern.kickner.ruinborn.client.ui.tiles
 import bayern.kickner.ruinborn.client.ui.tr
+import bayern.kickner.ruinborn.shared.combat.BossForecast
 import bayern.kickner.ruinborn.shared.combat.FightForecast
+import bayern.kickner.ruinborn.shared.combat.bossForecast
 import bayern.kickner.ruinborn.shared.combat.guardForecast
 import bayern.kickner.ruinborn.shared.combat.zombieForecast
+import bayern.kickner.ruinborn.shared.dto.BossDto
 import bayern.kickner.ruinborn.shared.dto.HeroDto
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
+import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
 import bayern.kickner.ruinborn.shared.dto.OutpostsDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
@@ -61,6 +70,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.Widget
 import com.badlogic.gdx.utils.Align
+import kotlin.math.roundToInt
 import ktx.actors.onChange
 
 // ---------------------------------------------------------------- Tile info
@@ -101,6 +111,10 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
             if (foreignLand) hint(tr("tile.foreignLand", land.allianceTag ?: "?", site.name))
             else hint(tr("tile.ownLand", site.name, Fmt.percent(rules.outpostLevel(site).gatherBonus)))
         }
+        val boss = p.boss
+        if (boss != null && boss.isHere.not() && boss.x == x && boss.y == y) {
+            content.add(ui.entry(ui.icon(IconSprite.TROPHY), tr("tile.boss"), tr("tile.bossPlanned", Fmt.time(boss.startsAt)), background = ui.theme.cardBlue, textStyle = "small")).row()
+        }
         when {
             o == null -> {
                 titleLabel.setText(tr("tile.empty"))
@@ -124,6 +138,7 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                 if (o.level > p.limits.maxZombieAttackLevel) hint(tr("tile.zombieLocked", p.limits.maxZombieAttackLevel))
                 else actions.add(ui.mainButton(tr("tile.attack"), IconSprite.SWORD) { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }).row()
             }
+            o.kind == MapObjectKind.BOSS -> boss(p, rules, boss?.takeIf { it.objectId == o.id }, actions)
             o.kind == MapObjectKind.OUTPOST -> outpost(p, rules, o) { text, style, onClick -> action(text, style, onClick) }
             o.kind == MapObjectKind.NEST -> {
                 val n = rules.nest(o.level)
@@ -154,7 +169,18 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                         val hq = state.map.objects.values.firstOrNull { it.kind == MapObjectKind.BASE && it.playerId == occupant.playerId }?.hq
                         val gap = if (rel == Relation.ENEMY && hq != null) levelGapText(rules, p.hq(), hq) else null
                         if (gap != null) hint(gap)
-                        else if (rel == Relation.ENEMY) action(tr("tile.attackGatherer"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
+                        else if (rel == Relation.ENEMY) {
+                            // The own march fights for the field, but never at the cost of the own protection (E-120).
+                            when {
+                                p.levelOf(producer) < need -> hint(tr("tile.fieldLocked", producer.label(), need, p.levelOf(producer)))
+                                p.protection(game.client.api.serverTime.now()) != null -> hint(tr("tile.gatherProtected"))
+                                else -> {
+                                    hint(tr("tile.gatherFight"))
+                                    action(tr("tile.gather")) { MarchDialog(game, MarchMode.Normal(MarchKind.GATHER), x, y).show(stage) }
+                                }
+                            }
+                            action(tr("tile.attackGatherer"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
+                        }
                     }
                 }
             }
@@ -163,6 +189,7 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                 titleLabel.setText((o.allianceTag?.let { "[$it] " } ?: "") + (o.playerName ?: "?"))
                 pill(tr("tile.hq", o.hq))
                 if (o.shielded) content.add(ui.entry(ui.icon(IconSprite.SHIELD), tr(if (o.offline) "hud.shield.OFFLINE" else "tile.shielded"), tr(if (o.offline) "tile.offline" else "tile.shielded.text"), background = ui.theme.cardBlue, textStyle = "small")).row()
+                if (o.trophy) content.add(ui.entry(ui.icon(IconSprite.TROPHY), tr("tile.trophy"), tr("tile.trophyText", bonusText(rules.balance.boss.trophy)), background = ui.theme.cardGold, textStyle = "small")).row()
                 // Attack limit (E-36): the server checks it too, the dialog only explains it beforehand.
                 val gap = levelGapText(rules, p.hq(), o.hq)
                 when (rel) {
@@ -181,6 +208,27 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
             }
         }
         if (actions.hasChildren()) content.add(actions).row()
+    }
+
+    /** The boss: what is left of it, what the damage is worth and what only the last hit brings (E-124). */
+    private fun boss(p: PlayerState, rules: Rules, b: BossDto?, actions: Table) {
+        titleLabel.setText(tr("tile.boss"))
+        b ?: return hint(tr("common.loading"))
+        val left = ui.label("", "bold")
+        left.live { left.setText(tr("boss.leaves", Fmt.countdown(b.endsAt - game.client.api.serverTime.now()))) }
+        content.add(left).row()
+        content.add(ui.bar({ b.leftShare.toFloat() }, Palette.barBad, 24f)).height(34f).row()
+        hint(tr("boss.units", Fmt.num(b.unitsLeft), Fmt.num(b.unitsAtStart), bossPercent(b.leftShare)))
+        val best = rules.bossForecast(strongest(p.healthyTroops(), p.limits.marchSize), p.bonuses(rules), b.stats, b.unitsAtStart)
+        content.add(ui.entry(ui.icon(IconSprite.SWORD), tr("tile.power", Fmt.num(b.powerLeft)), best?.let { bossDamage(it) } ?: tr("tile.noTroops"))).row()
+        val loot = rules.bossLoot(b.rewardLevel, 1.0)
+        rewards(tr("boss.loot"), loot.value, tr("boss.lootText", Fmt.duration(loot.speedupMinutes * 60_000), Fmt.num(loot.heroXp)))
+        val bonus = rules.balance.boss.lastHit.joinToString(", ") { tr("item.count", it.item.label(), it.count) }
+        content.add(ui.entry(ui.icon(IconSprite.TROPHY), tr("boss.lastHit"), tr("boss.lastHitText", bonus, bonusText(rules.balance.boss.trophy)), background = ui.theme.cardGold, titleStyle = "accent", textStyle = "small")).row()
+        // Together is the main way, but everybody can go alone.
+        if (p.alliance != null) actions.add(ui.mainButton(tr("tile.rally"), IconSprite.SWORD) { MarchDialog(game, MarchMode.RallyCreate, x, y).show(stage) }).row()
+        else hint(tr("tile.needAlliance"))
+        actions.add(ui.button(tr("tile.attack"), "secondary") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }).row()
     }
 
     /** Outpost of the alliance territory: holder, bonus, garrison, times and what the player can do (E-55). */
@@ -262,6 +310,11 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
     }
 }
 
+/** What a march would do to the boss, e.g. "Schwächt den Boss um etwa 30 %". */
+fun bossDamage(f: BossForecast): String =
+    if (f.fight.rating == FightRating.SUPERIOR || f.fight.rating == FightRating.GOOD) tr("march.bossFalls")
+    else tr("march.bossDamage", bossPercent(((f.damageMin + f.damageMax) / 2 * 100).roundToInt() / 100.0))
+
 /** Why the base cannot move to a free tile, or `null` (the server checks anyway, this is only for display). */
 fun relocateProblem(p: PlayerState, rules: Rules, zone: Int, foreignLand: Boolean, now: Long): String? {
     val need = rules.balance.relocation.minHqByZone.getValue(zone)
@@ -326,6 +379,9 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
     private val kind: MarchKind get() = (mode as? MarchMode.Normal)?.kind ?: MarchKind.RALLY
     private val target: MapObjectDto? get() = state.map.byTile[x to y]
 
+    /** Somebody else gathers at the target, so a gathering march has to fight for it (E-120). */
+    private val rival: MarchDto? get() = target?.takeIf { kind == MarchKind.GATHER }?.occupiedByMarchId?.let { id -> state.allMarches.firstOrNull { it.id == id && it.playerId != state.player?.playerId } }
+
     /** Level of the zombies that hold the outpost, `null` for every other target. */
     private fun guardLevel(rules: Rules): Int? =
         target?.takeIf { it.kind == MapObjectKind.OUTPOST && it.allianceId == null }?.let { o -> rules.outpostSite(o.site)?.let { rules.outpostThreat(it, o.hordes) } }
@@ -337,6 +393,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         val dist = rules.distance(p.base.x, p.base.y, join?.leaderX ?: x, join?.leaderY ?: y)
         header(rules)
         hint(tr("march.target", x, y, tiles(dist)))
+        rival?.let { hint(tr("tile.gatheredBy", it.playerName ?: "?") + " " + tr("tile.gatherFight")) }
         if (kind == MarchKind.SCOUT) return buildScout(p, rules, dist)
         val free = p.heroes.filter { it.unlocked && it.marchId == null }
         if (free.isEmpty()) return hint(tr("march.noHero"))
@@ -397,11 +454,19 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         when (o.kind) {
             MapObjectKind.ZOMBIE -> titleLabel.setText(tr("tile.zombies"))
             MapObjectKind.NEST -> titleLabel.setText(tr("tile.nestTitle"))
+            MapObjectKind.BOSS -> titleLabel.setText(tr("tile.boss"))
             MapObjectKind.BASE -> titleLabel.setText(o.playerName ?: "?")
             MapObjectKind.OUTPOST -> titleLabel.setText(rules.outpostSite(o.site)?.name ?: "?")
             MapObjectKind.FIELD -> titleLabel.setText(tr("tile.field", o.resType!!.label()))
         }
-        pill(if (o.kind == MapObjectKind.BASE) tr("tile.hq", o.hq) else if (o.kind == MapObjectKind.OUTPOST) null else tr("common.level", o.level))
+        pill(
+            when (o.kind) {
+                MapObjectKind.BASE -> tr("tile.hq", o.hq)
+                MapObjectKind.OUTPOST -> null
+                MapObjectKind.BOSS -> state.player?.boss?.let { tr("boss.leaves", Fmt.rough(it.endsAt - game.client.api.serverTime.now())) }
+                else -> tr("common.level", o.level)
+            },
+        )
     }
 
     private fun buildScout(p: PlayerState, rules: Rules, dist: Double) {
@@ -456,6 +521,10 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         private val gauge = Array(FightRating.entries.size) { false }
         private val rating = ui.label("", "bold")
         private val losses = ui.label("", "muted", wrap = true)
+
+        /** Damage to the boss stays, so it matters even without a victory (E-124). */
+        private val damage = if (target?.kind == MapObjectKind.BOSS) ui.label("", "accent", wrap = true) else null
+        private val hospital = if (kind == MarchKind.ATTACK || kind == MarchKind.RALLY || rival != null) HospitalCard(ui, p) else null
         val send = ui.mainButton("", if (kind == MarchKind.GATHER) IconSprite.CRATE else IconSprite.SWORD) { send() }
 
         private fun bonuses(): Bonuses = p.bonuses(rules) + (p.heroes.firstOrNull { it.hero == hero }?.let { Bonuses.hero(rules.balance, it.hero, it.level) } ?: Bonuses.NONE)
@@ -468,6 +537,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             return when {
                 o.kind == MapObjectKind.ZOMBIE -> rules.zombie(o.level).power
                 o.kind == MapObjectKind.NEST -> rules.nest(o.level).power
+                o.kind == MapObjectKind.BOSS -> state.player?.boss?.powerLeft
                 guards != null -> rules.nest(guards).power
                 o.kind == MapObjectKind.BASE -> scout?.takeIf { it.targetId == o.playerId }?.let { rules.power(it.troopsHome) }
                 else -> null
@@ -503,10 +573,12 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
                 FightRating.entries.forEach { r -> g.add(GaugeStep(r) { gauge[r.ordinal] }).growX().uniformX().height(24f).pad(3f) }
                 box.add(g).row()
                 box.add(rating).row()
+                damage?.let { box.add(it).row() }
                 box.add(losses).minHeight(losses.style.font.lineHeight).row()
                 if (target?.kind == MapObjectKind.ZOMBIE) firstWinCard(p, rules, target!!.level)?.let { more.add(it).row() }
             } else if (target?.kind == MapObjectKind.BASE && (kind == MarchKind.ATTACK || kind == MarchKind.RALLY)) scoutInfo()
-            if (kind == MarchKind.RALLY && target?.kind == MapObjectKind.NEST) more.add(ui.label(tr("march.nestHint"), "muted", wrap = true)).row()
+            hospital?.let { box.add(it).row() }
+            if (kind == MarchKind.RALLY && (target?.kind == MapObjectKind.NEST || target?.kind == MapObjectKind.BOSS)) more.add(ui.label(tr("march.nestHint"), "muted", wrap = true)).row()
         }
 
         /**
@@ -516,6 +588,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         val rated: Boolean get() = when (target?.kind) {
             MapObjectKind.ZOMBIE -> kind == MarchKind.ATTACK
             MapObjectKind.NEST -> mode == MarchMode.RallyCreate
+            MapObjectKind.BOSS -> mode !is MarchMode.RallyJoin
             else -> guards != null && (kind == MarchKind.ATTACK || mode == MarchMode.RallyCreate)
         }
 
@@ -523,9 +596,13 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             when {
                 guards != null -> rules.guardForecast(t, bonuses(), guards)
                 o.kind == MapObjectKind.NEST -> rules.guardForecast(t, bonuses(), o.level)
+                o.kind == MapObjectKind.BOSS -> bossForecast(t)?.fight
                 else -> rules.zombieForecast(t, bonuses(), o.level)
             }
         }
+
+        /** `null` also when the boss has gone in the meantime. */
+        private fun bossForecast(t: List<TroopCount>): BossForecast? = state.player?.boss?.takeIf { it.isHere }?.let { rules.bossForecast(t, bonuses(), it.stats, it.unitsAtStart) }
 
         /** How long gathering takes with the chosen troops, `null` without any. */
         private fun gatherTime(carried: Long): String? {
@@ -566,10 +643,13 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             val stock = Fmt.num(target?.amount ?: 0)
             load.setText(if (kind != MarchKind.GATHER) tr("march.load", carried) else gatherTime(capacity)?.let { tr("march.loadOfTime", carried, stock, it) } ?: tr("march.loadOf", carried, stock))
             ownPower.setText(Fmt.num(own))
+            val f = if (rated) forecast(t) else null
+            hospital?.show(f?.lossMax ?: n)
             if (rated) {
-                val f = forecast(t)
                 gauge.indices.forEach { gauge[it] = it == f?.rating?.ordinal }
-                rating.setText(f?.rating?.label() ?: tr("march.choose"))
+                val tooStrong = damage != null && (f?.rating == FightRating.HOPELESS || f?.rating == FightRating.BAD)
+                rating.setText(if (tooStrong) tr("march.bossTooStrong") else f?.rating?.label() ?: tr("march.choose"))
+                damage?.setText(bossForecast(t)?.let { bossDamage(it) } ?: "")
                 rating.color = f?.rating.color().takeIf { f != null } ?: Palette.muted
                 losses.setText(when {
                     f == null -> ""
@@ -616,7 +696,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
     /** Ends the own protection. */
     private fun isPvp(): Boolean {
         val o = target
-        val zombies = o?.kind == MapObjectKind.ZOMBIE || o?.kind == MapObjectKind.OUTPOST && o.allianceId == null
+        val zombies = o?.kind == MapObjectKind.ZOMBIE || o?.kind == MapObjectKind.BOSS || o?.kind == MapObjectKind.OUTPOST && o.allianceId == null
         return kind == MarchKind.SCOUT || (kind == MarchKind.ATTACK && zombies.not()) ||
             (kind == MarchKind.RALLY && zombies.not() && (o?.kind == MapObjectKind.BASE || o?.kind == MapObjectKind.OUTPOST))
     }
@@ -645,6 +725,37 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
 fun FightRating.gaugeColor(): Color = GAUGE[ordinal]
 
 private val GAUGE = listOf("e2604fff", "e8904aff", "e8c74aff", "9ccc5aff", "58c06aff").map { Color.valueOf(it) }
+
+/** Compares the worst losses of a march with the free places in the hospital. It warns, but never keeps anybody from fighting (E-121). */
+private class HospitalCard(private val ui: Ui, p: PlayerState) : Table() {
+    private val free = (p.limits.hospitalCapacity - p.troops.sumOf { it.wounded.toLong() }).coerceAtLeast(0)
+    private val title = ui.label("", "bold", wrap = true)
+    private val text = ui.label("", "small", wrap = true)
+
+    init {
+        pad(10f, 18f, 10f, 18f)
+        add(ui.icon(IconSprite.HOSPITAL)).size(56f).padRight(16f)
+        val col = Table()
+        col.add(title).growX().row()
+        col.add(text).growX()
+        add(col).growX()
+    }
+
+    fun show(worstLoss: Int) {
+        val dying = worstLoss - free
+        background = if (dying > 0) ui.theme.cardRed else ui.theme.card
+        title.color = if (dying > 0) Palette.bad else Palette.good
+        title.setText(
+            when {
+                dying <= 0 -> tr("march.hospitalEnough")
+                free == 0L -> tr("march.hospitalNone")
+                free == 1L -> tr("march.hospitalOne")
+                else -> tr("march.hospitalFew", Fmt.num(free))
+            },
+        )
+        text.setText(if (dying <= 0) tr("march.hospitalSafe", Fmt.num(free)) else if (dying == 1L) tr("march.dyingOne") else tr("march.dying", Fmt.num(dying)))
+    }
+}
 
 // ---------------------------------------------------------------- March actions
 

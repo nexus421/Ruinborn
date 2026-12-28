@@ -128,6 +128,7 @@ class Theme(fonts: Map<String, BitmapFont>) : Disposable {
     val cardSelected = rounded(Palette.card, Palette.accent, 26f, 4f)
     val cardGold = rounded(Color.valueOf("3d3114ff"), null, 26f)
     val cardBlue = rounded(Color.valueOf("17395aff"), null, 26f)
+    val cardRed = rounded(Color.valueOf("402224ff"), Palette.barBad, 26f, 2.5f)
     val pill = rounded(Palette.card, null, 16f)
     val well = rounded(Color.valueOf("12171fff"), null, 24f)
     val buttonUp = rounded(Palette.accent, null, 24f)

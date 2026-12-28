@@ -250,6 +250,27 @@ object OutpostT : Table("outpost") {
     override val primaryKey = PrimaryKey(site)
 }
 
+object BossT : Table("boss") {
+    val id = long("id").autoIncrement()
+    val startsAt = long("starts_at")
+    val endsAt = long("ends_at")
+    val x = integer("x")
+    val y = integer("y")
+    val objectId = long("object_id").nullable()
+    val units = integer("units")
+    val atk = double("atk")
+    val def = double("def")
+    val hp = double("hp")
+    val power = long("power")
+    val rewardLevel = integer("reward_level")
+    override val primaryKey = PrimaryKey(id)
+}
+
+object BossTrophyT : Table("boss_trophy") {
+    val playerId = long("player_id")
+    override val primaryKey = PrimaryKey(playerId)
+}
+
 object OutpostLockT : Table("outpost_lock") {
     val site = integer("site")
     val allianceId = long("alliance_id")

@@ -17,6 +17,7 @@ import bayern.kickner.ruinborn.shared.dto.AllianceSummaryDto
 import bayern.kickner.ruinborn.shared.dto.AllianceTechDto
 import bayern.kickner.ruinborn.shared.dto.BattleParticipant
 import bayern.kickner.ruinborn.shared.dto.BattleReport
+import bayern.kickner.ruinborn.shared.dto.BossDto
 import bayern.kickner.ruinborn.shared.dto.BuildingDto
 import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
 import bayern.kickner.ruinborn.shared.dto.ChatReportDto
@@ -75,7 +76,7 @@ import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 
 /** What the app shows and what the server answers. The tests change single things with [with]. */
-class World(val state: GameState, private val answers: Map<String, String>) {
+class World(val state: GameState, internal val answers: Map<String, String>) {
     val player: PlayerState get() = state.player!!
 
     fun with(change: (PlayerState) -> PlayerState): World = change(player).let { p -> World(state.copy(player = p), answers) }
@@ -116,6 +117,29 @@ const val GATHER_MARCH = 81L
 
 /** Someone else in the list of the administration. */
 val ADMIN_PLAYER = AdminPlayerDto(ALLY, "Kim", Role.PLAYER, 10, 120_000, "FLK", NOW, NOW)
+
+/** Where [withBoss] puts the boss. */
+val BOSS = 46 to 41
+
+/** This world with the boss: 704 of 1,100 parts of it are left. With [here] = false it is only announced. */
+fun World.withBoss(here: Boolean = true, units: Int = 1_100, tier: Int = 1): World {
+    val s = RULES.unitStats(UnitType.VEHICLE, tier)
+    val left = (units * 0.64).toInt()
+    val power = RULES.power(listOf(TroopCount(UnitType.VEHICLE, tier, units)))
+    val boss = BossDto(NOW - 22 * 60_000, NOW + 38 * 60_000 + 30_000, BOSS.first, BOSS.second, 8, left, units, s.atk, s.def, s.hp, power, rewardLevel = 20)
+    val later = BossDto(NOW + 5 * HOUR, NOW + 6 * HOUR, BOSS.first, BOSS.second)
+    val objects = if (here) state.map.objects + (8L to MapObjectDto(8, MapObjectKind.BOSS, BOSS.first, BOSS.second, 20, amount = left.toLong())) else state.map.objects
+    return World(state.copy(player = player.copy(boss = if (here) boss else later), map = state.map.copy(objects = objects)), answers)
+}
+
+/** This world with a march of [owner] on the [FIELD], whose base has HQ [hq]. */
+fun World.contested(owner: Long = ENEMY, alliance: Long? = 6, hq: Int = 10): World {
+    val march = MarchDto(95, owner, MarchKind.GATHER, MarchState.GATHERING, 45, 41, FIELD.first, FIELD.second, 0, 0, 400, playerName = "Kim", allianceId = alliance)
+    val objects = state.map.objects.mapValues { (_, o) ->
+        if (o.x to o.y == FIELD) o.copy(occupiedByMarchId = 95) else if (o.playerId == owner) o.copy(hq = hq) else o
+    }
+    return World(state.copy(map = state.map.copy(objects = objects, marches = state.map.marches + (95L to march))), emptyMap())
+}
 
 /** An account after a few days: everything is unlocked that has a button. */
 val normalWorld: World by lazy { world(hq = 10, stock = 5_000_000, troops = 50, items = 9, name = "max", other = "Kim", alliance = "Falken", tag = "FLK", power = 120_000) }

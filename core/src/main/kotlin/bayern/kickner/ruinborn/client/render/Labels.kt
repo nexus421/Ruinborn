@@ -26,6 +26,8 @@ class Labels(private val assets: Assets) {
     private val left = TextureRegion(disc, DISC_EDGE, DISC_EDGE, DISC_R, DISC_R * 2)
     private val right = TextureRegion(disc, DISC_EDGE + DISC_R, DISC_EDGE, DISC_R, DISC_R * 2)
 
+    private val shade = Color()
+
     var scale = 1f
 
     fun width(text: String, size: Float): Float {
@@ -53,6 +55,13 @@ class Labels(private val assets: Assets) {
         batch.color = Color.WHITE
     }
 
+    /** Fills a plate of this place and size from the left. Both ends are round like the plate, so even a small rest is as wide as it is high. */
+    private fun filling(batch: Batch, x: Float, y: Float, w: Float, h: Float, fraction: Float, color: Color) {
+        if (fraction <= 0f) return
+        val f = maxOf(h, w * fraction.coerceAtMost(1f))
+        capsule(batch, x - w / 2 + f / 2, y, f, h, color)
+    }
+
     /** Rounded background with its middle at (x, y). [w] and [h] are already scaled. */
     fun plate(batch: Batch, x: Float, y: Float, w: Float, h: Float, line: Color, fill: Color = DARK, lineWidth: Float = 1.8f) {
         val e = lineWidth * scale
@@ -70,10 +79,17 @@ class Labels(private val assets: Assets) {
         val w = 92f * scale
         val h = 25f * scale
         plate(batch, x, y, w, h, color, DARK_BLUE)
-        batch.setColor(color.r, color.g, color.b, 0.5f)
-        batch.draw(white, x - w / 2 + h / 4, y - h / 2, (w - h / 2) * fraction.coerceIn(0f, 1f), h)
-        batch.color = Color.WHITE
+        filling(batch, x, y, w, h, fraction, shade.set(color.r, color.g, color.b, 0.5f))
         text(batch, x, y, text, 17f)
+    }
+
+    /** The bar over the boss: red is what is left of it. */
+    fun boss(batch: Batch, x: Float, y: Float, text: String, fraction: Float) {
+        val h = 28f * scale
+        val w = maxOf(190f * scale, width(text, 18f) + 30f * scale)
+        plate(batch, x, y, w, h, GOLD, DARK_RED)
+        filling(batch, x, y, w, h, fraction, BOSS_RED)
+        text(batch, x, y, text, 18f)
     }
 
     /** Plate of the hospital: how many wounded lie there, with a bar for the used room. [power] = how bright a warning shines right now. */
@@ -89,9 +105,7 @@ class Labels(private val assets: Assets) {
             batch.color = Color.WHITE
         }
         plate(batch, x, y, w, h, c)
-        batch.setColor(c.r, c.g, c.b, if (warns) 0.35f + 0.3f * power else 0.3f)
-        batch.draw(white, x - w / 2 + h / 4, y - h / 2, (w - h / 2) * load.fraction.coerceIn(0f, 1f), h)
-        batch.color = Color.WHITE
+        filling(batch, x, y, w, h, load.fraction, shade.set(c.r, c.g, c.b, if (warns) 0.35f + 0.3f * power else 0.3f))
         val cx = x - w / 2 + 13f * scale
         val arm = 5f * scale
         val half = 1.8f * scale
@@ -154,6 +168,7 @@ class Labels(private val assets: Assets) {
         val GOLD = Color(0.91f, 0.69f, 0.29f, 1f)
         val BLUE = Color(0.35f, 0.65f, 0.91f, 1f)
         private val CROSS = Color(0.83f, 0.18f, 0.16f, 1f)
+        private val BOSS_RED = Color(0.72f, 0.20f, 0.15f, 1f)
         val FAINT = Color(0.55f, 0.52f, 0.45f, 1f)
     }
 }

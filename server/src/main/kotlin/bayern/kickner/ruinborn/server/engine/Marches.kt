@@ -185,12 +185,13 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
                 levelGapProblem(listOf(pid), g!!.playerId, leader = pid)?.let { return it }
                 pvp = true
             }
+            MapObjectKind.BOSS -> {}
             MapObjectKind.NEST -> return fail(ErrorCode.TARGET_INVALID, "Zombie-Nester sind nur per Sammelangriff angreifbar.")
             MapObjectKind.OUTPOST -> outpostOf(target.id)?.let { outpostAttackProblem(pid, it) }?.let { return it }
         }
         MarchKind.GATHER -> {
             ensure(target.kind == MapObjectKind.FIELD, ErrorCode.TARGET_INVALID) { "Sammeln geht nur auf Ressourcenfeldern." }?.let { return it }
-            ensure(target.occupiedBy == null, ErrorCode.TARGET_INVALID) { "Das Feld wird bereits besammelt." }?.let { return it }
+            fieldFightProblem(pid, target)?.let { return it }
             ensure(meetsFieldRequirement(pid, target), ErrorCode.REQUIREMENT_NOT_MET) {
                 fieldRequirementText(target)
             }?.let { return it }
@@ -220,6 +221,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
     val spt = if (req.kind == MarchKind.SCOUT) balance.scouting.secPerTile else rules.slowestSecPerTile(army)
     val hero = if (req.kind == MarchKind.SCOUT) null else req.heroId
     val arrive = now + travelMs(pid, hero, base.x.toDouble(), base.y.toDouble(), target.x, target.y, spt)
+    ensure(bossGoneAt(target, arrive).not(), ErrorCode.VALIDATION) { "Dein Marsch käme zu spät an." }?.let { return it }
     val id = insertMarch(pid, req.kind, hero, army, base.x, base.y, target.x, target.y, target.id, MarchState.OUTBOUND, arrive, hostId = hostId)
     schedule(EventType.MARCH_ARRIVE, arrive, EventPayload(marchId = id))
     announceIncoming(id)
@@ -241,12 +243,13 @@ private fun Ctx.attackedOutpost(m: MarchRow): OutpostRow? {
     return m.targetId?.let { outpostOf(it) }
 }
 
-/** Player a march is directed at (base or gathering march), otherwise null. */
+/** Player a march is directed at (base or gathering march), otherwise null. A gathering march is only a threat if it would fight (E-120). */
 fun Ctx.victimOf(m: MarchRow): Long? {
     if (m.state != MarchState.OUTBOUND) return null
-    if (m.kind != MarchKind.ATTACK && m.kind != MarchKind.SCOUT && m.kind != MarchKind.RALLY) return null
+    if (m.kind == MarchKind.REINFORCE || m.kind == MarchKind.GARRISON) return null
     if (m.kind == MarchKind.RALLY && m.hostId != null) return null
     val t = m.targetId?.let { mapObject(it) } ?: return null
+    if (m.kind == MarchKind.GATHER && (t.kind != MapObjectKind.FIELD || meetsFieldRequirement(m.playerId, t).not() || fieldFightProblem(m.playerId, t) != null)) return null
     return when (t.kind) {
         MapObjectKind.BASE -> t.playerId?.takeIf { it != m.playerId }
         MapObjectKind.FIELD -> t.occupiedBy?.let { march(it) }?.playerId?.takeIf { it != m.playerId }
@@ -421,23 +424,24 @@ fun Ctx.onMarchArrive(marchId: Long, rallyId: Long?) {
         return
     }
     val target = m.targetId?.let { mapObject(it) }?.takeIf { it.x == m.toX && it.y == m.toY }
+    val noGathering = target?.takeIf { m.kind == MarchKind.GATHER && it.kind == MapObjectKind.FIELD }?.let { gatheringProblem(m.playerId, it) }
     val done = when (m.kind) {
-        MarchKind.GATHER -> target != null && target.kind == MapObjectKind.FIELD && target.occupiedBy == null &&
-            meetsFieldRequirement(m.playerId, target) && startGathering(m, target)
+        MarchKind.GATHER -> target != null && target.kind == MapObjectKind.FIELD && noGathering == null &&
+            if (target.occupiedBy == null) startGathering(m, target) else battleGatherer(m, target)
         MarchKind.SCOUT -> target != null && validPlayerTarget(m.playerId, target) && scout(m, target)
         MarchKind.ATTACK -> target != null && when (target.kind) {
             MapObjectKind.ZOMBIE -> battleZombie(m, target)
             MapObjectKind.BASE -> validPlayerTarget(m.playerId, target) && battleBase(listOf(m), target, MarchKind.ATTACK)
             MapObjectKind.FIELD -> gathererAllowed(m.playerId, target) && battleGatherer(m, target)
             MapObjectKind.OUTPOST -> attackOutpost(m, target)
+            MapObjectKind.BOSS -> battleBoss(listOf(m), target, MarchKind.ATTACK)
             MapObjectKind.NEST -> false
         }
         MarchKind.REINFORCE -> target != null && station(m, target)
         MarchKind.GARRISON -> target != null && stationGarrison(m, target)
         MarchKind.RALLY -> false
     }
-    val lacksProduction = m.kind == MarchKind.GATHER && target?.kind == MapObjectKind.FIELD && meetsFieldRequirement(m.playerId, target).not()
-    if (done.not()) targetUnavailable(m, if (lacksProduction) fieldRequirementText(target!!) else null)
+    if (done.not()) targetUnavailable(m, noGathering?.value?.message)
 }
 
 fun Ctx.validPlayerTarget(attacker: Long, target: MapObjectRow): Boolean {
@@ -476,6 +480,24 @@ private fun Ctx.station(m: MarchRow, target: MapObjectRow): Boolean {
 private fun Ctx.meetsFieldRequirement(pid: Long, field: MapObjectRow): Boolean =
     buildings(pid).levelOf(rules.producerOf(field.resType!!)) >= rules.fieldNeedsProduction(field.level)
 
+/** Why the player cannot gather here, `null` if nothing is in the way. Whoever gathers there already is fought (E-120). */
+private fun Ctx.gatheringProblem(pid: Long, field: MapObjectRow): ResultFailure? =
+    if (meetsFieldRequirement(pid, field)) fieldFightProblem(pid, field) else fail(ErrorCode.REQUIREMENT_NOT_MET, fieldRequirementText(field))
+
+/**
+ * Why there must be no fight with whoever gathers at the field, `null` if it is free or the march would fight (E-120). Gathering never ends
+ * the own protection, so a protected player does not fight for a field.
+ */
+fun Ctx.fieldFightProblem(pid: Long, field: MapObjectRow): ResultFailure? {
+    val owner = field.occupiedBy?.let { march(it) }?.playerId ?: return null
+    return when {
+        owner == pid -> fail(ErrorCode.TARGET_INVALID, "Das Feld wird bereits besammelt.")
+        sameAlliance(pid, owner) -> fail(ErrorCode.TARGET_INVALID, "Hier sammelt ein Mitglied deiner Allianz.")
+        isProtected(pid) -> fail(ErrorCode.TARGET_INVALID, "Hier sammelt schon jemand. Solange du geschützt bist, kämpft dein Marsch nicht darum.")
+        else -> levelGapProblem(listOf(pid), owner, leader = pid)
+    }
+}
+
 private fun Ctx.fieldRequirementText(field: MapObjectRow): String =
     "Für dieses Feld brauchst du ${producerName(field.resType!!)} Stufe ${rules.fieldNeedsProduction(field.level)}."
 
@@ -485,7 +507,8 @@ private fun producerName(r: Resource): String = when (r) {
     Resource.STEEL -> "ein Stahlwerk"
 }
 
-private fun Ctx.startGathering(m: MarchRow, field: MapObjectRow): Boolean {
+/** Starts gathering, at a free field or after a fight for it. */
+fun Ctx.startGathering(m: MarchRow, field: MapObjectRow): Boolean {
     val bon = playerBonuses(m.playerId) + heroBonus(m.playerId, m.hero)
     val rate = rules.gatherRatePerHour(field.level, field.resType!!, bon[BonusKind.GATHER_SPEED] + territoryGatherBonus(m.playerId, field.x, field.y))
     MarchT.update({ MarchT.id eq m.id }) {
@@ -499,10 +522,12 @@ private fun Ctx.startGathering(m: MarchRow, field: MapObjectRow): Boolean {
     changedMarches += m.id
     changedObjects += field.id
     dirty(m.playerId)
+    // Whoever is on the way here was no threat as long as the field was free.
+    allMarches().filter { it.targetId == field.id && it.state == MarchState.OUTBOUND }.forEach { announceIncoming(it.id) }
     return true
 }
 
-/** Ends gathering: reduce the field's supply by the amount gathered, cargo into the march. */
+/** Ends gathering: reduce the field's supply by the amount gathered, cargo into the march, never more than it can carry. */
 fun Ctx.finishGathering(m: MarchRow, keepCargo: Boolean = true): Long {
     val field = m.targetId?.let { mapObject(it) }
     val amount = gatheredAt(m, now)
@@ -519,7 +544,7 @@ fun Ctx.finishGathering(m: MarchRow, keepCargo: Boolean = true): Long {
             }
             changedObjects += field.id
         }
-        if (keepCargo) MarchT.update({ MarchT.id eq m.id }) { it[cargo] = costToJson(Cost.of(field.resType!!, amount)) }
+        if (keepCargo) MarchT.update({ MarchT.id eq m.id }) { it[cargo] = costToJson(Cost.of(field.resType!!, minOf(m.cargo.total, loadOf(m)) + amount)) }
     }
     return amount
 }

@@ -37,7 +37,7 @@ import ktx.actors.onChange
 fun PlayerState.stock(): Map<Resource, Long> = resources.associate { it.resource to it.amount }
 
 /** Research plus everything the alliance gives: progress and outposts. */
-fun PlayerState.bonuses(rules: Rules): Bonuses = Bonuses.research(rules.balance, research.associate { it.tech to it.level }) + Bonuses.of(allianceBonuses)
+fun PlayerState.bonuses(rules: Rules): Bonuses = Bonuses.research(rules.balance, research.associate { it.tech to it.level }) + Bonuses.of(allianceBonuses) + Bonuses.of(trophyBonuses)
 fun PlayerState.speedBonus(rules: Rules, kind: BonusKind): Double = bonuses(rules)[kind]
 fun PlayerState.levelOf(type: BuildingType): Int = buildings.filter { it.type == type }.maxOfOrNull { it.level } ?: 0
 fun PlayerState.hq(): Int = levelOf(BuildingType.HQ)

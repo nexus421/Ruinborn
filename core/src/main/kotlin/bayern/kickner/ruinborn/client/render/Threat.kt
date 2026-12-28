@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.client.render
 
+import bayern.kickner.ruinborn.shared.combat.strongestArmy
 import bayern.kickner.ruinborn.shared.combat.zombieForecast
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.model.FightRating
@@ -10,14 +11,7 @@ import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.graphics.Color
 
 /** Fills a march of [size] units with the highest tiers first. */
-fun strongest(available: List<TroopCount>, size: Long): List<TroopCount> {
-    var left = size
-    return available.filter { it.count > 0 }.sortedByDescending { it.tier }.mapNotNull { t ->
-        val n = minOf(left, t.count.toLong()).toInt()
-        left -= n
-        t.copy(count = n).takeIf { n > 0 }
-    }
-}
+fun strongest(available: List<TroopCount>, size: Long): List<TroopCount> = strongestArmy(available, size)
 
 /**
  * The smallest army for which [enough] holds, chosen like [strongest], or `null` if not even the biggest one is enough. More of the same

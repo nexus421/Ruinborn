@@ -1367,13 +1367,39 @@
       ]
     }
   ],
+  "boss": [
+    {
+      "name": "idle",
+      "region": "building/boss-idle",
+      "frames": 2,
+      "duration": 0.6,
+      "loop": true,
+      "w": 406,
+      "h": 347,
+      "ax": 203,
+      "ay": 52,
+      "scale": 2
+    },
+    {
+      "name": "attack",
+      "region": "building/boss-attack",
+      "frames": 3,
+      "duration": 0.16,
+      "loop": true,
+      "w": 406,
+      "h": 347,
+      "ax": 203,
+      "ay": 52,
+      "scale": 2
+    }
+  ],
   "units": [
     {
       "name": "soldier",
-      "w": 156,
-      "h": 117,
-      "ax": 78,
-      "ay": 37,
+      "w": 104,
+      "h": 89,
+      "ax": 52,
+      "ay": 10,
       "scale": 2,
       "actions": [
         {
@@ -1393,21 +1419,15 @@
           "frames": 3,
           "duration": 0.09,
           "loop": true
-        },
-        {
-          "action": "die",
-          "frames": 4,
-          "duration": 0.14,
-          "loop": false
         }
       ]
     },
     {
       "name": "worker",
-      "w": 172,
-      "h": 151,
-      "ax": 86,
-      "ay": 56,
+      "w": 84,
+      "h": 100,
+      "ax": 42,
+      "ay": 10,
       "scale": 2,
       "actions": [
         {
@@ -1427,12 +1447,6 @@
           "frames": 4,
           "duration": 0.12,
           "loop": true
-        },
-        {
-          "action": "die",
-          "frames": 4,
-          "duration": 0.14,
-          "loop": false
         }
       ]
     },
@@ -1482,10 +1496,10 @@
     },
     {
       "name": "zombie",
-      "w": 150,
-      "h": 124,
-      "ax": 75,
-      "ay": 46,
+      "w": 74,
+      "h": 88,
+      "ax": 37,
+      "ay": 10,
       "scale": 2,
       "actions": [
         {
@@ -1505,21 +1519,31 @@
           "frames": 3,
           "duration": 0.13,
           "loop": true
-        },
-        {
-          "action": "die",
-          "frames": 4,
-          "duration": 0.14,
-          "loop": false
         }
       ]
     },
     {
       "name": "brute",
-      "w": 200,
-      "h": 164,
-      "ax": 100,
-      "ay": 60,
+      "w": 96,
+      "h": 105,
+      "ax": 48,
+      "ay": 13,
+      "scale": 2,
+      "actions": [
+        {
+          "action": "idle",
+          "frames": 2,
+          "duration": 0.5,
+          "loop": true
+        }
+      ]
+    },
+    {
+      "name": "biter",
+      "w": 86,
+      "h": 101,
+      "ax": 43,
+      "ay": 12,
       "scale": 2,
       "actions": [
         {
@@ -1529,9 +1553,25 @@
           "loop": true
         },
         {
-          "action": "walk",
-          "frames": 4,
-          "duration": 0.24,
+          "action": "attack",
+          "frames": 3,
+          "duration": 0.15,
+          "loop": true
+        }
+      ]
+    },
+    {
+      "name": "armored",
+      "w": 100,
+      "h": 114,
+      "ax": 50,
+      "ay": 13,
+      "scale": 2,
+      "actions": [
+        {
+          "action": "idle",
+          "frames": 2,
+          "duration": 0.5,
           "loop": true
         },
         {
@@ -1539,12 +1579,72 @@
           "frames": 3,
           "duration": 0.15,
           "loop": true
+        }
+      ]
+    },
+    {
+      "name": "basher",
+      "w": 158,
+      "h": 162,
+      "ax": 79,
+      "ay": 16,
+      "scale": 2,
+      "actions": [
+        {
+          "action": "idle",
+          "frames": 2,
+          "duration": 0.5,
+          "loop": true
         },
         {
-          "action": "die",
-          "frames": 4,
-          "duration": 0.16,
-          "loop": false
+          "action": "attack",
+          "frames": 3,
+          "duration": 0.15,
+          "loop": true
+        }
+      ]
+    },
+    {
+      "name": "mutant",
+      "w": 168,
+      "h": 173,
+      "ax": 84,
+      "ay": 19,
+      "scale": 2,
+      "actions": [
+        {
+          "action": "idle",
+          "frames": 2,
+          "duration": 0.5,
+          "loop": true
+        },
+        {
+          "action": "attack",
+          "frames": 3,
+          "duration": 0.15,
+          "loop": true
+        }
+      ]
+    },
+    {
+      "name": "nightmare",
+      "w": 196,
+      "h": 201,
+      "ax": 98,
+      "ay": 23,
+      "scale": 2,
+      "actions": [
+        {
+          "action": "idle",
+          "frames": 2,
+          "duration": 0.5,
+          "loop": true
+        },
+        {
+          "action": "attack",
+          "frames": 3,
+          "duration": 0.15,
+          "loop": true
         }
       ]
     },
@@ -1706,6 +1806,18 @@
       "h": 63,
       "ax": 42,
       "ay": 19,
+      "scale": 2
+    },
+    {
+      "name": "trophy",
+      "region": "deco/trophy",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 76,
+      "h": 90,
+      "ax": 38,
+      "ay": 8,
       "scale": 2
     }
   ],

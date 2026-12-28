@@ -13,6 +13,7 @@ import bayern.kickner.ruinborn.client.dialog.TasksDialog
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.MapData
+import bayern.kickner.ruinborn.shared.dto.BossDto
 import bayern.kickner.ruinborn.shared.dto.IncomingDto
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
@@ -207,6 +208,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             if (claimable > 0) t.add(ui.mainButton(tr("hud.claimable", claimable), IconSprite.GIFT) { TasksDialog(game).show(stage) }).pad(10f, 2f, 12f, 10f)
             banners.add(t).row()
         }
+        p.boss?.let { banners.add(bossBanner(it)).row() }
         offlineShown = offline()
         if (offlineShown) banners.add(banner(tr("hud.reconnecting"), ui.theme.bannerYellow)).row()
         recallShown = recallHelps(s)
@@ -233,6 +235,20 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         if (latest > BuildInfo.VERSION_CODE) {
             banners.add(banner(tr("hud.updateAvailable"), ui.theme.bannerBlue) { game.updateUrl?.let { Gdx.net.openURI(it) } }).row()
         }
+    }
+
+    /** Time and place of the boss, later what is left of it. A tap leads there (E-124). */
+    private fun bossBanner(b: BossDto): Table {
+        val row = banner("", if (b.isHere) ui.theme.bannerYellow else ui.theme.bannerBlue) {
+            game.showMap()
+            game.mapScreen().focus(b.x, b.y)
+        }
+        val label = row.cells.first().actor as Label
+        fun text(left: Long) = if (b.isHere) tr("hud.boss", b.x, b.y, bossPercent(b.leftShare), Fmt.countdown(left)) else tr("hud.bossPlanned", Fmt.time(b.startsAt), b.x, b.y)
+        val until = if (b.isHere) b.endsAt else b.startsAt
+        label.setText(text(until - game.client.api.serverTime.now()))
+        countdowns += Countdown(label, until, ::text)
+        return row
     }
 
     /** The emergency recall would help against an attack right now (E-98). */

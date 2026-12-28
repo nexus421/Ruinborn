@@ -62,12 +62,17 @@ enum class UnitSprite(
     val scale: Float,
     val actions: Map<UnitAction, AnimSpec>,
 ) {
-    SOLDIER("soldier", 156, 117, 78, 37, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.ATTACK to AnimSpec(3, 0.09f, true), UnitAction.DIE to AnimSpec(4, 0.14f, false))),
-    WORKER("worker", 172, 151, 86, 56, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.WORK to AnimSpec(4, 0.12f, true), UnitAction.DIE to AnimSpec(4, 0.14f, false))),
+    SOLDIER("soldier", 104, 89, 52, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.ATTACK to AnimSpec(3, 0.09f, true))),
+    WORKER("worker", 84, 100, 42, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.WORK to AnimSpec(4, 0.12f, true))),
     SETTLER("settler", 46, 80, 23, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true))),
     SETTLER_B("settler_b", 46, 80, 23, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true))),
-    ZOMBIE("zombie", 150, 124, 75, 46, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.45f, true), UnitAction.WALK to AnimSpec(4, 0.2f, true), UnitAction.ATTACK to AnimSpec(3, 0.13f, true), UnitAction.DIE to AnimSpec(4, 0.14f, false))),
-    BRUTE("brute", 200, 164, 100, 60, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.24f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true), UnitAction.DIE to AnimSpec(4, 0.16f, false))),
+    ZOMBIE("zombie", 74, 88, 37, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.45f, true), UnitAction.WALK to AnimSpec(4, 0.2f, true), UnitAction.ATTACK to AnimSpec(3, 0.13f, true))),
+    BRUTE("brute", 96, 105, 48, 13, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true))),
+    BITER("biter", 86, 101, 43, 12, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
+    ARMORED("armored", 100, 114, 50, 13, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
+    BASHER("basher", 158, 162, 79, 16, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
+    MUTANT("mutant", 168, 173, 84, 19, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
+    NIGHTMARE("nightmare", 196, 201, 98, 23, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
     JEEP("jeep", 124, 127, 62, 33, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.12f, true), UnitAction.DRIVE to AnimSpec(4, 0.08f, true), UnitAction.WRECK to AnimSpec(1, 1.0f, false))),
     SHOOTER("shooter", 156, 117, 78, 37, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.ATTACK to AnimSpec(3, 0.09f, true), UnitAction.DIE to AnimSpec(4, 0.14f, false))),
     ;
@@ -261,6 +266,12 @@ enum class BaseSprite(val footprint: Int, val looks: List<Look>) {
     fun at(level: Int): SpriteDef = (looks.lastOrNull { it.level <= level } ?: looks.first()).def
 }
 
+/** The map boss, one file per action: assets/<region>.png with the frames next to each other. */
+enum class BossSprite(val def: SpriteDef) {
+    IDLE(SpriteDef("building/boss-idle", 2, 0.6f, true, 406, 347, 203, 52, 2f)),
+    ATTACK(SpriteDef("building/boss-attack", 3, 0.16f, true, 406, 347, 203, 52, 2f)),
+}
+
 /** Overlays for one tile. */
 enum class TileSprite(val def: SpriteDef) {
     SELECT(SpriteDef("tile/select", 1, 1.0f, false, 128, 64, 64, 32)),
@@ -274,6 +285,7 @@ enum class DecoSprite(val def: SpriteDef) {
     ROCK(SpriteDef("deco/rock", 1, 1.0f, false, 54, 44, 27, 20, 2f)),
     BUSH(SpriteDef("deco/bush", 1, 1.0f, false, 52, 40, 26, 13, 2f)),
     WRECK(SpriteDef("deco/wreck", 1, 1.0f, false, 84, 63, 42, 19, 2f)),
+    TROPHY(SpriteDef("deco/trophy", 1, 1.0f, false, 76, 90, 38, 8, 2f)),
 }
 
 enum class IconSprite(val def: SpriteDef) {

@@ -37,6 +37,10 @@ fun growth(x0: Double, w: Double, level: Int): Double = x0 * w.pow(level - 1)
 fun lateGrowth(x0: Double, w: Double, level: Int, from: Int, perLevel: Double): Double =
     growth(x0, w, min(level, from)) * (1.0 + perLevel * max(0, level - from))
 
+/** X(L) with a second growth: [w] per level up to [from], [later] per level above it (E-122). */
+fun laterGrowth(x0: Double, w: Double, level: Int, from: Int, later: Double): Double =
+    growth(x0, w, min(level, from)) * later.pow(max(0, level - from))
+
 /** Levels that count for a percentage bonus: every level above [from] only with [share] (E-45). */
 fun bonusLevels(level: Int, from: Int, share: Double): Double = min(level, from) + share * max(0, level - from)
 
@@ -62,6 +66,9 @@ data class MonsterStats(val count: Int, val atk: Double, val def: Double, val hp
     /** Combat power of the whole group, the same formula as for troops. */
     val power: Long get() = floorSafe((atk + def + hp / 10.0) * count)
 }
+
+/** What a share of the damage to the boss is worth. [value] is handed out as supply chests ([Rules.packChests]). */
+data class BossLoot(val value: Cost, val speedupMinutes: Long, val heroXp: Long)
 
 /** [value] is handed out as supply chests ([Rules.packChests]). */
 data class ZombieReward(val value: Cost, val heroXp: Long)
@@ -366,23 +373,43 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
 
     fun inBounds(x: Int, y: Int): Boolean = x in 0 until balance.map.width && y in 0 until balance.map.height
 
+    /** Whether a field holds so little that it disappears when nobody uses it (E-119). */
+    fun isRemnant(level: Int, res: Resource, amount: Long): Boolean = amount < fieldStock(level, res) * balance.spawn.remnantShare
+
     /** Travel time T = ⌈d · s / ((1 + B) · g)⌉ seconds as ms. */
     fun marchTimeMs(distance: Double, secPerTile: Double, marchSpeedBonus: Double = 0.0): Long =
         durationMs(distance * secPerTile, marchSpeedBonus)
 
     fun zombie(level: Int): MonsterStats = with(balance.zombies) {
-        val s = lateGrowth(1.0, statGrowth, level, late.from, late.statPerLevel)
-        MonsterStats(floorSafe(lateGrowth(countBase, countGrowth, level, late.from, late.countPerLevel)).toInt(), atkBase * s, defBase * s, hpBase * s)
+        val s = laterGrowth(1.0, statGrowth, level, late.from, late.statGrowth)
+        MonsterStats(floorSafe(laterGrowth(countBase, countGrowth, level, late.from, late.countGrowth)).toInt(), atkBase * s, defBase * s, hpBase * s)
     }
 
     fun zombieReward(level: Int): ZombieReward = with(balance.zombies) {
-        val reward = lateGrowth(rewardBase, rewardGrowth, level, late.from, late.rewardPerLevel)
+        val reward = laterGrowth(rewardBase, rewardGrowth, level, late.from, late.rewardGrowth)
         val fw = floorSafe(reward)
-        ZombieReward(Cost(fw, fw, floorSafe(reward * steelShare)), floorSafe(lateGrowth(xpBase, xpGrowth, level, late.from, late.xpPerLevel)))
+        ZombieReward(Cost(fw, fw, floorSafe(reward * steelShare)), floorSafe(laterGrowth(xpBase, xpGrowth, level, late.from, late.xpGrowth)))
     }
 
     /** Extra reward for the first win over a zombie level (E-65). */
     fun firstWinReward(level: Int): List<ItemCount> = balance.zombies.firstWin.firstOrNull { level <= it.maxLevel }?.items ?: emptyList()
+
+    /** Loot for [share] of all the damage to the boss (E-124). [level]: highest zombie level anybody has beaten. */
+    fun bossLoot(level: Int, share: Double): BossLoot {
+        val group = zombieReward(level)
+        val groups = balance.boss.lootGroups * share
+        return BossLoot(group.value.scaled(groups), floorSafe(balance.boss.speedupMinutes * share), floorSafe(group.heroXp * groups))
+    }
+
+    /** Speed-ups worth [minutes], as few as possible, but none longer than an hour. */
+    fun packSpeedups(minutes: Long): Map<ItemId, Int> = buildMap {
+        var rest = minutes * 60
+        val all = balance.items.speedups
+        all.filterValues { it <= all.getValue(ItemId.SPEED_60M) }.entries.sortedByDescending { it.value }.forEach { (item, seconds) ->
+            if (rest >= seconds) put(item, (rest / seconds).toInt())
+            rest %= seconds
+        }
+    }
 
     fun nest(level: Int): MonsterStats = with(balance.nests) {
         val s = lateGrowth(1.0, statGrowth, level, late.from, late.statPerLevel)

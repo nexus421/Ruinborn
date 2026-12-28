@@ -187,12 +187,18 @@ def affordable_wounded(balance, state):
     return [u for u in units if u["count"]]
 
 
+def zombie(balance, level):
+    """Number of zombies of a level and the factor for their values (`laterGrowth` in shared/rules/Rules.kt)."""
+    z = balance["zombies"]
+    late, above = z["late"], max(0, level - z["late"]["from"])
+    count = z["countBase"] * z["countGrowth"] ** (level - above - 1) * late["countGrowth"] ** above
+    return math.floor(count + 1e-9), z["statGrowth"] ** (level - above - 1) * late["statGrowth"] ** above
+
+
 def zombie_losses(balance, troops, level):
     """Own losses against zombies with bad luck and without bonuses, or None for a defeat (shared/combat/Combat.kt)."""
     z, cfg = balance["zombies"], balance["combat"]
-    late = z["late"]
-    stats = late_growth(z["statGrowth"], level, late["from"], late["statPerLevel"])
-    enemy = math.floor(z["countBase"] * late_growth(z["countGrowth"], level, late["from"], late["countPerLevel"]) + 1e-9)
+    enemy, stats = zombie(balance, level)
     own = []
     for t in troops:
         u, s = balance["units"][t["type"]], balance["tiers"]["statGrowth"] ** (t["tier"] - 1)

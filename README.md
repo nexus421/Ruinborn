@@ -38,6 +38,7 @@
 - **Research:** Improve your base and army with 15 technologies.
 - **World map:** Fight zombies and nests, gather resources and attack other players.
 - **Alliances:** Help each other build, start rallies, reinforce your bases and chat.
+- **Boss:** Three times a week a boss appears for an hour. Beat it together or alone.
 - **Outposts:** Alliances fight over nine outposts in the evening and hold them against the weekly horde.
 
 It is inspired by a well-known mobile zombie strategy game.

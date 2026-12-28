@@ -74,8 +74,8 @@ data class ServerConfig(
     fun isAdmin(username: String): Boolean = admins.any { it.equals(username, ignoreCase = true) }
 
     companion object {
-        /** Version 0.2.0 (versionCode 200): older apps cannot read the new hero ids. */
-        const val MIN_CLIENT_VERSION = 200
+        /** Version 0.5.0 (versionCode 500): older apps can neither read the boss nor the balance values of the zombies (E-122, E-124). */
+        const val MIN_CLIENT_VERSION = 500
 
         /** Older apps show the update dialog on the login screen only. Stays at this value for good. */
         const val FIRST_WITH_UPDATE_DIALOG_EVERYWHERE = 200

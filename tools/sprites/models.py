@@ -9,6 +9,7 @@ import zlib
 from PIL import Image, ImageDraw
 
 import iso3d
+import zombies
 from iso3d import (SS, TILE, Rx, Ry, Rz, S, Scene, T, fwd, mix, project, shade, ss_canvas, ss_finish)
 
 # ---------------------------------------------------------------- Palette
@@ -571,16 +572,14 @@ def jeep(sc, yaw, frame, action, frames, wreck_colors=False, deco=False):
 
 UNITS = [
     # name, kind, scale, actions: (action, frames, duration, loop)
-    ("soldier", "soldier", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("attack", 3, 0.09, True),
-                                 ("die", 4, 0.14, False)]),
-    ("worker", "worker", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("work", 4, 0.12, True),
-                               ("die", 4, 0.14, False)]),
+    ("soldier", "soldier", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("attack", 3, 0.09, True)]),
+    ("worker", "worker", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("work", 4, 0.12, True)]),
     ("settler", "settler", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True)]),
     ("settler_b", "settler_b", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True)]),
-    ("zombie", "zombie", 1.0, [("idle", 2, 0.45, True), ("walk", 4, 0.2, True), ("attack", 3, 0.13, True),
-                               ("die", 4, 0.14, False)]),
-    ("brute", "brute", 1.35, [("idle", 2, 0.5, True), ("walk", 4, 0.24, True), ("attack", 3, 0.15, True),
-                              ("die", 4, 0.16, False)]),
+    ("zombie", "zombie", 1.0, [("idle", 2, 0.45, True), ("walk", 4, 0.2, True), ("attack", 3, 0.13, True)]),
+    ("brute", "brute", 1.35, [("idle", 2, 0.5, True)]),
+    # Stronger zombies only stand on the map or fight there.
+    *[(name, name, zombies.LOOKS[name]["scale"], [("idle", 2, 0.5, True), ("attack", 3, 0.15, True)]) for name in ("biter", "armored", "basher", "mutant", "nightmare")],
     ("jeep", "jeep", 1.5, [("idle", 2, 0.12, True), ("drive", 4, 0.08, True), ("wreck", 1, 1.0, False)]),
 ]
 
@@ -590,6 +589,8 @@ def unit_scene(kind, scale, action, frame, frames, yaw):
     with sc.push(S(scale)):
         if kind == "jeep":
             jeep(sc, yaw, frame, action, frames, wreck_colors=(action == "wreck"))
+        elif kind in zombies.LOOKS:
+            zombies.figure(sc, kind, dict(human_frames("zombie", action)[frame], yaw=yaw))
         else:
             pose = human_frames(kind, action)[frame]
             pose["yaw"] = yaw
@@ -609,7 +610,7 @@ def unit_shadow(kind, scale, yaw):
                 p = M @ [x * scale, y * scale, 0, 1]
                 poly.append(to_px(p[:3]))
         else:
-            r = 8.5 * scale
+            r = (7 * zombies.LOOKS[kind]["wide"] if kind in zombies.LOOKS else 8.5) * scale
             poly = [to_px((r * math.cos(a), r * math.sin(a), 0)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
         dr.polygon(poly, fill=(0, 0, 0, 72))
     return draw
@@ -639,6 +640,8 @@ def deco_scene(name):
         sc.sphere(0, 0, 6, 8, P["bush"], n=8, rings=4, z_scale=0.8)
         sc.sphere(6, 5, 5, 6, shade(P["bush"], 1.1), n=8, rings=4, z_scale=0.8)
         sc.sphere(-4, 6, 4, 5, shade(P["bush"], 0.95), n=7, rings=3, z_scale=0.8)
+    elif name == "trophy":
+        zombies.skull(sc)
     elif name == "wreck":
         with sc.push(Rz(-20)):
             jeep(sc, 0, 0, "wreck", 1, deco=True)
@@ -646,7 +649,7 @@ def deco_scene(name):
 
 
 def deco_shadow(name):
-    r = {"pine": 11, "tree": 12, "dead_tree": 6, "rock": 12, "bush": 10, "wreck": 16}[name]
+    r = {"pine": 11, "tree": 12, "dead_tree": 6, "rock": 12, "bush": 10, "wreck": 16, "trophy": 6}[name]
 
     def draw(dr, to_px):
         import numpy as np
@@ -655,7 +658,7 @@ def deco_shadow(name):
     return draw
 
 
-DECOS = ["pine", "tree", "dead_tree", "rock", "bush", "wreck"]
+DECOS = ["pine", "tree", "dead_tree", "rock", "bush", "wreck", "trophy"]
 
 
 # ================================================================ ICONS (3D mini objects)

@@ -14,7 +14,8 @@ mostly alone on a server.
 The limits stop HQ upgrades and training. Buildings, research and heroes also count as power, so it can end up a little higher.
 Every login starts up to 50 minutes later and lasts about ten minutes. A login missed while the machine was off is skipped.
 
-The neighbours never attack players, nests or outposts and write nothing in the chat. You can attack their gathering marches at once
+The neighbours never choose players, nests, outposts or the boss as a target and write nothing in the chat. If you send a gathering march
+to a field one of them is already heading for, your marches fight for it like all others. You can attack their gathering marches at once
 and their bases when the beginner protection is over, after 7 days or at HQ 10.
 
 The first three live close to you. When you move more than 25 tiles away, they follow as soon as their marches are home. The builder and the

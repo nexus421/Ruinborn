@@ -6,6 +6,8 @@ import java.util.PriorityQueue
 /** Types of scheduled events (concept section 13). SHIELD_END was added (system report "shield ends"). */
 enum class EventType(val recurring: Boolean = false) {
     MARCH_ARRIVE, MARCH_HOME, GATHER_END, RALLY_LAUNCH, SHIELD_END,
+    /** The boss of the day appears and leaves (E-124). */
+    BOSS_START, BOSS_END,
     SPAWN(true), DAILY_RESET(true), BACKUP(true), CLEANUP(true),
     /** Weekly attack on the outposts (E-55). */
     HORDE(true),

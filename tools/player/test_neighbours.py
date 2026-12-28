@@ -169,6 +169,20 @@ class SpeedupTest(unittest.TestCase):
         self.assertEqual(7, n.next_speedup(BALANCE, state(timers=timers, items=[("SPEED_5M", 1)]))[0])
 
 
+class ZombieTest(unittest.TestCase):
+    """The same numbers as in server/src/test/resources/numbers.txt (E-122)."""
+
+    def test_strength_of_the_levels(self):
+        self.assertEqual([60, 4163, 4987, 25351], [r.zombie(BALANCE, level)[0] for level in (1, 20, 21, 30)])
+        self.assertAlmostEqual(472.01209, BALANCE["zombies"]["atkBase"] * r.zombie(BALANCE, 30)[1], places=4)
+
+    def test_losses_grow_with_the_level(self):
+        troops = [{"type": "INFANTRY", "tier": 8, "count": 60_000}]
+        lost = [r.zombie_losses(BALANCE, troops, level) for level in (20, 25, 30)]
+        self.assertTrue(0 < lost[0] < lost[1] < lost[2], lost)
+        self.assertIsNone(r.zombie_losses(BALANCE, [{"type": "INFANTRY", "tier": 5, "count": 60_000}], 30))
+
+
 class MarchTest(unittest.TestCase):
     ZOMBIE = {"id": 50, "kind": "ZOMBIE", "x": 12, "y": 10, "level": 1}
     FIELD = {"id": 60, "kind": "FIELD", "x": 10, "y": 14, "level": 1, "resType": "FOOD", "amount": 30_000}

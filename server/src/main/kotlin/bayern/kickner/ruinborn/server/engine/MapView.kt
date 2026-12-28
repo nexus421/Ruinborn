@@ -36,20 +36,21 @@ import org.jetbrains.exposed.v1.jdbc.transactions.transaction
 class PlayerDirectory(now: Long) {
     data class Info(
         val name: String, val allianceId: Long?, val allianceTag: String?, val skin: Cosmetic, val shielded: Boolean,
-        val offline: Boolean = false, val hq: Int = 0,
+        val offline: Boolean = false, val hq: Int = 0, val trophy: Boolean = false,
     )
 
     private val tags = AllianceT.selectAll().associate { it[AllianceT.id] to it[AllianceT.tag] }
     private val members = AllianceMemberT.selectAll().associate { it[AllianceMemberT.playerId] to it[AllianceMemberT.allianceId] }
     private val names = AccountT.selectAll().associate { it[AccountT.id] to it[AccountT.username] }
     private val hqs = BuildingT.selectAll().where { BuildingT.plot eq Plot.HQ }.associate { it[BuildingT.playerId] to it[BuildingT.level] }
+    private val trophies = trophyHolders()
     private val infos: Map<Long, Info> = PlayerT.selectAll().associate { row ->
         val id = row[PlayerT.id]
         val aid = members[id]
         id to Info(
             names[id] ?: "?", aid, aid?.let { tags[it] }, row[PlayerT.skin],
             maxOf(row[PlayerT.shieldUntil], row[PlayerT.protectionUntil], row[PlayerT.offlineUntil]) > now,
-            offline = row[PlayerT.offlineUntil] > now, hq = hqs[id] ?: 0,
+            offline = row[PlayerT.offlineUntil] > now, hq = hqs[id] ?: 0, trophy = id in trophies,
         )
     }
 
@@ -69,10 +70,10 @@ fun mapObjectDto(o: MapObjectRow, dir: PlayerDirectory): MapObjectDto {
     val info = dir[o.playerId]
     return MapObjectDto(
         id = o.id, kind = o.kind, x = o.x, y = o.y, level = o.level, resType = o.resType,
-        amount = if (o.kind == bayern.kickner.ruinborn.shared.model.MapObjectKind.FIELD) o.amount else null,
+        amount = o.amount.takeIf { o.kind == bayern.kickner.ruinborn.shared.model.MapObjectKind.FIELD || o.kind == bayern.kickner.ruinborn.shared.model.MapObjectKind.BOSS },
         playerId = o.playerId, playerName = info?.name, allianceId = info?.allianceId, allianceTag = info?.allianceTag,
         skin = info?.skin, shielded = info?.shielded ?: false, occupiedByMarchId = o.occupiedBy,
-        offline = info?.offline ?: false, hq = info?.hq ?: 0,
+        offline = info?.offline ?: false, hq = info?.hq ?: 0, trophy = info?.trophy ?: false,
     ).let { if (o.kind == bayern.kickner.ruinborn.shared.model.MapObjectKind.OUTPOST) dir.withOutpost(it) else it }
 }
 
@@ -106,19 +107,22 @@ fun Ctx.heroBonus(pid: Long, h: bayern.kickner.ruinborn.shared.model.HeroId?): B
     return Bonuses.hero(balance, h, row.level)
 }
 
-/** Planned end of gathering: min(load, remaining supply) ÷ gathering rate. */
+/** What still fits on a march. It may already carry what it took from the march that gathered here before (E-120). */
+fun Ctx.gatherRoom(m: MarchRow): Long = (loadOf(m) - m.cargo.total).coerceAtLeast(0)
+
+/** Planned end of gathering: min(room, remaining supply) ÷ gathering rate. */
 fun Ctx.gatherEndOf(m: MarchRow): Long {
     val field = m.targetId?.let { mapObject(it) } ?: return m.gatherStart
-    val total = minOf(loadOf(m), field.amount)
+    val total = minOf(gatherRoom(m), field.amount)
     if (m.gatherRate <= 0.0) return m.gatherStart
     return m.gatherStart + kotlin.math.ceil(total / m.gatherRate * MS_PER_HOUR).toLong()
 }
 
-/** Amount gathered at a point in time = min(load, remaining supply, ⌊rate × elapsed time⌋). */
+/** Amount gathered from the field at a point in time = min(room, remaining supply, ⌊rate × elapsed time⌋). */
 fun Ctx.gatheredAt(m: MarchRow, at: Long): Long {
     val field = m.targetId?.let { mapObject(it) } ?: return 0
     val hours = (at - m.gatherStart).coerceAtLeast(0).toDouble() / MS_PER_HOUR
-    return minOf(loadOf(m), field.amount, floorSafe(m.gatherRate * hours))
+    return minOf(gatherRoom(m), field.amount, floorSafe(m.gatherRate * hours))
 }
 
 /** Map in a single request (concept: about 150 KB JSON, gzip via Caddy). */

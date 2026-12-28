@@ -288,12 +288,12 @@ balance.map.centerY = 50
 balance.map.zone3MaxR = 15
 balance.map.zone2MaxR = 32
 balance.zombies.minLevel = 1
-balance.zombies.maxLevel = 50
+balance.zombies.maxLevel = 30
 balance.zombies.late.from = 20
-balance.zombies.late.countPerLevel = 0.17
-balance.zombies.late.statPerLevel = 0.17
-balance.zombies.late.rewardPerLevel = 0.6
-balance.zombies.late.xpPerLevel = 0.16
+balance.zombies.late.countGrowth = 1.198
+balance.zombies.late.statGrowth = 1.198
+balance.zombies.late.rewardGrowth = 1.342
+balance.zombies.late.xpGrowth = 1.192
 balance.zombies.countBase = 60
 balance.zombies.countGrowth = 1.25
 balance.zombies.atkBase = 9
@@ -326,10 +326,10 @@ balance.zombies.firstWin[0].items[HERO_XP_S].item = HERO_XP_S
 balance.zombies.firstWin[1].maxLevel = 19
 balance.zombies.firstWin[1].items[SPEED_60M].item = SPEED_60M
 balance.zombies.firstWin[1].items[HERO_XP_S].item = HERO_XP_S
-balance.zombies.firstWin[2].maxLevel = 34
+balance.zombies.firstWin[2].maxLevel = 26
 balance.zombies.firstWin[2].items[SPEED_3H].item = SPEED_3H
 balance.zombies.firstWin[2].items[HERO_XP_L].item = HERO_XP_L
-balance.zombies.firstWin[3].maxLevel = 50
+balance.zombies.firstWin[3].maxLevel = 30
 balance.zombies.firstWin[3].items[SPEED_8H].item = SPEED_8H
 balance.zombies.firstWin[3].items[HERO_XP_L].item = HERO_XP_L
 balance.nests.minLevel = 1
@@ -378,6 +378,7 @@ balance.spawn.intervalSec = 300
 balance.spawn.maxAttempts = 50
 balance.spawn.nightlyMoveShare = 0.2
 balance.spawn.nestEveryHours = 4
+balance.spawn.remnantShare = 0.3
 balance.spawn.zones[0].zone = 1
 balance.spawn.zones[0].zombies.minLevel = 1
 balance.spawn.zones[0].zombies.maxLevel = 7
@@ -400,7 +401,7 @@ balance.spawn.zones[1].fields.maxLevel = 3
 balance.spawn.zones[1].fields.count = 100
 balance.spawn.zones[2].zone = 3
 balance.spawn.zones[2].zombies.minLevel = 13
-balance.spawn.zones[2].zombies.maxLevel = 50
+balance.spawn.zones[2].zombies.maxLevel = 30
 balance.spawn.zones[2].zombies.count = 160
 balance.spawn.zones[2].nests.minLevel = 3
 balance.spawn.zones[2].nests.maxLevel = 10
@@ -408,6 +409,23 @@ balance.spawn.zones[2].nests.count = 8
 balance.spawn.zones[2].fields.minLevel = 3
 balance.spawn.zones[2].fields.maxLevel = 10
 balance.spawn.zones[2].fields.count = 60
+balance.boss.daysPerWeek = 3
+balance.boss.fromHour = 15
+balance.boss.toHour = 20
+balance.boss.durationMin = 60
+balance.boss.zone = 2
+balance.boss.activeDays = 7
+balance.boss.minShare = 0.9
+balance.boss.maxShare = 1.1
+balance.boss.lootGroups = 10
+balance.boss.speedupMinutes = 600
+balance.boss.lastHit[SPEED_8H].item = SPEED_8H
+balance.boss.lastHit[RELOCATE].item = RELOCATE
+balance.boss.lastHit[HERO_XP_L].item = HERO_XP_L
+balance.boss.lastHit[HERO_XP_L].count = 3
+balance.boss.trophy.BUILD_SPEED = 0.1
+balance.boss.trophy.GATHER_SPEED = 0.1
+balance.boss.trophyMinShare = 0.25
 balance.relocation.minHqByZone.1 = 1
 balance.relocation.minHqByZone.2 = 8
 balance.relocation.minHqByZone.3 = 14
@@ -697,7 +715,7 @@ balance.achievements[HQ_30].kind = HQ_LEVEL
 balance.achievements[HQ_30].target = 30
 balance.achievements[ZOMBIE_30].id = ZOMBIE_30
 balance.achievements[ZOMBIE_30].kind = ZOMBIE_LEVEL
-balance.achievements[ZOMBIE_30].target = 30
+balance.achievements[ZOMBIE_30].target = 25
 balance.achievements[ZOMBIE_30].rewards[0].cosmetic = FRAME_SLAYER
 balance.achievements[HQ_40].id = HQ_40
 balance.achievements[HQ_40].kind = HQ_LEVEL
@@ -710,7 +728,7 @@ balance.achievements[HQ_60].kind = HQ_LEVEL
 balance.achievements[HQ_60].target = 60
 balance.achievements[ZOMBIE_40].id = ZOMBIE_40
 balance.achievements[ZOMBIE_40].kind = ZOMBIE_LEVEL
-balance.achievements[ZOMBIE_40].target = 40
+balance.achievements[ZOMBIE_40].target = 28
 balance.achievements[ZOMBIE_40].rewards[0].cosmetic = FRAME_WARLORD
 balance.achievements[HQ_70].id = HQ_70
 balance.achievements[HQ_70].kind = HQ_LEVEL
@@ -723,7 +741,7 @@ balance.achievements[HQ_90].kind = HQ_LEVEL
 balance.achievements[HQ_90].target = 90
 balance.achievements[ZOMBIE_50].id = ZOMBIE_50
 balance.achievements[ZOMBIE_50].kind = ZOMBIE_LEVEL
-balance.achievements[ZOMBIE_50].target = 50
+balance.achievements[ZOMBIE_50].target = 30
 balance.achievements[ZOMBIE_50].rewards[0].cosmetic = FRAME_DOOM
 balance.achievements[HQ_100].id = HQ_100
 balance.achievements[HQ_100].kind = HQ_LEVEL
@@ -732,6 +750,10 @@ balance.achievements[OUTPOST].id = OUTPOST
 balance.achievements[OUTPOST].kind = OUTPOST_TAKEN
 balance.achievements[OUTPOST].target = 1
 balance.achievements[OUTPOST].rewards[RELOCATE].item = RELOCATE
+balance.achievements[BOSS_1].id = BOSS_1
+balance.achievements[BOSS_1].kind = BOSS_WINS
+balance.achievements[BOSS_1].target = 1
+balance.achievements[BOSS_1].rewards[0].cosmetic = FRAME_COLOSSUS
 balance.cosmetics.defaultSkin = SKIN_DEFAULT
 balance.cosmetics.defaultFrame = FRAME_DEFAULT
 balance.chat.maxLength = 300
@@ -1508,66 +1530,26 @@ zombie 19 = MonsterStats(count=3330, atk=69.209692, def=61.519726, hp=692.09692)
 fight army against zombie 19 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
 zombie 20 = MonsterStats(count=4163, atk=77.514855, def=68.902094, hp=775.14855), power 932228, 58476/58476/23390, xp 3469, first win SPEED_3H 1, HERO_XP_L 1
 fight army against zombie 20 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 21 = MonsterStats(count=4871, atk=90.692381, def=80.615449, hp=906.92381), power 1276203, 93562/93562/37425, xp 4024, first win SPEED_3H 1, HERO_XP_L 1
+zombie 21 = MonsterStats(count=4987, atk=92.862797, def=82.544708, hp=928.62797), power 1337863, 78475/78475/31390, xp 4135, first win SPEED_3H 1, HERO_XP_L 1
 fight army against zombie 21 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 22 = MonsterStats(count=5578, atk=103.86991, def=92.328805, hp=1038.6991), power 1673782, 128648/128648/51459, xp 4579, first win SPEED_3H 1, HERO_XP_L 1
+zombie 22 = MonsterStats(count=5975, atk=111.24963, def=98.88856, hp=1112.4963), power 1920292, 105314/105314/42125, xp 4929, first win SPEED_3H 1, HERO_XP_L 1
 fight army against zombie 22 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 23 = MonsterStats(count=6286, atk=117.04743, def=104.04216, hp=1170.4743), power 2125529, 163735/163735/65494, xp 5134, first win SPEED_3H 1, HERO_XP_L 1
+zombie 23 = MonsterStats(count=7158, atk=133.27706, def=118.4685, hp=1332.7706), power 2755991, 141332/141332/56532, xp 5876, first win SPEED_3H 1, HERO_XP_L 1
 fight army against zombie 23 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 24 = MonsterStats(count=6994, atk=130.22496, def=115.75552, hp=1302.2496), power 2631180, 198821/198821/79528, xp 5689, first win SPEED_3H 1, HERO_XP_L 1
+zombie 24 = MonsterStats(count=8575, atk=159.66591, def=141.92526, hp=1596.6591), power 3955279, 189667/189667/75867, xp 7004, first win SPEED_3H 1, HERO_XP_L 1
 fight army against zombie 24 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 25 = MonsterStats(count=7702, atk=143.40248, def=127.46887, hp=1434.0248), power 3190737, 233907/233907/93562, xp 6245, first win SPEED_3H 1, HERO_XP_L 1
+zombie 25 = MonsterStats(count=10273, atk=191.27977, def=170.02646, hp=1912.7977), power 5676715, 254534/254534/101813, xp 8349, first win SPEED_3H 1, HERO_XP_L 1
 fight army against zombie 25 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 26 = MonsterStats(count=8409, atk=156.58001, def=139.18223, hp=1565.8001), power 3803745, 268993/268993/107597, xp 6800, first win SPEED_3H 1, HERO_XP_L 1
+zombie 26 = MonsterStats(count=12307, atk=229.15316, def=203.6917, hp=2291.5316), power 8147209, 341584/341584/136633, xp 9952, first win SPEED_3H 1, HERO_XP_L 1
 fight army against zombie 26 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 27 = MonsterStats(count=9117, atk=169.75753, def=150.89558, hp=1697.5753), power 4471073, 304079/304079/121631, xp 7355, first win SPEED_3H 1, HERO_XP_L 1
+zombie 27 = MonsterStats(count=14744, atk=274.52548, def=244.02265, hp=2745.2548), power 11693077, 458407/458407/183362, xp 11862, first win SPEED_8H 1, HERO_XP_L 1
 fight army against zombie 27 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 28 = MonsterStats(count=9825, atk=182.93506, def=162.60894, hp=1829.3506), power 5192306, 339165/339165/135666, xp 7910, first win SPEED_3H 1, HERO_XP_L 1
+zombie 28 = MonsterStats(count=17664, atk=328.88153, def=292.33914, hp=3288.8153), power 16782605, 615182/615182/246072, xp 14140, first win SPEED_8H 1, HERO_XP_L 1
 fight army against zombie 28 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 29 = MonsterStats(count=10533, atk=196.11258, def=174.3223, hp=1961.1258), power 5967444, 374251/374251/149700, xp 8465, first win SPEED_3H 1, HERO_XP_L 1
+zombie 29 = MonsterStats(count=21161, atk=394.00007, def=350.22229, hp=3940.0007), power 24085924, 825574/825574/330229, xp 16855, first win SPEED_8H 1, HERO_XP_L 1
 fight army against zombie 29 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 30 = MonsterStats(count=11241, atk=209.29011, def=186.03565, hp=2092.9011), power 6796487, 409337/409337/163735, xp 9020, first win SPEED_3H 1, HERO_XP_L 1
+zombie 30 = MonsterStats(count=25351, atk=472.01209, def=419.5663, hp=4720.1209), power 34568382, 1107921/1107921/443168, xp 20091, first win SPEED_8H 1, HERO_XP_L 1
 fight army against zombie 30 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 31 = MonsterStats(count=11948, atk=222.46763, def=197.74901, hp=2224.6763), power 7678791, 444423/444423/177769, xp 9575, first win SPEED_3H 1, HERO_XP_L 1
-fight army against zombie 31 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 32 = MonsterStats(count=12656, atk=235.64516, def=209.46236, hp=2356.4516), power 8615605, 479509/479509/191803, xp 10130, first win SPEED_3H 1, HERO_XP_L 1
-fight army against zombie 32 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 33 = MonsterStats(count=13364, atk=248.82269, def=221.17572, hp=2488.2269), power 9606325, 514595/514595/205838, xp 10685, first win SPEED_3H 1, HERO_XP_L 1
-fight army against zombie 33 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 34 = MonsterStats(count=14072, atk=262.00021, def=232.88908, hp=2620.0021), power 10650949, 549682/549682/219872, xp 11241, first win SPEED_3H 1, HERO_XP_L 1
-fight army against zombie 34 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 35 = MonsterStats(count=14779, atk=275.17774, def=244.60243, hp=2751.7774), power 11748682, 584768/584768/233907, xp 11796, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 35 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 36 = MonsterStats(count=15487, atk=288.35526, def=256.31579, hp=2883.5526), power 12901078, 619854/619854/247941, xp 12351, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 36 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 37 = MonsterStats(count=16195, atk=301.53279, def=268.02914, hp=3015.3279), power 14107378, 654940/654940/261976, xp 12906, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 37 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 38 = MonsterStats(count=16903, atk=314.71031, def=279.7425, hp=3147.1031), power 15367584, 690026/690026/276010, xp 13461, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 38 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 39 = MonsterStats(count=17610, atk=327.88784, def=291.45586, hp=3278.8784), power 16680747, 725112/725112/290044, xp 14016, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 39 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 40 = MonsterStats(count=18318, atk=341.06536, def=303.16921, hp=3410.6536), power 18048724, 760198/760198/304079, xp 14571, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 40 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 41 = MonsterStats(count=19026, atk=354.24289, def=314.88257, hp=3542.4289), power 19470606, 795284/795284/318113, xp 15126, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 41 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 42 = MonsterStats(count=19734, atk=367.42041, def=326.59592, hp=3674.2041), power 20946392, 830370/830370/332148, xp 15681, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 42 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 43 = MonsterStats(count=20441, atk=380.59794, def=338.30928, hp=3805.9794), power 22474984, 865456/865456/346182, xp 16237, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 43 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 44 = MonsterStats(count=21149, atk=393.77546, def=350.02264, hp=3937.7546), power 24058543, 900542/900542/360217, xp 16792, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 44 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 45 = MonsterStats(count=21857, atk=406.95299, def=361.73599, hp=4069.5299), power 25696006, 935628/935628/374251, xp 17347, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 45 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 46 = MonsterStats(count=22565, atk=420.13052, def=373.44935, hp=4201.3052), power 27387374, 970715/970715/388286, xp 17902, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 46 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 47 = MonsterStats(count=23273, atk=433.30804, def=385.1627, hp=4333.0804), power 29132647, 1005801/1005801/402320, xp 18457, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 47 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 48 = MonsterStats(count=23980, atk=446.48557, def=396.87606, hp=4464.8557), power 30930535, 1040887/1040887/416354, xp 19012, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 48 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 49 = MonsterStats(count=24688, atk=459.66309, def=408.58941, hp=4596.6309), power 32783580, 1075973/1075973/430389, xp 19567, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 49 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
-zombie 50 = MonsterStats(count=25396, atk=472.84062, def=420.30277, hp=4728.4062), power 34690529, 1111059/1111059/444423, xp 20122, first win SPEED_8H 1, HERO_XP_L 1
-fight army against zombie 50 = FightForecast(rating=HOPELESS, lossMin=1500, lossMax=1500)
 nest 1 = MonsterStats(count=3000, atk=20, def=18, hp=200), 20000/20000/8000, 5 SPEED_1M, xp 1000, pot for three 26679/26679/10671
 nest 2 = MonsterStats(count=6000, atk=28, def=25.2, hp=280), 40000/40000/16000, 10 SPEED_1M, xp 2000, pot for three 53359/53359/21343
 nest 3 = MonsterStats(count=12000, atk=39.2, def=35.28, hp=392), 80000/80000/32000, 15 SPEED_1M, xp 4000, pot for three 106719/106719/42687

@@ -10,6 +10,8 @@ import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.allianceTab
+import bayern.kickner.ruinborn.client.ui.bossDone
+import bayern.kickner.ruinborn.client.ui.bossPercent
 import bayern.kickner.ruinborn.client.ui.claimableAchievements
 import bayern.kickner.ruinborn.client.ui.claimableDaily
 import bayern.kickner.ruinborn.client.ui.label
@@ -24,6 +26,7 @@ import bayern.kickner.ruinborn.shared.dto.AllianceSettingsRequest
 import bayern.kickner.ruinborn.shared.dto.AllianceSummaryDto
 import bayern.kickner.ruinborn.shared.dto.BattleParticipant
 import bayern.kickner.ruinborn.shared.dto.BattleReport
+import bayern.kickner.ruinborn.shared.dto.BossResult
 import bayern.kickner.ruinborn.shared.dto.ChatMessageDto
 import bayern.kickner.ruinborn.shared.dto.CosmeticEquipRequest
 import bayern.kickner.ruinborn.shared.dto.DonateRequest
@@ -501,7 +504,8 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
         }
         val r = report!!
         // The title can be longer than the line beside the close button.
-        val outcome = (r.payload as? BattleReport)?.let { if (it.won) Palette.good else Palette.bad }
+        // Weakening the boss is no defeat.
+        val outcome = (r.payload as? BattleReport)?.let { if (it.won) Palette.good else if (it.boss != null) Palette.gold else Palette.bad }
         content.add(ui.label(r.title, "title", wrap = true).apply { if (outcome != null) color = outcome }).row()
         hint(Fmt.dateTime(r.createdAt))
         when (val pl = r.payload) {
@@ -532,10 +536,11 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
         hint(tr("report.battleInfo", b.x, b.y, if (b.fought) tr("report.rounds", b.rounds) else tr("report.noFight")))
         // Luck decides little, but whoever loses narrowly wants to know (E-64).
         if (b.fought) hint(tr("report.luck", luck(b.attackerLuck), luck(b.defenderLuck)))
+        b.boss?.let { boss(it) }
         section(tr("report.attackers"))
         b.attackers.forEach { participant(it) }
         section(tr("report.defenders"))
-        b.defenders.forEach { participant(it) }
+        b.defenders.forEach { participant(it, if (b.boss != null) tr("tile.boss") else null) }
         if (b.loot.total > 0) {
             section(tr("report.loot")); content.add(ui.cost(b.loot)).left().row()
         }
@@ -548,11 +553,20 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
         if (b.drops.isNotEmpty()) hint(tr("report.drops", itemList(b.drops)))
     }
 
+    /** The own part of the boss, and the trophy for the last hit (E-124). */
+    private fun boss(r: BossResult) {
+        val text = if (r.lastHit) tr("report.bossRest", bossPercent(r.share)) else tr("report.bossDamage", bossDone(r.share), bossPercent(r.unitsLeft.toDouble() / r.unitsAtStart))
+        content.add(ui.label(text, "bold", wrap = true)).row()
+        if (r.lastHit.not()) return
+        val trophy = if (r.trophy) tr("report.bossTrophy", state.rules?.let { bonusText(it.balance.boss.trophy) } ?: "") else tr("report.bossNoTrophy")
+        content.add(ui.entry(ui.icon(IconSprite.TROPHY), tr("report.bossLastHit"), trophy, background = ui.theme.cardGold, titleStyle = "accent", textStyle = "small")).row()
+    }
+
     private fun itemList(items: List<ItemCount>) = items.joinToString(", ") { tr("item.count", it.item.label(), it.count) }
 
     private fun luck(factor: Double): String = (if (factor >= 1) "+" else "–") + Fmt.percent(kotlin.math.abs(factor - 1))
 
-    private fun participant(p: BattleParticipant) {
+    private fun participant(p: BattleParticipant, monster: String? = null) {
         val t = ui.row(14f)
         t.add(ui.label(p.name + (p.hero?.let { " · ${it.label()} ${p.heroLevel}" } ?: "") + if (p.reinforcement) " (${tr("report.reinforcement")})" else "", "bold", wrap = true)).colspan(5).growX().left().row()
         if (p.stacks.isEmpty()) t.add(ui.label(tr("report.noTroops"), "muted")).colspan(5).left().row()
@@ -562,7 +576,7 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
             }
             t.row()
             p.stacks.forEach { s ->
-                t.add(ui.label(s.type?.let { "${it.label()} T${s.tier}" } ?: tr("report.zombieStack", s.tier), "small")).left().padRight(8f)
+                t.add(ui.label(s.type?.let { "${it.label()} T${s.tier}" } ?: monster ?: tr("report.zombieStack", s.tier), "small")).left().padRight(8f)
                 t.add(ui.label(Fmt.num(s.before), "small")).left()
                 t.add(ui.label(Fmt.num(s.wounded), "small")).left()
                 t.add(ui.label(Fmt.num(s.dead), "bad")).left()

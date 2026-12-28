@@ -218,6 +218,10 @@ data class PlayerState(
     val gameSpeed: Double = 1.0,
     /** Everything the alliance gives its members: progress (E-39) and outposts (E-55). */
     val allianceBonuses: Map<BonusKind, Double> = emptyMap(),
+    /** What the boss trophy gives, empty without it (E-124). */
+    val trophyBonuses: Map<BonusKind, Double> = emptyMap(),
+    /** The boss of today, from the daily reset until it is gone (E-124). */
+    val boss: BossDto? = null,
     /** No relocation before this time because of an attack on a player (E-65). */
     val relocationLockedUntil: Long = 0,
     /** HQ levels whose gifts are in the inventory but whose window was not shown yet (E-67). */
@@ -229,6 +233,27 @@ data class PlayerState(
 )
 
 // ---------------------------------------------------------------- Map
+
+/**
+ * The boss that is announced or already there (E-124). Before it appears, [objectId] is empty and nobody knows its strength. [atk], [def] and
+ * [hp] are the values of one unit, [power] is the combat power of all [unitsAtStart].
+ */
+@Serializable
+data class BossDto(
+    val startsAt: Long,
+    val endsAt: Long,
+    val x: Int,
+    val y: Int,
+    val objectId: Long? = null,
+    val unitsLeft: Int = 0,
+    val unitsAtStart: Int = 0,
+    val atk: Double = 0.0,
+    val def: Double = 0.0,
+    val hp: Double = 0.0,
+    val power: Long = 0,
+    /** The loot is measured by zombie groups of this level. */
+    val rewardLevel: Int = 1,
+)
 
 @Serializable
 data class MapObjectDto(
@@ -254,6 +279,8 @@ data class MapObjectDto(
     /** Outposts (E-55): site in the balance file and hordes beaten off. [allianceId] is the holder. */
     val site: Int = 0,
     val hordes: Int = 0,
+    /** The owner of this base holds the boss trophy (E-124). */
+    val trophy: Boolean = false,
 )
 
 @Serializable

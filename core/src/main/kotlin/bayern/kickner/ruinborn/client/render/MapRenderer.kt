@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.client.render
 
 import bayern.kickner.ruinborn.client.Assets
 import bayern.kickner.ruinborn.client.dialog.bonuses
+import bayern.kickner.ruinborn.client.render.gfx.BossSprite
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
 import bayern.kickner.ruinborn.client.render.gfx.Dir
@@ -15,14 +16,19 @@ import bayern.kickner.ruinborn.client.render.gfx.drawAnchored
 import bayern.kickner.ruinborn.client.render.gfx.drawAt
 import bayern.kickner.ruinborn.client.render.gfx.drawCentered
 import bayern.kickner.ruinborn.client.render.gfx.drawSprite
+import bayern.kickner.ruinborn.client.render.gfx.drawStrip
 import bayern.kickner.ruinborn.client.render.gfx.drawUnit
 import bayern.kickner.ruinborn.client.state.BattleFlash
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.MapData
 import bayern.kickner.ruinborn.client.state.territory
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.bossPercent
+import bayern.kickner.ruinborn.client.ui.isHere
+import bayern.kickner.ruinborn.client.ui.leftShare
 import bayern.kickner.ruinborn.client.ui.onBase
 import bayern.kickner.ruinborn.client.ui.tr
+import bayern.kickner.ruinborn.shared.dto.BossDto
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
@@ -77,14 +83,6 @@ fun positionOf(m: MarchDto, now: Long): Pair<Float, Float> {
     val total = (m.arriveAt - m.departAt).coerceAtLeast(1)
     val f = ((now - m.departAt).toFloat() / total).coerceIn(0f, 1f)
     return (m.fromX + (m.toX - m.fromX) * f + 0.5f) to (m.fromY + (m.toY - m.fromY) * f + 0.5f)
-}
-
-/** More figures for stronger groups. */
-fun hordeSize(level: Int): Int = when {
-    level < 6 -> 2
-    level < 16 -> 4
-    level < 30 -> 5
-    else -> 7
 }
 
 /**
@@ -142,7 +140,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         s.map.objects.values.forEach { o ->
             if (o.x !in 0 until width || o.y !in 0 until height) return@forEach
             objects[o.y * width + o.x] = o
-            val r = if (o.kind == MapObjectKind.BASE || o.kind == MapObjectKind.OUTPOST) 1 else 0
+            val r = if (o.kind == MapObjectKind.BASE || o.kind == MapObjectKind.OUTPOST || o.kind == MapObjectKind.BOSS) 1 else 0
             for (dx in -r..r) for (dy in -r..r) cover(o.x + dx, o.y + dy)
         }
         if (outposts != s.map.outposts) {
@@ -195,6 +193,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
                 when (o?.kind) {
                     MapObjectKind.BASE -> light.spot(batch, Glow.WINDOW, x, y + 20f, 170f, 1.5f)
                     MapObjectKind.OUTPOST -> light.spot(batch, if (o.allianceId == null) Glow.RED else Glow.LAMP, x, y + 20f, 210f)
+                    MapObjectKind.BOSS -> light.spot(batch, Glow.FIRE, x, y + 60f, 260f, 0.9f + 0.1f * sin(time * 3f))
                     MapObjectKind.NEST -> light.spot(batch, Glow.RED, x, y, 130f, 0.7f + 0.3f * sin(time * 2.2f + tx))
                     else -> if (covers(tx, ty).not()) scatter.each(tx, ty) { kind, _, _, _ ->
                         if (KINDS[kind] == null) light.spot(batch, Glow.FIRE, x, y, 190f, 0.85f + 0.15f * sin(time * 7f + tx * 5f))
@@ -244,7 +243,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
             while (i < figures.size && figures[i].depth < sum + 1f) figure(batch, figures[i++])
             line(sum) { tx, ty ->
                 val o = objectAt(tx, ty)
-                if (o != null) drawObject(batch, rules, o, time)
+                if (o != null) drawObject(batch, rules, o, time, fights = o.kind == MapObjectKind.BOSS && battles.any { it.event.x == tx && it.event.y == ty })
                 else if (covers(tx, ty).not()) scatter.each(tx, ty) { kind, dx, dy, scale ->
                     val def = KINDS[kind]
                     // There can be thousands of them. From far away nobody misses a bush.
@@ -254,6 +253,8 @@ class MapRenderer(private val assets: Assets) : Disposable {
             }
         }
         while (i < figures.size) figure(batch, figures[i++])
+        // After the last hit it is gone from the map already, but the fight is still shown.
+        battles.filter { it.event.targetKind == MapObjectKind.BOSS && objectAt(it.event.x, it.event.y) == null }.forEach { boss(batch, it.event.x, it.event.y, time, fights = true) }
 
         if (lively) clouds(batch, time, light = false)
         light.apply(batch, cam)
@@ -264,6 +265,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         if (p.incoming.any { it.onBase }) pulse(batch, home.x, home.y, time)
         battles.filter { it.event.targetKind == MapObjectKind.BASE }.forEach { pulse(batch, it.event.x, it.event.y, time) }
         labels(batch, cam, rules, me, myAlliance)
+        p.boss?.let { bossLabel(batch, it, now) }
         battles.forEach { b ->
             val x = Iso.screenX(b.event.x + 0.5f, b.event.y + 0.5f)
             val y = Iso.screenY(b.event.x + 0.5f, b.event.y + 0.5f)
@@ -326,7 +328,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
         val size = when (o.kind) {
             MapObjectKind.BASE -> 1.1f
-            MapObjectKind.OUTPOST -> 1.5f
+            MapObjectKind.OUTPOST, MapObjectKind.BOSS -> 1.5f
             MapObjectKind.NEST -> 1f
             MapObjectKind.ZOMBIE -> 0.7f
             MapObjectKind.FIELD -> return
@@ -339,7 +341,21 @@ class MapRenderer(private val assets: Assets) : Disposable {
         }
     }
 
-    private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, time: Float) {
+    private fun boss(batch: Batch, tx: Int, ty: Int, time: Float, fights: Boolean) {
+        val def = (if (fights) BossSprite.ATTACK else BossSprite.IDLE).def
+        pictures.get("${def.region}.png")?.let { batch.drawStrip(it, def, Iso.screenX(tx + 0.5f, ty + 0.5f), Iso.screenY(tx + 0.5f, ty + 0.5f), time) }
+    }
+
+    /** What is left of the boss and for how long, or where it will appear (E-124). */
+    private fun bossLabel(batch: Batch, b: BossDto, now: Long) {
+        val x = Iso.screenX(b.x + 0.5f, b.y + 0.5f)
+        val y = Iso.screenY(b.x + 0.5f, b.y + 0.5f)
+        if (visible(b.x, b.y).not()) return
+        if (b.isHere) labels.boss(batch, x, y + BOSS_HEIGHT + 20f * labels.scale, tr("map.boss", bossPercent(b.leftShare), Fmt.countdown(b.endsAt - now)), b.leftShare.toFloat())
+        else labels.pill(batch, x, y + 24f, tr("map.bossPlanned", Fmt.time(b.startsAt)), Labels.GOLD, 18f)
+    }
+
+    private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, time: Float, fights: Boolean = false) {
         val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
         val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
         when (o.kind) {
@@ -347,7 +363,9 @@ class MapRenderer(private val assets: Assets) : Disposable {
                 batch.color = SpriteMap.skinTint(o.skin)
                 batch.drawAt(sprites, BuildingSprite.MAPBASE.at(o.hq), x, y, size = 0.62f)
                 batch.color = Color.WHITE
+                if (o.trophy) batch.drawAt(sprites, DecoSprite.TROPHY.def, x + 98f, y - 8f, size = 1.25f)
             }
+            MapObjectKind.BOSS -> boss(batch, o.x, o.y, time, fights)
             MapObjectKind.OUTPOST -> {
                 batch.drawAt(sprites, SpriteMap.outpost(rules.outpostSite(o.site) ?: return).def, x, y, time, 0.78f)
                 if (o.allianceId == null) {
@@ -360,11 +378,9 @@ class MapRenderer(private val assets: Assets) : Disposable {
             }
             MapObjectKind.FIELD -> batch.drawAt(sprites, SpriteMap.field(o.resType ?: return).at(o.level), x, y, time)
             MapObjectKind.ZOMBIE -> {
-                val n = hordeSize(o.level)
-                HORDES.getValue(n).forEachIndexed { j, (dx, dy) ->
-                    val big = o.level > 11 && j % 3 == 1
+                zombieGroup(o.level).forEachIndexed { j, z ->
                     val turn = Math.floorMod(o.id + j + (time * 0.13f + j * 0.37f).toInt(), 4L).toInt()
-                    batch.drawUnit(sprites, if (big) UnitSprite.BRUTE else UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.entries[turn], o.x + 0.5f + dx, o.y + 0.5f + dy, time + o.id * 0.7f + j * 0.3f)
+                    batch.drawUnit(sprites, z.unit, UnitAction.IDLE, Dir.entries[turn], o.x + 0.5f + z.dx, o.y + 0.5f + z.dy, time + o.id * 0.7f + j * 0.3f)
                 }
             }
         }
@@ -412,13 +428,16 @@ class MapRenderer(private val assets: Assets) : Disposable {
     private fun fight(b: BattleFlash, time: Float) {
         val x = b.event.x + 0.5f
         val y = b.event.y + 0.5f
-        val monsters = b.event.targetKind == MapObjectKind.ZOMBIE || b.event.targetKind == MapObjectKind.NEST
+        val group = when (b.event.targetKind) {
+            MapObjectKind.ZOMBIE -> zombieGroup(b.event.targetLevel)
+            // A nest has ten levels, so its strongest one shows the strongest zombies.
+            MapObjectKind.NEST -> zombieGroup(b.event.targetLevel * 3)
+            else -> emptyList()
+        }
         ATTACKERS.forEachIndexed { i, (dx, dy) ->
             add(if (b.event.attackerId == null) UnitSprite.ZOMBIE else UnitSprite.SOLDIER, UnitAction.ATTACK, Dir.NW, x + dx, y + dy, time + i * 0.21f)
         }
-        if (monsters) HORDES.getValue(hordeSize(b.event.targetLevel).coerceAtMost(4)).forEachIndexed { i, (dx, dy) ->
-            add(if (b.event.targetLevel > 11 && i == 1) UnitSprite.BRUTE else UnitSprite.ZOMBIE, UnitAction.ATTACK, Dir.SE, x + dx - 0.25f, y + dy - 0.1f, time + i * 0.27f)
-        }
+        group.forEachIndexed { i, z -> add(z.unit, UnitAction.ATTACK, Dir.SE, x + z.dx - 0.25f, y + z.dy - 0.1f, time + i * 0.27f) }
     }
 
     private fun explosions(batch: Batch, b: BattleFlash, time: Float) {
@@ -532,6 +551,9 @@ class MapRenderer(private val assets: Assets) : Disposable {
         const val SMALL_LABELS_UNTIL = 1.75f
         const val LABEL = 1.25f
 
+        /** From the feet of the boss to its horns, in units. */
+        const val BOSS_HEIGHT = 160f
+
         val DAY = Color(0.94f, 0.925f, 0.886f, 1f)
         val NIGHT = Color(0.33f, 0.37f, 0.525f, 1f)
         val FIELD = Color(1f, 0.89f, 0.68f, 1f)
@@ -548,14 +570,6 @@ class MapRenderer(private val assets: Assets) : Disposable {
         val SMALL = 2..3
         const val SMALL_UNTIL = 2f
 
-        /** Places of the figures of a zombie group around the middle of the tile, from back to front. */
-        val HORDES: Map<Int, List<Pair<Float, Float>>> = listOf(2, 4, 5, 7).associateWith { n ->
-            List(n) { j ->
-                val a = j * 2.4f
-                val r = if (j == 0) 0f else 0.2f + j * 0.05f
-                cos(a) * r to sin(a) * r
-            }.sortedBy { it.first + it.second }
-        }
         val TROOP = listOf(0f to 0f, -0.24f to 0.2f, 0.22f to -0.18f, -0.05f to 0.36f)
         val ATTACKERS = listOf(0.55f to 0.1f, 0.3f to 0.45f, 0.62f to 0.5f)
     }

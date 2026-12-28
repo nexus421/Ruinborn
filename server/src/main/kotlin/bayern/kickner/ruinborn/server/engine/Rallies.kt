@@ -15,10 +15,12 @@ import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.AchievementKind
 import bayern.kickner.ruinborn.shared.model.ErrorCode
+import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.RallyState
+import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -39,11 +41,11 @@ private fun setRallyState(id: Long, s: RallyState) {
 
 fun rallyMarches(rallyId: Long): List<MarchRow> = allMarches().filter { it.rallyId == rallyId }
 
-/** Valid rally target: zombie nest, outpost, or another player's unprotected base outside the alliance. */
+/** Valid rally target: zombie nest, boss, outpost, or another player's unprotected base outside the alliance. */
 private fun Ctx.rallyTargetProblem(pid: Long, target: MapObjectRow?, starting: Boolean): ResultFailure? {
     target ?: return fail(ErrorCode.TARGET_INVALID, "Das Ziel existiert nicht mehr.")
     return when (target.kind) {
-        MapObjectKind.NEST -> null
+        MapObjectKind.NEST, MapObjectKind.BOSS -> null
         MapObjectKind.OUTPOST -> outpostOf(target.id)?.let { outpostProblem(pid, it, starting) }
         MapObjectKind.BASE -> when {
             target.playerId == pid || sameAlliance(pid, target.playerId!!) -> fail(ErrorCode.TARGET_INVALID, "Allianzmitglieder können nicht angegriffen werden.")
@@ -52,7 +54,7 @@ private fun Ctx.rallyTargetProblem(pid: Long, target: MapObjectRow?, starting: B
                 if (isProtected(target.playerId)) fail(ErrorCode.TARGET_SHIELDED, "Die Basis ist geschützt.") else levelGapProblem(listOf(pid), target.playerId, leader = pid.takeIf { starting })
             }
         }
-        else -> fail(ErrorCode.TARGET_INVALID, "Sammelangriffe gehen nur gegen Nester, Außenposten und Spielerbasen.")
+        else -> fail(ErrorCode.TARGET_INVALID, "Sammelangriffe gehen nur gegen Nester, den Boss, Außenposten und Spielerbasen.")
     }
 }
 
@@ -66,9 +68,10 @@ fun Ctx.createRally(pid: Long, req: RallyRequest): Res<Long> {
     val army = validateArmy(pid, req.heroId, req.troops).orReturn { return it }
     target!!
     val outpost = outpostOf(target.id)
-    if (target.kind == MapObjectKind.BASE || outpost?.allianceId != null) endOwnProtection(pid)
     val base = baseOf(pid)!!
     val launch = now + rules.rallyWaitMs(req.waitMinutes)
+    ensure(bossGoneAt(target, launch + rallyTravelMs(pid, req.heroId, base, target, army)).not(), ErrorCode.VALIDATION) { "Der Sammelangriff käme zu spät an." }?.let { return it }
+    if (target.kind == MapObjectKind.BASE || outpost?.allianceId != null) endOwnProtection(pid)
     val rallyId = RallyT.insert {
         it[allianceId] = m.allianceId
         it[leaderId] = pid
@@ -86,6 +89,10 @@ fun Ctx.createRally(pid: Long, req: RallyRequest): Res<Long> {
     notifyAlliance(m.allianceId)
     return ok(rallyId)
 }
+
+/** From the starter's base to the target, as slow as the slowest of [troops]. */
+private fun Ctx.rallyTravelMs(leader: Long, hero: HeroId?, base: MapObjectRow, target: MapObjectRow, troops: List<TroopCount>): Long =
+    travelMs(leader, hero, base.x.toDouble(), base.y.toDouble(), target.x, target.y, rules.slowestSecPerTile(troops))
 
 private fun List<Int>.joinString() = joinToString(", ")
 
@@ -109,6 +116,9 @@ fun Ctx.joinRally(pid: Long, rallyId: Long, req: RallyJoinRequest): Res<Long> {
     val leaderBase = baseOf(r.leaderId)!!
     val arrive = now + travelMs(pid, req.heroId, base.x.toDouble(), base.y.toDouble(), leaderBase.x, leaderBase.y, rules.slowestSecPerTile(army))
     ensure(arrive < r.launchAt, ErrorCode.VALIDATION) { "Dein Marsch käme zu spät an." }?.let { return it }
+    val target = mapObject(r.targetId)!!
+    val travel = rallyTravelMs(r.leaderId, marches.firstOrNull { it.playerId == r.leaderId }?.hero, leaderBase, target, marches.flatMap { it.troops } + army)
+    ensure(bossGoneAt(target, r.launchAt + travel).not(), ErrorCode.VALIDATION) { "Mit diesen Truppen käme der Sammelangriff zu spät an." }?.let { return it }
     if (mapObject(r.targetId)?.kind == MapObjectKind.BASE || r.versusAlliance) endOwnProtection(pid)
     val id = insertMarch(pid, MarchKind.RALLY, req.heroId, army, base.x, base.y, leaderBase.x, leaderBase.y, null, MarchState.OUTBOUND, arrive,
         rallyId = rallyId, hostId = r.leaderId)
@@ -215,7 +225,7 @@ fun Ctx.onRallyArrive(rallyId: Long) {
     val target = mapObject(r.targetId)?.takeIf { it.x == marches.first().toX && it.y == marches.first().toY }
     val obsolete = target?.let { outpostOf(it.id) }?.let { outpostRallyObsolete(r, marches, it) }
     val valid = when (target?.kind) {
-        MapObjectKind.NEST -> true
+        MapObjectKind.NEST, MapObjectKind.BOSS -> true
         MapObjectKind.OUTPOST -> obsolete == null
         MapObjectKind.BASE -> validPlayerTarget(r.leaderId, target) && levelGapProblem(marches.map { it.playerId }, target.playerId!!) == null
         else -> false
@@ -235,6 +245,7 @@ fun Ctx.onRallyArrive(rallyId: Long) {
             battleOutpost(r, marches, target)
             victims.forEach { dirty(it) }
         }
+        MapObjectKind.BOSS -> battleBoss(marches, target, MarchKind.RALLY)
         else -> battleNest(r, marches, target)
     }
     notifyAlliance(r.allianceId)
@@ -318,6 +329,7 @@ fun Ctx.alliRallies(pid: Long): List<RallyDto> {
                 targetName = when (t.kind) {
                     MapObjectKind.BASE -> accountName(t.playerId!!)
                     MapObjectKind.OUTPOST -> outpostOf(t.id)?.let { siteOf(it).name } ?: "Außenposten"
+                    MapObjectKind.BOSS -> "Boss"
                     else -> "Zombie-Nest"
                 },
                 targetLevel = t.level, x = t.x, y = t.y, launchAt = r.launchAt, state = r.state,

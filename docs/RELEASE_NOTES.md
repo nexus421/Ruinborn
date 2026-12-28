@@ -1,5 +1,49 @@
 # Release notes
 
+## 0.5.0
+
+A boss on the map, fights over resource fields and zombies that look as strong as they are. All progress is kept.
+
+**Update the server first, then the apps. Everybody has to update:** apps before 0.5.0 no longer work with the new server.
+
+**Update your server**
+
+Run this as root, in any directory:
+
+```bash
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
+```
+
+Check before you update: if your `/var/lib/ruinborn/balance.json` has own values under `zombies.late`, or zombie levels above 30, remove
+them. The new server does not start with them, and the update would go back to the old version.
+
+Do you use the automatic neighbours? Update them right after the server as described in `tools/player/NEIGHBOURS.md`. The old scripts cannot
+read the new zombie values and stop before they send marches.
+
+**The boss**
+
+- On three random days a week a boss appears between 15:00 and 20:00 and stays for an hour. From 4 o'clock in the morning on, the main screen
+  says when and where.
+- It is about as strong as the strongest march on the server and does not heal. Attack it alone or by rally, as often as you like.
+- Everybody gets loot for their damage, even if the boss survives. The last hit brings a bonus and the boss trophy: a skull beside your
+  base and 10 % building and gathering speed until the next boss is beaten.
+
+**Zombies**
+
+- 30 levels instead of 50. Levels 1 to 20 stay the same, level 30 is as strong as level 50 was. The levels you have reached are converted by
+  strength.
+- Every five levels the groups look different, bigger and meaner.
+
+**Resource fields**
+
+- Two gathering marches at the same field now fight for it. The winner takes the cargo and gathers on.
+- Nobody fights within an alliance, beyond the attack limit or while they are protected. Gathering never ends your own shield.
+- Fields with less than 30 % left disappear when nobody uses them, so new ones can grow.
+
+**Better to use**
+
+- Before every attack the march dialog says whether the hospital has enough room, and how many units could die if not.
+
 ## 0.4.0
 
 Fairer fights, a march dialog that helps you choose, and safer updates and backups. All progress is kept.

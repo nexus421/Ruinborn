@@ -145,7 +145,7 @@ class LongGameRulesTest {
 
     @Test
     fun lateMonsterLoot() {
-        assertEquals(19.0, rules.zombieReward(50).value.food.toDouble() / rules.zombieReward(20).value.food, 1e-3)
+        assertEquals(19.0, rules.zombieReward(30).value.food.toDouble() / rules.zombieReward(20).value.food, 0.1)
         assertEquals(6.0, rules.nestReward(10).value.food.toDouble() / rules.nestReward(5).value.food, 1e-9)
         assertEquals(50, rules.nestReward(10).speedups)
     }
@@ -170,11 +170,12 @@ class LongGameRulesTest {
 
     @Test
     fun zombieStrengthFitsTheProgress() {
-        for (l in 40..100 step 10) {
-            val loss = lossShare(army(l), rules.zombie(l / 2))
-            assertTrue(loss != null && loss < 0.25, "HQ $l gegen Zombies ${l / 2}: $loss")
+        // The same strengths as with 50 levels: 20, 25, 30, 35, 40, 45 and 50 are now these (E-122).
+        (40..100 step 10).zip(listOf(20, 23, 25, 27, 28, 29, 30)).forEach { (l, zombies) ->
+            val loss = lossShare(army(l), rules.zombie(zombies))
+            assertTrue(loss != null && loss < 0.25, "HQ $l gegen Zombies $zombies: $loss")
         }
-        assertNull(lossShare(army(80), rules.zombie(50)), "Stufe 50 ist nichts für HQ 80")
+        assertNull(lossShare(army(80), rules.zombie(30)), "Stufe 30 ist nichts für HQ 80")
     }
 
     @Test

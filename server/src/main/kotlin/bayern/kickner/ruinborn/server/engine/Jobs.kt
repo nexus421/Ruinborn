@@ -17,6 +17,7 @@ import bayern.kickner.ruinborn.server.db.TimerT
 import bayern.kickner.ruinborn.shared.balance.SpawnRange
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
+import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Resource
@@ -52,6 +53,8 @@ fun Ctx.handleEvent(e: ScheduledEvent) {
         EventType.BACKUP -> game.backupTrigger(game.clock.now())
         EventType.CLEANUP -> onCleanup()
         EventType.HORDE -> onHorde()
+        EventType.BOSS_START -> onBossStart()
+        EventType.BOSS_END -> onBossEnd()
     }
     if (e.type.recurring) scheduleNextRecurring(e.type, e.dueAt)
 }
@@ -98,6 +101,7 @@ fun Ctx.onSpawn() {
     settleFinishedHqs()
     announceEndedProtection()
     val nestsDue = nestTimeCame()
+    removeRemnants()
     val objects = MapObjectT.selectAll().toList()
     val occupied = objects.map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
     val levels = objects.groupBy({ it[MapObjectT.kind] to it[MapObjectT.zone] }, { it[MapObjectT.level] })
@@ -169,6 +173,16 @@ private fun Ctx.nestTimeCame(): Boolean {
     return true
 }
 
+/** Remains count towards the target number of their zone, so without this they keep fresh fields from appearing (E-119). */
+private fun Ctx.removeRemnants() {
+    val targets = MarchT.selectAll().where { MarchT.state eq MarchState.OUTBOUND }.mapNotNull { it[MarchT.targetId] }.toHashSet()
+    MapObjectT.selectAll().where { MapObjectT.kind eq MapObjectKind.FIELD }.map { it.toMapObject() }
+        .filter { it.occupiedBy == null && it.id !in targets && rules.isRemnant(it.level, it.resType!!, it.amount) }.forEach { o ->
+            MapObjectT.deleteWhere { MapObjectT.id eq o.id }
+            removedObjects += o.id
+        }
+}
+
 private const val NEST_TIME_KEY = "nest_time"
 
 /** Beginner protection and offline shield run out without anybody doing something. Open maps have to know (E-109). */
@@ -178,7 +192,7 @@ private fun Ctx.announceEndedProtection() {
         .forEach { row -> changedObjects += listOfNotNull(baseOf(row[PlayerT.id])?.id) }
 }
 
-private fun Ctx.zoneTiles(): Map<Int, List<Pair<Int, Int>>> = (1..3).associateWith { z ->
+internal fun Ctx.zoneTiles(): Map<Int, List<Pair<Int, Int>>> = (1..3).associateWith { z ->
     buildList { for (x in 0 until balance.map.width) for (y in 0 until balance.map.height) if (rules.zoneOf(x, y) == z) add(x to y) }
 }
 
@@ -192,7 +206,7 @@ private fun Ctx.moveMapObjects() {
     val objects = MapObjectT.selectAll().map { it.toMapObject() }
     val occupied = objects.map { it.x to it.y }.toHashSet()
     val zoneTiles = zoneTiles()
-    objects.filter { it.kind != MapObjectKind.BASE && it.kind != MapObjectKind.OUTPOST && it.occupiedBy == null && it.id !in targets }
+    objects.filter { it.kind !in STAYING && it.occupiedBy == null && it.id !in targets }
         .filter { random.nextDouble() < balance.spawn.nightlyMoveShare }.forEach { o ->
             val tiles = zoneTiles.getValue(o.zone)
             // Left over from a zone that no longer exists after a change of the balance file.
@@ -204,6 +218,8 @@ private fun Ctx.moveMapObjects() {
             changedObjects += o.id
         }
 }
+
+private val STAYING = setOf(MapObjectKind.BASE, MapObjectKind.OUTPOST, MapObjectKind.BOSS)
 
 // ---------------------------------------------------------------- Daily reset
 
@@ -219,6 +235,7 @@ fun Ctx.onDailyReset() {
     transferInactiveLeaders()
     giveYearGift()
     moveMapObjects()
+    planBoss()
     ids.forEach { dirty(it) }
     changedObjects += MapObjectT.selectAll().where { MapObjectT.kind eq MapObjectKind.BASE }.map { it[MapObjectT.id] }
 }

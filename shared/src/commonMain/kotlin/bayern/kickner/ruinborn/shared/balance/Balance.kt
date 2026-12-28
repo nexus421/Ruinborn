@@ -41,6 +41,7 @@ data class Balance(
     val nests: NestsBalance,
     val fields: FieldsBalance,
     val spawn: SpawnBalance,
+    val boss: BossBalance,
     val relocation: RelocationBalance,
     val marches: MarchesBalance,
     val combat: CombatBalance,
@@ -247,11 +248,15 @@ data class MapBalance(
 @Serializable
 data class MonsterLateBalance(val from: Int, val countPerLevel: Double, val statPerLevel: Double, val rewardPerLevel: Double, val xpPerLevel: Double)
 
+/** Growth of the zombies per level above [from], instead of the growth up to there (E-122). */
+@Serializable
+data class ZombieLateBalance(val from: Int, val countGrowth: Double, val statGrowth: Double, val rewardGrowth: Double, val xpGrowth: Double)
+
 @Serializable
 data class ZombiesBalance(
     val minLevel: Int,
     val maxLevel: Int,
-    val late: MonsterLateBalance,
+    val late: ZombieLateBalance,
     val countBase: Double,
     val countGrowth: Double,
     val atkBase: Double,
@@ -329,6 +334,8 @@ data class SpawnBalance(
     val nightlyMoveShare: Double,
     /** New nests come every so many hours, counted from midnight in the time zone of the server (E-108). Must divide a day evenly. */
     val nestEveryHours: Int,
+    /** A field with less than this share of its original supply disappears when nobody uses it (E-119). */
+    val remnantShare: Double,
     val zones: List<ZoneSpawn>,
 )
 
@@ -342,6 +349,32 @@ data class ZoneSpawn(
 
 @Serializable
 data class SpawnRange(val minLevel: Int, val maxLevel: Int, val count: Int)
+
+/** The boss on the map (E-124). Hours and minutes are real time in the time zone of the server. */
+@Serializable
+data class BossBalance(
+    val daysPerWeek: Int,
+    /** It appears at a random minute from [fromHour] to [toHour]. */
+    val fromHour: Int,
+    val toHour: Int,
+    val durationMin: Int,
+    val zone: Int,
+    /** Only players who were active in the last days count for its strength. */
+    val activeDays: Double,
+    /** Its number of units as a share of the strongest march. */
+    val minShare: Double,
+    val maxShare: Double,
+    /** All of the damage is worth as much as so many zombie groups of the highest level anybody has beaten. */
+    val lootGroups: Double,
+    /** Speed-ups for all of the damage. */
+    val speedupMinutes: Long,
+    /** Only for the march or rally that beats it. */
+    val lastHit: List<ItemCount>,
+    /** Bonuses of the trophy, until the next boss is beaten. */
+    val trophy: Map<BonusKind, Double>,
+    /** Share of the strongest army in a rally that is needed for the trophy. */
+    val trophyMinShare: Double,
+)
 
 @Serializable
 data class RelocationBalance(

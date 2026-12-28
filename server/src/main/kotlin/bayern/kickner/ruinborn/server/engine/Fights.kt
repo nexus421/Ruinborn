@@ -180,12 +180,16 @@ fun Ctx.registerDefenseLoss(pid: Long) {
 
 // ---------------------------------------------------------------- Gathering marches
 
-/** Attack on another player's gathering march. Marches on the map are never protected. */
+/**
+ * Attack on another player's gathering march. Marches on the map are never protected. Whoever attacked on purpose goes home afterwards, a
+ * gathering march that wins stays and gathers on (E-120).
+ */
 fun Ctx.battleGatherer(m: MarchRow, field: MapObjectRow): Boolean {
     val g = field.occupiedBy?.let { march(it) } ?: return false
     if (g.state != MarchState.GATHERING || g.playerId == m.playerId || sameAlliance(m.playerId, g.playerId)) return false
     settle(g.playerId)
-    val gatheredBefore = gatheredAt(g, now)
+    val gatheredBefore = g.cargo.total + gatheredAt(g, now)
+    var stays = false
     val setup = BattleSetup(vsMonsters = false, wallBonus = 0.0)
     val attacker = marchFighter(m)
     val defender = marchFighter(g)
@@ -207,11 +211,13 @@ fun Ctx.battleGatherer(m: MarchRow, field: MapObjectRow): Boolean {
         MarchT.update({ MarchT.id eq m.id }) { it[cargo] = costToJson(taken) }
         startReturn(g.id, field.x.toDouble(), field.y.toDouble())
         awardXp(attacker, pvpXp(listOf(defender)))
+        val rest = mapObject(field.id)
+        if (m.kind == MarchKind.GATHER && rest != null && gatherRoom(march(m.id)!!) > 0) stays = startGathering(march(m.id)!!, rest)
     } else {
         awardXp(defender, pvpXp(listOf(attacker)))
         val updated = march(g.id)!!
         val gathered = gatheredAt(updated, now)
-        val limit = minOf(loadOf(updated), mapObject(field.id)?.amount ?: 0)
+        val limit = minOf(gatherRoom(updated), mapObject(field.id)?.amount ?: 0)
         if (updated.units == 0 || gathered >= limit) {
             finishGathering(updated)
             startReturn(g.id, field.x.toDouble(), field.y.toDouble())
@@ -221,14 +227,14 @@ fun Ctx.battleGatherer(m: MarchRow, field: MapObjectRow): Boolean {
         }
     }
     fun report(forAttacker: Boolean) = BattleReport(
-        at = now, x = field.x, y = field.y, marchKind = MarchKind.ATTACK, targetKind = MapObjectKind.FIELD, targetLevel = field.level,
+        at = now, x = field.x, y = field.y, marchKind = m.kind, targetKind = MapObjectKind.FIELD, targetLevel = field.level,
         isAttacker = forAttacker, won = if (forAttacker) out.attackerWon else out.attackerWon.not(), attackerWon = out.attackerWon,
         fought = out.result.fought, rounds = out.result.rounds, attackers = listOf(attacker.toReport()), defenders = listOf(defender.toReport()),
         loot = taken, againstGatherer = true, attackerLuck = out.attackerLuck, defenderLuck = out.defenderLuck,
     )
     addReport(m.playerId, report(true), (if (out.attackerWon) "Sieg" else "Niederlage") + " gegen Sammelmarsch von ${accountName(g.playerId)}")
     addReport(g.playerId, report(false), "Sammelmarsch angegriffen von ${accountName(m.playerId)}")
-    startReturn(m.id, field.x.toDouble(), field.y.toDouble())
+    if (stays.not()) startReturn(m.id, field.x.toDouble(), field.y.toDouble())
     changedMarches += g.id
     dirty(g.playerId)
     return true

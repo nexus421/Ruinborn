@@ -226,9 +226,13 @@ fun Balance.validate(): List<String> {
     }
     ascending("zombies.firstWin.maxLevel", zombies.firstWin.map { it.maxLevel }, zombies.maxLevel)
     zombies.firstWin.forEach { items("zombies.firstWin.${it.maxLevel}", it.items) }
-    listOf("zombies" to zombies.late, "nests" to nests.late).forEach { (name, l) ->
-        pos("$name.late.from", l.from)
-        listOf(l.countPerLevel, l.statPerLevel, l.rewardPerLevel, l.xpPerLevel).forEach { nonNeg("$name.late.wert", it) }
+    zombies.late.let { l ->
+        pos("zombies.late.from", l.from)
+        if (listOf(l.countGrowth, l.statGrowth, l.rewardGrowth, l.xpGrowth).any { it < 1.0 }) p += "zombies.late: Wachstum muss mindestens 1 sein"
+    }
+    nests.late.let { l ->
+        pos("nests.late.from", l.from)
+        listOf(l.countPerLevel, l.statPerLevel, l.rewardPerLevel, l.xpPerLevel).forEach { nonNeg("nests.late.wert", it) }
     }
     with(fields) {
         pos("fields.lateFrom", lateFrom); nonNeg("fields.lateRatePerLevel", lateRatePerLevel)
@@ -242,6 +246,7 @@ fun Balance.validate(): List<String> {
 
     // spawn
     pos("spawn.intervalSec", spawn.intervalSec); pos("spawn.maxAttempts", spawn.maxAttempts); share("spawn.nightlyMoveShare", spawn.nightlyMoveShare)
+    share("spawn.remnantShare", spawn.remnantShare)
     if (spawn.nestEveryHours !in 1..24 || 24 % spawn.nestEveryHours != 0) p += "spawn.nestEveryHours muss 24 ohne Rest teilen (ist ${spawn.nestEveryHours})"
     complete("spawn.zones", spawn.zones.map { it.zone }.toSet(), listOf(1, 2, 3))
     spawn.zones.forEach { z ->
@@ -253,6 +258,16 @@ fun Balance.validate(): List<String> {
         range("zombies", z.zombies, zombies.minLevel, zombies.maxLevel)
         range("nests", z.nests, nests.minLevel, nests.maxLevel)
         range("fields", z.fields, fields.minLevel, fields.maxLevel)
+    }
+    with(boss) {
+        if (daysPerWeek !in 0..7) p += "boss.daysPerWeek muss zwischen 0 und 7 liegen"
+        if (fromHour !in 0..23 || toHour !in fromHour..23) p += "boss.fromHour und boss.toHour ungültig"
+        pos("boss.durationMin", durationMin); pos("boss.activeDays", activeDays)
+        if (zone !in 1..3) p += "boss.zone gibt es nicht"
+        pos("boss.minShare", minShare); if (maxShare < minShare) p += "boss.maxShare < minShare"
+        nonNeg("boss.lootGroups", lootGroups); nonNeg("boss.speedupMinutes", speedupMinutes.toDouble()); items("boss.lastHit", lastHit)
+        trophy.forEach { (kind, v) -> pos("boss.trophy.$kind", v) }
+        share("boss.trophyMinShare", trophyMinShare)
     }
     complete("relocation.minHqByZone", relocation.minHqByZone.keys, listOf(1, 2, 3))
     relocation.minHqByZone.forEach { (zone, hq) -> pos("relocation.minHqByZone.$zone", hq) }

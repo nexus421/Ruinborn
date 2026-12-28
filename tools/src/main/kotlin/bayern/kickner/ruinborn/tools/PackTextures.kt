@@ -46,6 +46,7 @@ fun main() {
         input.walkTopDown().filter { it.extension == "png" && it.startsWith(icons).not() }.sorted().forEach { addImage(it) }
         pack(output, "game")
     }
+    require(output.list()!!.count { it.startsWith("game") && it.endsWith(".png") } == 1) { "game passt nicht mehr auf eine Seite" }
     val raw = File("tools/build/ui").fresh()
     uiShapes().forEach { (name, img) -> ImageIO.write(img, "png", File(raw, "$name.png")) }
     icons.copyRecursively(File(raw, "icon"))

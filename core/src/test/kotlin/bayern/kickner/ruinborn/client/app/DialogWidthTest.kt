@@ -69,13 +69,15 @@ class DialogWidthTest {
         put("Schutz", ::ShieldDialog)
         QueueKind.entries.forEach { k -> put("Warteschlange $k") { QueueDialog(it, k) } }
         listOf(BUILD_TIMER, TRAIN_TIMER).forEach { t -> put("Auftrag $t") { TimerActionDialog(it, t) } }
-        listOf(FREE_TILE, ZOMBIES, NEST, FIELD, ALLY_BASE, ENEMY_BASE, OWN_OUTPOST, HORDE_OUTPOST).forEach { (x, y) -> put("Kartenfeld $x, $y") { TileInfoDialog(it, x, y) } }
+        listOf(FREE_TILE, ZOMBIES, NEST, FIELD, ALLY_BASE, ENEMY_BASE, OWN_OUTPOST, HORDE_OUTPOST, BOSS).forEach { (x, y) -> put("Kartenfeld $x, $y") { TileInfoDialog(it, x, y) } }
         put("Marsch gegen Zombies", march(ZOMBIES, MarchKind.ATTACK))
         put("Marsch gegen Spieler", march(ENEMY_BASE, MarchKind.ATTACK))
         put("Marsch zum Sammeln", march(FIELD, MarchKind.GATHER))
         put("Marsch zum Aufklären", march(ENEMY_BASE, MarchKind.SCOUT))
         put("Marsch zum Verstärken", march(ALLY_BASE, MarchKind.REINFORCE))
         put("Marsch gegen einen Außenposten", march(HORDE_OUTPOST, MarchKind.ATTACK))
+        put("Marsch gegen den Boss", march(BOSS, MarchKind.ATTACK))
+        put("Sammelangriff auf den Boss", march(BOSS, MarchMode.RallyCreate))
         put("Marsch als Besatzung", march(OWN_OUTPOST, MarchKind.GARRISON))
         put("Sammelangriff auf Nest", march(NEST, MarchMode.RallyCreate))
         put("Sammelangriff auf Spieler", march(ENEMY_BASE, MarchMode.RallyCreate))
@@ -146,6 +148,13 @@ class DialogWidthTest {
 
     @Test
     fun fitsForANewAccount() = check(emptyWorld)
+
+    @Test
+    fun fitsWithTheBoss() {
+        check(normalWorld.withBoss())
+        check(hugeWorld.withBoss(units = 999_999, tier = 8))
+        check(hugeWorld.withBoss(here = false))
+    }
 
     /** The banner of an attack with its button, and the list of marches with the emergency recall. */
     @Test

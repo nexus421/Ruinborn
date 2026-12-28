@@ -35,7 +35,19 @@ fun Rules.zombieForecast(troops: List<TroopCount>, bonuses: Bonuses, level: Int)
 /** The same for the zombies that guard an outpost, they are as strong as a nest of [level] (E-93). */
 fun Rules.guardForecast(troops: List<TroopCount>, bonuses: Bonuses, level: Int): FightForecast? = forecast(troops, bonuses, level, nest(level))
 
-private fun Rules.forecast(troops: List<TroopCount>, bonuses: Bonuses, level: Int, zombies: MonsterStats): FightForecast? {
+/** Expected result of an attack on the boss. Whatever is left of it stays weakened, so [damageMin] and [damageMax] count too: shares of all it had (E-124). */
+class BossForecast(val fight: FightForecast, val damageMin: Double, val damageMax: Double)
+
+/** Forecast for an attack on what is left of the boss. */
+fun Rules.bossForecast(troops: List<TroopCount>, bonuses: Bonuses, left: MonsterStats, unitsAtStart: Int): BossForecast? {
+    var damage = 0.0 to 0.0
+    val fight = forecast(troops, bonuses, 0, left) { worst, best -> damage = worst.toDouble() / unitsAtStart to best.toDouble() / unitsAtStart } ?: return null
+    return BossForecast(fight, damage.first, damage.second)
+}
+
+private fun Rules.forecast(
+    troops: List<TroopCount>, bonuses: Bonuses, level: Int, zombies: MonsterStats, kills: (worst: Int, best: Int) -> Unit = { _, _ -> },
+): FightForecast? {
     val own = troopStacks(troops, bonuses, vsMonsters = true)
     val units = own.sumOf { it.count }
     if (units == 0) return null
@@ -43,6 +55,7 @@ private fun Rules.forecast(troops: List<TroopCount>, bonuses: Bonuses, level: In
     val cfg = balance.combat
     val best = simulateCombat(own, enemy, cfg, 1 + cfg.luck, 1 - cfg.luck)
     val worst = simulateCombat(own, enemy, cfg, 1 - cfg.luck, 1 + cfg.luck)
+    kills(worst.lossOf(0), best.lossOf(0))
     fun ownLoss(r: CombatResult) = own.sumOf { r.lossOf(it.id) }
     val rating = when {
         worst.attackerWon -> if (ownLoss(worst) <= units * cfg.rating.superiorLossShare) FightRating.SUPERIOR else FightRating.GOOD

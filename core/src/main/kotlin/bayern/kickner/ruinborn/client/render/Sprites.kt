@@ -124,6 +124,7 @@ object SpriteMap {
         Cosmetic.FRAME_SLAYER -> Color(0.80f, 0.15f, 0.15f, 1f)
         Cosmetic.FRAME_WARLORD -> Color(0.95f, 0.35f, 0.75f, 1f)
         Cosmetic.FRAME_DOOM -> Color(0.15f, 0.95f, 0.85f, 1f)
+        Cosmetic.FRAME_COLOSSUS -> Color(0.55f, 0.62f, 0.25f, 1f)
         else -> Color(0.93f, 0.95f, 0.97f, 1f)
     }
 }

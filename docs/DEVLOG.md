@@ -578,6 +578,21 @@ them. Nothing gave access to other accounts or to the server. Every finding was 
 Known and left as it is: from level 8 on the alliance center allows more helps than an alliance has members, only the space for
 reinforcements grows (level 20: 21,000 units, level 100: 101,000).
 
+## 33. Fields, zombie levels and the map boss (28.12.2026)
+
+Plan and design: `docs/superpowers/plans/2026-12-28-map-boss.md` and `docs/superpowers/specs/2026-12-28-map-boss-design.md` (E-119 to E-124).
+
+- Fields: `FieldRemnantTest`, `FieldFightTest`, `FieldFightDialogTest`. Hospital warning: `HospitalWarningTest`.
+- Zombies: `ZombieLevelsTest`, `ZombieMigrationTest`. The figures moved from the approved draft into `tools/sprites/zombies.py`.
+- Boss: `BossRulesTest`, `BossPlanTest`, `BossFightTest`, `BossRandomTest`, `BossDialogTest`.
+- The atlas `game` was full. Frames the app never shows are gone (dying figures, most of the old big zombie), and packing now fails if it
+  needs a second page. The boss has its own two pictures.
+- Player scripts: `ruinborn.py` knows the new zombie values (`ZombieTest`). Installed neighbours have to be updated with the server.
+- Bars inside rounded labels (boss, timers, hospital) have round ends now: `LabelBarsTest`.
+- Simulation of 60 days: normal player HQ 10/15/20 on day 7/15/26, all targets met. The bots do not fight the boss.
+- `longrun.py`: HQ 100 after 5.3 instead of 5.1 years for the normal player. Groups of the same strength give up to 40 % less loot between
+  HQ 44 and 70, at level 30 it is the same as before.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

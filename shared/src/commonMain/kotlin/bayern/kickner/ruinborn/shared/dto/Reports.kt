@@ -79,7 +79,13 @@ data class BattleReport(
     val defenderLuck: Double = 1.0,
     /** Extra reward for the first win over this zombie level (E-65). */
     val firstWin: List<ItemCount> = emptyList(),
+    /** Only for the boss (E-124). [won] then means that it fell. */
+    val boss: BossResult? = null,
 ) : ReportPayload()
+
+/** What a battle did to the boss: [share] of all the units it had at the start. */
+@Serializable
+data class BossResult(val share: Double, val unitsLeft: Int, val unitsAtStart: Int, val lastHit: Boolean = false, val trophy: Boolean = false)
 
 @Serializable
 data class ScoutResource(val resource: Resource, val amount: Long, val plunderable: Long)

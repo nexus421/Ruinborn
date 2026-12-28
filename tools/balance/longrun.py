@@ -11,6 +11,7 @@ Usage: python3 tools/balance/longrun.py [balance.json]
 """
 import concurrent.futures
 import json
+import math
 import pathlib
 import sys
 
@@ -34,6 +35,19 @@ LATE_RESEARCH = 22  # late research orders take this many times longer to come a
 def late_growth(base, factor, level, start, per_level):
     """Same curve as `lateGrowth` in Rules.kt."""
     return base * factor ** (min(level, start) - 1) * (1 + per_level * max(0, level - start))
+
+
+def later_growth(base, factor, level, start, later):
+    """Same curve as `laterGrowth` in Rules.kt."""
+    return base * factor ** (min(level, start) - 1) * later ** max(0, level - start)
+
+
+def zombie_level(z, hq):
+    """Level a player hunts at this HQ. From HQ 40 on the strength of the zombies grows by 17 % of level 20 for every second HQ level (E-122)."""
+    if hq <= 40:
+        return min(20, hq) if hq >= 12 else min(6, hq)
+    steps = math.log(1 + .17 * (hq // 2 - 20)) / math.log(z["late"]["countGrowth"])
+    return min(z["maxLevel"], 20 + int(steps + 1e-2))
 
 
 def chest_value(b, item):
@@ -110,8 +124,8 @@ def simulate(balance, player, rush_hq):
         income = [0.0, 0.0, 0.0]
         for k in range(10, 20):
             income[RESOURCE[types[k]]] += production[k][level[k]] * (1 + prod_bonus * effective) * passed
-        target = min(z["maxLevel"], hq // 2 if hq > 40 else min(20, hq) if hq >= 12 else min(6, hq))
-        reward = late_growth(z["rewardBase"], z["rewardGrowth"], target, z["late"]["from"], z["late"]["rewardPerLevel"]) * wins / logins * lucky
+        target = zombie_level(z, hq)
+        reward = later_growth(z["rewardBase"], z["rewardGrowth"], target, z["late"]["from"], z["late"]["rewardGrowth"]) * wins / logins * lucky
         field = max([l for l in range(f["minLevel"], f["maxLevel"] + 1)
                      if max(level[10:]) >= f["minProductionLevel"].get(str(l), 1 if l == 1 else 8 if l == 2 else 11 if l == 3 else 14)])
         rate = (f["rateBase"] + f["ratePerLevel"] * (min(field, f["lateFrom"]) - 1)) * (1 + f["lateRatePerLevel"] * max(0, field - f["lateFrom"]))

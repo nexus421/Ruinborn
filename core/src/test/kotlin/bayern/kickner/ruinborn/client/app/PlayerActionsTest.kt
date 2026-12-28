@@ -107,6 +107,8 @@ class PlayerActionsTest {
         can(ApiClient::march, march("ATTACK", ENEMY_BASE), tile(ENEMY_BASE)) { tap("Angreifen"); tap("Maximum"); tap("Angreifen"); tap("Ja") }
         can(ApiClient::march, march("SCOUT", ENEMY_BASE, """"troops":[]"""), tile(ENEMY_BASE)) { tap("Aufklären"); tap("Aufklären"); tap("Ja") }
         can(ApiClient::march, march("GATHER", FIELD), tile(FIELD)) { tap("Sammeln"); tap("Maximum"); tap("Sammeln") }
+        can(ApiClient::march, march("GATHER", FIELD), tile(FIELD), normalWorld.contested()) { tap("Sammeln"); tap("Maximum"); tap("Sammeln") }
+        can(ApiClient::march, march("ATTACK", BOSS), tile(BOSS), normalWorld.withBoss()) { tap("Angreifen"); tap("Maximum"); tap("Angreifen") }
         can(ApiClient::march, march("REINFORCE", ALLY_BASE), tile(ALLY_BASE)) { tap("Verstärken"); tap("Maximum"); tap("Verstärken") }
         can(ApiClient::march, march("GARRISON", OWN_OUTPOST), tile(OWN_OUTPOST)) { tap("Besatzung schicken"); tap("Maximum"); tap("Besatzung schicken") }
         can(ApiClient::march, march("ATTACK", HORDE_OUTPOST), tile(HORDE_OUTPOST)) { tap("Angreifen"); tap("Maximum"); tap("Angreifen") }

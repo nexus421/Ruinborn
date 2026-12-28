@@ -26,6 +26,7 @@ import iso3d
 from iso3d import alpha_bbox, render
 import stages
 import world
+from zombies import LOOKS
 from models import (DECOS, FX, ICONS, TILES, UNITS, deco_scene, deco_shadow, explosion_frames, icon_scene, tile_image,
                     unit_scene, unit_shadow)
 from PIL import Image
@@ -85,12 +86,22 @@ def _render_unit(args):
                    under=unit_shadow(kind, scale, yaw), px=UNIT_PX) for f in range(n)]
 
 
+# The map boss is as large as a base, so it stays out of the atlas: one file per action, like the buildings of the base (E-124).
+BOSS = [("idle", 2, 0.6, True), ("attack", 3, 0.16, True)]
+
+
+def _render_boss(args):
+    action, frame = args
+    kind, scale = "boss", LOOKS["boss"]["scale"]
+    return render(unit_scene(kind, scale, action, frame, 0, 0), 400, 380, 200, 280, under=unit_shadow(kind, scale, 0), px=UNIT_PX)
+
+
 def main():
     if RAW.exists():
         shutil.rmtree(RAW)
     RAW.mkdir(parents=True)
     catalog = dict(tile=dict(w=128, h=64), dirs=[[k, dx, dy] for k, _, (dx, dy) in DIRS],
-                   buildings=[], base=[], units=[], tiles=[], decos=[], icons=[], fx=[])
+                   buildings=[], base=[], boss=[], units=[], tiles=[], decos=[], icons=[], fx=[])
     pool = ProcessPoolExecutor()
 
     # ---- Buildings: one look per step, anchor = center of the footprint
@@ -102,6 +113,7 @@ def main():
             for b in todo for i in range(len(b[3])) for f in range(b[4])}
     unit_jobs = {(u[0], a, d): pool.submit(_render_unit, (*u[:3], a, n, yaw))
                  for u in UNITS for a, n, _, _ in u[3] for d, yaw, _ in DIRS}
+    boss_jobs = {(a, f): pool.submit(_render_boss, (a, f)) for a, n, _, _ in BOSS for f in range(n)}
     for base, name, N, steps, frames, dur, _ in todo:
         looks = []
         for i, level in enumerate(steps):
@@ -121,6 +133,21 @@ def main():
                               w=W, h=H, ax=W // 2, ay=ay, scale=_px(base, name)))
         catalog["base" if base and name not in ON_MAP else "buildings"].append(dict(name=name, footprint=N, looks=looks))
         print(f"building/{name:18s} {len(steps)} looks {frames}f")
+
+    # ---- Boss: all actions share one frame size
+    rendered = {k: j.result() for k, j in boss_jobs.items()}
+    x0, y0, x1, y1 = alpha_bbox(list(rendered.values()))
+    assert x0 > 0 and y0 > 0 and x1 < 400 * UNIT_PX and y1 < 380 * UNIT_PX, f"boss: Canvas zu klein {x0, y0, x1, y1}"
+    mid = 200 * UNIT_PX
+    half = max(mid - x0, x1 - mid) + 1
+    W, H, ay = 2 * half, y1 - y0 + 2, y1 + 1 - 280 * UNIT_PX
+    for a, n, dur, loop in BOSS:
+        strip = Image.new("RGBA", (W * n, H))
+        for f in range(n):
+            strip.paste(rendered[a, f].crop((mid - half, y0 - 1, mid + half, y1 + 1)), (f * W, 0))
+        strip.save(BASE / f"boss-{a}.png", optimize=True)
+        catalog["boss"].append(dict(name=a, region=f"building/boss-{a}", frames=n, duration=dur, loop=loop, w=W, h=H, ax=half, ay=ay, scale=UNIT_PX))
+    print(f"building/boss {W}x{H}")
 
     # ---- Units: all actions + directions share one frame size
     for name, _, _, actions in UNITS:
@@ -299,6 +326,12 @@ def write_kotlin(c):
         a("    fun at(level: Int): SpriteDef = (looks.lastOrNull { it.level <= level } ?: looks.first()).def")
         a("}")
         a("")
+    a("/** The map boss, one file per action: assets/<region>.png with the frames next to each other. */")
+    a("enum class BossSprite(val def: SpriteDef) {")
+    for e in c["boss"]:
+        a(f"    {_const(e['name'])}({_def(e)}),")
+    a("}")
+    a("")
     a("/** Overlays for one tile. */")
     a("enum class TileSprite(val def: SpriteDef) {")
     for e in c["tiles"]:
