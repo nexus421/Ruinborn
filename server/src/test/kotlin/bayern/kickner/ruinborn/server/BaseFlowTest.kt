@@ -250,6 +250,20 @@ class BaseFlowTest {
         assertEquals(0, t.wounded)
     }
 
+    /** Wounded can neither attack nor defend, so they only count again once they are healed (concept section 11). */
+    @Test
+    fun woundedDoNotCountForPower() {
+        val pid = w.register("max")
+        val healthy = w.state(pid).power
+        w.run { changeTroops(pid, UnitType.INFANTRY, 1, -20, 20) }
+        val without = healthy - w.app.game.rules.power(listOf(TroopCount(UnitType.INFANTRY, 1, 20)))
+        assertEquals(without, w.state(pid).power)
+        w.exec { heal(pid, HealRequest(listOf(TroopCount(UnitType.INFANTRY, 1, 20)))) }
+        assertEquals(without, w.state(pid).power, "während der Heilung")
+        w.advance(60_000)
+        assertEquals(healthy, w.state(pid).power, "nach der Heilung")
+    }
+
     @Test
     fun itemsChestsShieldsBooks() {
         val pid = w.register("max")

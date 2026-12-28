@@ -801,7 +801,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 **Layout**
 
-- Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Darunter Kampfkraft und Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
+- Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Darunter die Macht (Spielermacht, Abschnitt 11) und der Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
 - Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe. Ist der Notfall-Rückruf bereit und kann er Märsche heimholen, trägt das erste Angriffsbanner den Knopf „Alle zurückbeordern“. Aufklärungen und Angriffe auf Außenposten zählen dabei nicht, dort helfen Truppen zu Hause nicht.
 - Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler offener Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
 - „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
@@ -1634,10 +1634,11 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | --- | --- |
 | 16 | Einrichtung und Update sind derselbe eine Befehl. Ein Verbindungsabbruch lässt den Server nicht mehr stehen (E-96). |
 
-**Änderungen vom 27.12.2026: Rückmeldungen zu 0.3.0** (E-97 bis E-99)
+**Änderungen vom 27.12.2026: Rückmeldungen zu 0.3.0** (E-97 bis E-100)
 
 | Abschnitt | Änderung |
 | --- | --- |
 | 10 | Alle Vorratskisten einer Größe auf einmal öffnen (E-97). |
 | 7, 12, 14, 15 | Notfall-Rückruf ab HQ 10: Angriffs- und Sammelmärsche sind in 3 Sekunden zu Hause (E-98). |
 | 12 | Das Lazarett in der Basis zeigt Verwundete und warnt, wenn der Platz knapp wird (E-99). |
+| 12 | Der Wert in der oberen Leiste heißt „Macht“ statt „Kampfkraft“ (E-100). |

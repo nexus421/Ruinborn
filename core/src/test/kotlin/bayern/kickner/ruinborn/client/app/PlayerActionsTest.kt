@@ -230,7 +230,7 @@ class PlayerActionsTest {
         fun way(goal: KClass<out GameDialog>, vararg taps: String) = goal to taps.toList()
         val ways = listOf(
             way(HeroesDialog::class, "Helden"), way(AllianceDialog::class, "Allianz"), way(ChatDialog::class, "Chat"), way(ReportsDialog::class, "Berichte"), way(MoreDialog::class, "Mehr"),
-            way(QueueDialog::class, "Bau #/#"), way(QueueDialog::class, "Truppen #/#"), way(QueueDialog::class, "Forschung"), way(GuideDialog::class, "Kampfkraft"),
+            way(QueueDialog::class, "Bau #/#"), way(QueueDialog::class, "Truppen #/#"), way(QueueDialog::class, "Forschung"), way(GuideDialog::class, "Macht"),
             way(ShieldDialog::class, "Schild aktivieren"), way(TasksDialog::class, "Nächstes Ziel"), way(ReportDetailDialog::class, "Berichte", "Nachricht"),
             way(TasksDialog::class, "Mehr", "Aufgaben und Erfolge"), way(InventoryDialog::class, "Mehr", "Inventar"), way(ResearchDialog::class, "Mehr", "Forschung"),
             way(RankingsDialog::class, "Mehr", "Ranglisten"), way(ShopDialog::class, "Mehr", "Shop"), way(GuideDialog::class, "Mehr", "Spielhilfe"),
