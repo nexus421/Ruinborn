@@ -13,6 +13,7 @@ import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.rules.floorSafe
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -102,7 +103,8 @@ class LuckAndGiftsRulesTest {
                     rules.troopStacks(troops, Bonuses.NONE, vsMonsters = true),
                     listOf(bayern.kickner.ruinborn.shared.combat.monsterStack(0, level, z)), balance.combat, 1 + a, 1 + d,
                 )
-                val lost = r.lossOf(1)
+                // Whoever is only lightly wounded marches on and does not count (E-126).
+                val lost = floorSafe(r.lossOf(1) * rules.hospitalShare(r.lossOf(1), count)).toInt()
                 assertTrue(lost in f.lossMin..f.lossMax, "$count Einheiten, Glück $a/$d: $lost nicht in ${f.lossMin}..${f.lossMax}")
                 when (f.rating) {
                     FightRating.GOOD, FightRating.SUPERIOR -> assertTrue(r.attackerWon, "$count: ${f.rating}")

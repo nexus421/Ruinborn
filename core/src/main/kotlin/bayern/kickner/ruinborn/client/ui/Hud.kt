@@ -39,7 +39,11 @@ import ktx.actors.onClick
 fun timerTitle(t: TimerDto): String = when (t.kind) {
     TimerKind.BUILD -> tr("timer.build", t.buildingType?.label() ?: "", t.level ?: 0)
     TimerKind.RESEARCH -> tr("timer.research", t.tech?.label() ?: "", t.level ?: 0)
-    TimerKind.TRAIN -> tr("timer.train", Fmt.num(t.count ?: 0), t.unitType?.label() ?: "", t.tier ?: 0)
+    TimerKind.TRAIN -> {
+        val count = Fmt.num(t.count ?: 0)
+        val unit = t.unitType?.label() ?: ""
+        t.fromTier?.let { tr("timer.upgrade", count, unit, it, t.tier ?: 0) } ?: tr("timer.train", count, unit, t.tier ?: 0)
+    }
     TimerKind.HEAL -> tr("timer.heal", Fmt.num(t.units.sumOf { it.count }))
 }
 

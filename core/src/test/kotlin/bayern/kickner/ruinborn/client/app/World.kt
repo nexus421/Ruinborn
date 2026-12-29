@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.client.app
 
+import bayern.kickner.ruinborn.client.dialog.RankingGroup
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.MapData
 import bayern.kickner.ruinborn.client.testPlayer
@@ -48,6 +49,7 @@ import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.ScoutReport
 import bayern.kickner.ruinborn.shared.dto.ScoutResource
 import bayern.kickner.ruinborn.shared.dto.StackReport
+import bayern.kickner.ruinborn.shared.dto.StatDto
 import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.dto.TimerDto
 import bayern.kickner.ruinborn.shared.dto.TroopDto
@@ -68,10 +70,14 @@ import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.ReportKind
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.Role
+import bayern.kickner.ruinborn.shared.model.Stat
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.world.Tile
+import bayern.kickner.ruinborn.shared.world.WorldPlace
+import bayern.kickner.ruinborn.shared.world.WorldPlan
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
 
@@ -109,6 +115,13 @@ val ALLY_BASE = 44 to 41
 val ENEMY_BASE = 45 to 41
 val OWN_OUTPOST = 26 to 50
 val HORDE_OUTPOST = 74 to 50
+
+/** Ground of the painted map: a road, a ruined house of the city and a special place. */
+val ROAD_TILE = tile { x, y -> WorldPlan.at(x, y) == Tile.ROAD }
+val HOUSE_TILE = tile { x, y -> WorldPlan.at(x, y) == Tile.HOUSE && RULES.zoneOf(x, y) == 3 }
+val PLACE_TILE = WorldPlace.CAMP_SITE.let { it.x to it.y }
+
+private fun tile(wanted: (Int, Int) -> Boolean) = (0 until WorldPlan.size).flatMap { x -> (0 until WorldPlan.size).map { y -> x to y } }.first { (x, y) -> wanted(x, y) }
 
 /** Building a farm on R1 and training infantry, running for another hour. */
 const val BUILD_TIMER = 71L
@@ -221,7 +234,7 @@ private fun world(hq: Int, stock: Long, troops: Int, items: Int, name: String, o
     )
     fun participant(id: Long, who: String) = RallyParticipantDto(id, who, 90 + id, stacks.sumOf { it.count }, MarchState.WAITING, NOW)
     fun rally(id: Long, leader: Long, who: String) = RallyDto(id, 5, leader, who, 2, MapObjectKind.BASE, other, 15, 42, 41, NOW + HOUR, RallyState.WAITING, listOf(participant(leader, who)))
-    fun profile(id: Long, who: String) = PlayerProfileDto(id, who, 5, tag, alliance, power, hq, Cosmetic.SKIN_DEFAULT, Cosmetic.FRAME_DEFAULT, power, Pos(44, 41), NOW)
+    fun profile(id: Long, who: String) = PlayerProfileDto(id, who, 5, tag, alliance, power, hq, Cosmetic.SKIN_DEFAULT, Cosmetic.FRAME_DEFAULT, power, Pos(44, 41), NOW, Stat.entries.map { StatDto(it, power, power) })
     fun ranking(kind: String) = RankingDto(kind, (1..3).map { RankingEntryDto(98 + it, it.toLong(), other, power, tag) }, RankingEntryDto(100, ME, name, power, tag))
     val invites = listOf(InviteDto("RUIN-WWWW-WWWW", "Notiz", 100, 99, NOW + HOUR, players = listOf(name, other)), InviteDto("RUIN-ALT", revoked = true, active = false))
     val admin = AdminDto(
@@ -251,7 +264,7 @@ private fun world(hq: Int, stock: Long, troops: Int, items: Int, name: String, o
         "/api/players/$ALLY" to json(PlayerProfileDto.serializer(), profile(ALLY, other)),
         "/api/players/$ENEMY" to json(PlayerProfileDto.serializer(), profile(ENEMY, other)),
     ) + reports.associate { "/api/reports/${it.id}" to json(ReportDto.serializer(), it) } +
-        listOf("player-power", "alliance-power", "zombies").associate { "/api/rankings/$it" to json(RankingDto.serializer(), ranking(it)) }
+        RankingGroup.entries.flatMap { g -> g.lists.flatMap { listOf(it, "$it-week") } }.associate { "/api/rankings/$it" to json(RankingDto.serializer(), ranking(it)) }
     val state = GameState(
         loggedIn = true, connected = true, player = player, map = MapData(objects = objects.associateBy { it.id }), balance = BalanceCodec.default, rules = RULES,
         chat = mapOf("world" to chat), notices = listOf("Heute Abend gibt es eine kurze Wartung"),

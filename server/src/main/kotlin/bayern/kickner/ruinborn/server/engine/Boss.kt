@@ -20,6 +20,7 @@ import bayern.kickner.ruinborn.shared.dto.BossResult
 import bayern.kickner.ruinborn.shared.dto.ItemCount
 import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.model.AchievementKind
+import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.RallyState
@@ -67,6 +68,10 @@ fun bossDto(b: BossRow): BossDto = BossDto(
 fun bossGoneAt(target: MapObjectRow, arriveAt: Long): Boolean =
     target.kind == MapObjectKind.BOSS && arriveAt >= (currentBoss()?.endsAt ?: 0)
 
+/** The boss is a matter for alliances. One player alone is enough for one (E-128). */
+fun Ctx.bossProblem(pid: Long): ResultFailure? =
+    if (allianceIdOf(pid) == null) fail(ErrorCode.NOT_IN_ALLIANCE, "Den Boss kann nur angreifen, wer in einer Allianz ist.") else null
+
 // ---------------------------------------------------------------- Time and place
 
 /** At the daily reset: decides whether and when the boss comes today, and tells everybody. */
@@ -110,15 +115,16 @@ private fun Ctx.bossDays(monday: LocalDate): Set<Int> {
 
 private const val BOSS_WEEK_KEY = "boss_week"
 
-/** A free tile of its zone, if possible without a base or an outpost beside it. With [near] the free one closest to that place. */
-private fun Ctx.bossTile(near: Pair<Int, Int>? = null): Pair<Int, Int>? {
-    val objects = MapObjectT.selectAll().map { it.toMapObject() }
-    val taken = objects.map { it.x to it.y }.toHashSet()
-    val free = zoneTiles().getValue(balance.boss.zone).filter { it !in taken }
-    if (near != null) return free.minByOrNull { (x, y) -> rules.distance(near.first, near.second, x, y) }
-    val built = objects.filter { it.kind == MapObjectKind.BASE || it.kind == MapObjectKind.OUTPOST }.map { it.x to it.y }.toHashSet()
-    val quiet = free.filter { (x, y) -> (-1..1).none { dx -> (-1..1).any { dy -> (x + dx to y + dy) in built } } }
-    return quiet.ifEmpty { free }.randomOrNull(random)
+/**
+ * Open land in its zone where it stands alone. With [near] the closest place to where it was announced: everybody waits there, so it may get
+ * a little tight. The same goes for a crowded zone. Without any open land every free tile will do.
+ */
+private fun Ctx.bossTile(near: Spot? = null): Spot? {
+    val ground = Ground(mapObjects())
+    val zone = rules.zoneTiles.getValue(balance.boss.zone)
+    val alone = if (near == null) zone.filter { (x, y) -> ground.fits(MapObjectKind.BOSS, x, y) } else emptyList()
+    val free = alone.ifEmpty { zone.filter { (x, y) -> ground.bossHasRoom(x, y) } }.ifEmpty { zone.filter { (x, y) -> ground.isTaken(x, y).not() } }
+    return if (near == null) free.randomOrNull(random) else free.minByOrNull { (x, y) -> rules.distance(near.first, near.second, x, y) }
 }
 
 /** The boss appears. If the server was off for longer than its hour, it does not come at all. */
@@ -126,7 +132,7 @@ fun Ctx.onBossStart() {
     val plan = currentBoss() ?: return
     val from = game.clock.now()
     val model = if (from - plan.startsAt > bossDurationMs) null else strongestMarch()
-    val tile = (plan.x to plan.y).takeIf { (x, y) -> mapObjectAt(x, y) == null } ?: bossTile(near = plan.x to plan.y)
+    val tile = bossTile(near = plan.x to plan.y)
     if (model == null || tile == null) return removeBoss()
     val share = balance.boss.minShare + (balance.boss.maxShare - balance.boss.minShare) * random.nextDouble()
     val stats = rules.mirrorOf(model.stacks, share)
@@ -197,7 +203,7 @@ private class March(val troops: List<TroopCount>, val stacks: List<CombatStack>)
  */
 private fun Ctx.strongestMarch(): March? = activePlayers().flatMap { pid ->
     settle(pid)
-    val own = (troops(pid).map { TroopCount(it.type, it.tier, it.home + it.wounded) } + marchesOf(pid).flatMap { it.troops }).normalized()
+    val own = (troops(pid).map { TroopCount(it.type, it.tier, it.home + it.wounded) } + marchesOf(pid).flatMap { it.troops } + upgrading(pid)).normalized()
     val bonuses = playerBonuses(pid)
     (heroes(pid).map { it.hero } + null).map { hero ->
         val army = strongestArmy(own, marchSizeOf(pid, hero))
@@ -265,7 +271,7 @@ private fun Ctx.shareLastHit(powers: List<Long>): List<List<ItemCount>> {
     val books = balance.items.heroBooks
     val small = books.minBy { it.value }
     val minutes = distributeByShare(all.filter { it.item.isSpeedup }.sumOf { balance.items.speedups.getValue(it.item) * it.count } / 60, powers)
-    val manuals = distributeByShare(all.filter { it.item.isHeroBook }.sumOf { books.getValue(it.item).toLong() * it.count } / small.value, powers)
+    val manuals = distributeByShare(all.filter { it.item.isHeroBook }.sumOf { books.getValue(it.item) * it.count } / small.value, powers)
     val whole = all.filter { it.item.isSpeedup.not() && it.item.isHeroBook.not() }.map { ItemCount(it.item, it.count) }
     return powers.indices.map { i ->
         rules.packSpeedups(minutes[i]).map { (item, n) -> ItemCount(item, n) } +
@@ -287,6 +293,7 @@ private fun Ctx.giveTrophy(winners: List<Long>) {
         BossTrophyT.insert { it[playerId] = pid }
         achievementEvent(pid, AchievementKind.BOSS_WINS)
     }
+    countBoss(winners)
     (before + winners).forEach { pid ->
         dirty(pid)
         changedObjects += listOfNotNull(baseOf(pid)?.id)

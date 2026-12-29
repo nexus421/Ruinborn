@@ -23,7 +23,7 @@ private val layoutJson = Json { ignoreUnknownKeys = true }
 
 /** All graphics, fonts, texts and the base layout. */
 class Assets : Disposable {
-    private val atlases = listOf("game", "ui").map { TextureAtlas(Gdx.files.internal("atlas/$it.atlas")) }
+    private val atlases = listOf("world", "game", "ui").map { TextureAtlas(Gdx.files.internal("atlas/$it.atlas")) }
     val sprites = GameSprites(atlases)
 
     /** Ground and buildings, loaded when they are needed. */

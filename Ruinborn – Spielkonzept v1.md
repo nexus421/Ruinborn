@@ -30,13 +30,13 @@ Ruinborn (Arbeitstitel) ist ein Aufbau- und Strategiespiel für Android nach dem
 | Wirtschaft | Nahrung, Holz, Stahl; Lagerhaus mit Plünderschutz |
 | Forschung | 15 Technologien mit je 50 Stufen |
 | Militär | 3 Truppentypen mit je 8 Stufen, Lazarett, 7 Helden |
-| Weltkarte | 100 × 100 Felder, 3 Zonen, Zombies, Zombie-Nester, Ressourcenfelder, 9 Außenposten, dreimal pro Woche ein Boss |
+| Weltkarte | 100 × 100 Felder, 3 Zonen, Zombies, Zombie-Nester, Ressourcenfelder, 9 Außenposten, 11 besondere Orte, dreimal pro Woche ein Boss |
 | PvP | Angriff, Aufklärung, Plündern, Schilde |
 | Allianzen | Ränge, Hilfe, Verstärkung, Sammelangriffe, Gebiete, Allianzchat, Allianzgeschenke |
 | Motivation | Tagesaufgaben, Erfolge als Tutorial, Ranglisten, Kosmetik |
 | Betrieb | Einladungscodes, Verwaltung in der App für Admins, tägliche Backups, Update-Hinweis in der App |
 
-**Bewusst nicht in v1:** Minispiele, Saisons und Events außer dem Boss, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch (Englisch geplant, wenn das Spiel auf 1.0 zugeht), Ausdauer- oder Energiesystem, Aufwertung von Truppen auf höhere Stufen.
+**Bewusst nicht in v1:** Minispiele, Saisons und Events außer dem Boss, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch (Englisch geplant, wenn das Spiel auf 1.0 zugeht), Ausdauer- oder Energiesystem.
 
 ## 2. Setting, Spielschleife und Grundregeln
 
@@ -189,7 +189,7 @@ Es gibt 15 Technologien mit je 50 Stufen, erforscht in einer einzigen Warteschla
 | 9 | Drill | +2 % Angriff und Verteidigung der Infanterie | +20 % |
 | 10 | Panzerung | +2 % Angriff und Verteidigung der Fahrzeuge | +20 % |
 | 11 | Ballistik | +2 % Angriff und Verteidigung der Schützen | +20 % |
-| 12 | Feldmedizin | +5 % Heiltempo, +5 % Lazarettkapazität | +50 %, +50 % |
+| 12 | Feldmedizin | Heilen 5 % billiger, +5 % Heiltempo, +5 % Lazarettkapazität | −50 %, +50 %, +50 % |
 | 13 | Ausbildungsmethodik | +3 % Ausbildungstempo | +30 % |
 | 14 | Marschordnung | +3 % Marschgröße | +30 % |
 | 15 | Zombiekunde | +3 % Angriff aller Einheiten gegen Zombies und Nester | +30 % |
@@ -235,12 +235,22 @@ Fahrzeuge tragen bewusst am wenigsten: Sie sind die schnellste Truppe mit den me
 
 - Ein Auftrag umfasst einen Typ, eine Stufe und eine Anzahl bis zur Auftragsgröße des Gebäudes.
 - Dauer = Anzahl × Ausbildungszeit pro Einheit, mit Tempo-Boni nach der globalen Formel.
-- Fertige Einheiten stehen sofort zu Hause bereit. Truppen können weder aufgewertet noch entlassen werden.
+- Fertige Einheiten stehen sofort zu Hause bereit. Truppen können nicht entlassen werden.
+
+**Aufwerten** (E-129)
+
+- Im Ausbildungsgebäude lassen sich Einheiten, die zu Hause sind, von jeder niedrigeren auf jede freigeschaltete höhere Stufe bringen. Der Auftrag nutzt dieselbe Warteschlange wie die Ausbildung und ist höchstens so groß wie dort.
+- Kosten und Zeit sind genau der Unterschied zwischen beiden Stufen. Es ist also egal, ob jemand gleich die hohe Stufe ausbildet oder erst die niedrige und sie später aufwertet.
+- Solange der Auftrag läuft, sind die Einheiten nicht zu Hause: Sie verteidigen nicht und marschieren nicht. Für die Macht und die Stärke des Bosses zählen sie weiter, mit ihrer alten Stufe.
+- Beim Abbrechen kommen sie in ihrer alten Stufe zurück, dazu die Hälfte der Kosten. Beschleuniger wirken wie bei der Ausbildung.
+- Aufgewertete Einheiten zählen für die Tagesaufgabe „Drill“, aber nicht noch einmal als ausgebildet.
 
 **Lazarett**
 
 - Verwundete Einheiten belegen Lazarettplatz, kämpfen nicht und können nicht getötet oder geplündert werden.
-- Heilen kostet 50 % der Ausbildungskosten und dauert 30 % der Ausbildungszeit. Der Spieler wählt eine beliebige Teilmenge.
+- Heilen kostet vor allem Zeit (E-125). Der Spieler wählt eine beliebige Teilmenge.
+  - **Kosten:** 35 % der Ausbildungskosten. Feldmedizin senkt sie um 5 % je Stufe, über Stufe 10 um ein Fünftel davon: Auf Stufe 10 kostet Heilen die Hälfte davon, auf Stufe 50 ein Zehntel.
+  - **Zeit:** 10 Sekunden je Einheit, egal welche Truppenstufe. Jede Stufe des Lazaretts über der ersten gibt 10 % Heiltempo, Feldmedizin 5 %, nach der globalen Formel. Ein ganz verlorener Marsch ist mit HQ 12 in rund 7 Stunden wieder gesund, mit HQ 60 in 12, mit HQ 100 in 15.
 - Wie Kampfverluste auf Lazarett und Tod verteilt werden, regelt Abschnitt 7.
 
 **Helden**
@@ -270,7 +280,7 @@ Die IDs in Klammern bleiben wie in Version 0.1, nur die Namen haben sich geände
 **Weitere Regeln**
 
 - Truppen haben keinen Unterhalt und keine Obergrenze. Begrenzt sind nur Auftragsgröße, Marschgröße und Lazarettplatz.
-- Der Erfolgszähler für ausgebildete Einheiten zählt bei Fertigstellung, der Zähler der Tagesaufgabe „Drill“ beim Auftragsstart.
+- Der Erfolgszähler für ausgebildete Einheiten zählt bei Fertigstellung, der Zähler der Tagesaufgabe „Drill“ beim Auftragsstart, auch beim Aufwerten.
 - Jeder Held der siegreichen Seite erhält die volle Erfahrung des Kampfes.
 - Auf Heldenstufe 100 gibt es keine Erfahrung mehr. Heldenhandbücher lassen sich dann nicht benutzen (Fehler `VALIDATION`).
 - Im Heldenfenster gibt man einem Helden je Sorte ein einzelnes Handbuch oder alle auf einmal. „Alle“ nimmt höchstens so viele, wie bis Stufe 100 fehlen.
@@ -287,20 +297,35 @@ Die Welt ist ein Raster aus 100 × 100 Feldern mit drei Zonen um das Zentrum: Au
 - Die ganze Karte ist für alle sichtbar, es gibt keinen Nebel.
 - Zone nach Distanz r zum Zentrum: Zone 3 (Kern) r ≤ 15, Zone 2 (Mitte) 15 < r ≤ 32, Zone 1 (Außen) r > 32.
 
+**Was wo stehen darf** (E-131, E-133)
+
+Straßen, Gebäude und besondere Orte sind mehr als Zierde: Was wie eine Straße aussieht, ist auch für den Server eine. Bild und Regeln kommen aus derselben Quelle, der Kachelplan (`shared/world/tiles.txt`) entsteht zusammen mit den Bildern.
+
+| Feld | Basis | Zombies, Nester | Ressourcenfelder | Boss |
+| --- | --- | --- | --- | --- |
+| offenes Land, Wald, Parks und Parkplätze der Stadt | ja | ja | ja | ja, mit 3 × 3 offenen Feldern |
+| Ruine in der Stadt oder hinter etwas Hohem versteckt | ja, die Ruine verschwindet, solange die Basis dort steht | nein | nein | nein |
+| Straße, Platz, Landebahn, Schienen | nein | ja, wenn man sie dort gut sieht | nein | nein |
+| besonderer Ort, Hof eines Außenpostens (3 × 3) | nein | nein | nein | nein |
+
+- Zombies, Nester, Felder und der Boss halten in alle acht Richtungen mindestens ein Feld Abstand zu allem anderen. So steht alles frei, und Antippen ist eindeutig. Basen brauchen nur ihr eigenes Feld, Allianzen stehen gern dicht beieinander.
+- Ein Umzug auf ein gesperrtes Feld wird mit dem Grund abgelehnt: „Auf einer Straße kann keine Basis stehen.“ oder „Hier steht das Flugzeugwrack.“ Die App weiß das vorher und sperrt den Knopf.
+- Der Server sperrt zusätzlich die 3 × 3 Felder um jeden Außenposten, den er wirklich hat. Wer eigene Orte oder eine andere Kartengröße einstellt, kann also weiterspielen, nur der gemalte Hof bleibt, wo er ist.
+
 **Kartenobjekte**
 
 | Objekt | Zone 1 | Zone 2 | Zone 3 |
 | --- | --- | --- | --- |
-| Zombiegruppe (Stufe, Zielanzahl) | 1–7, 300 | 6–18, 200 | 13–30, 160 |
+| Zombiegruppe (Stufe, Zielanzahl) | 1–7, 300 | 6–18, 200 | 13–30, 54 |
 | Zombie-Nest (Stufe, Zielanzahl) | keine | 1–3, 3 | 3–10, 8 |
-| Ressourcenfeld (Stufe, Zielanzahl) | 1–2, 150 | 2–3, 100 | 3–10, 60 |
+| Ressourcenfeld (Stufe, Zielanzahl) | 1–2, 150 | 2–3, 100 | 3–10, 30 |
 | Außenposten (Stufe, fest) | 1, 4 Stück | 2, 4 Stück | 3, 1 Stück |
 | Spielerbasis | Neuspawn nur hier | per Umzug ab HQ 8 | per Umzug ab HQ 14 |
 
 - Zombiegruppen und Ressourcenfelder füllt der Server alle 5 Minuten auf. Neue Nester kommen nur alle 4 Stunden, um 0, 4, 8, 12, 16 und 20 Uhr (Zeitzone des Servers): Sie sind knapp, und Allianzen können sich darauf vorbereiten und darum streiten (E-108).
 - Ein neues Objekt bekommt die Stufe, die in seiner Zone gerade am seltensten ist (bei Gleichstand Zufall). So bleiben immer auch schwache Zombies für Neue übrig. Der Typ eines Ressourcenfelds (Nahrung, Holz, Stahl) wird gleichverteilt gezogen.
-- Spawn-Job alle 5 Minuten Echtzeit: Je Zone und Objektart wird bis zur Zielanzahl aufgefüllt, auf zufälligen freien Feldern der Zone. Nach 50 erfolglosen Versuchen wird das Objekt übersprungen. Fehlt eine Stufe, wird sie auch in einer vollen Zone nachgeliefert.
-- Beim Tagesreset ziehen 20 % der Zombies, Nester und Felder an eine andere freie Stelle ihrer Zone (`spawn.nightlyMoveShare`). Ziele laufender Märsche und besammelte Felder bleiben stehen. Ohne diese Wanderung stünde nach etwa zwei Monaten alles außer Reichweite, wenn nur wenige Spieler auf dem Server sind.
+- Spawn-Job alle 5 Minuten Echtzeit: Je Zone und Objektart wird bis zur Zielanzahl aufgefüllt, auf zufälligen passenden Feldern der Zone. Der Server geht dafür alle Felder der Zone in zufälliger Reihenfolge durch, von innen nach außen und erst Ressourcenfelder, dann Nester, dann Zombies. So wird jede Zone voll, solange es Platz gibt. Fehlt eine Stufe, wird sie auch in einer vollen Zone nachgeliefert.
+- Beim Tagesreset ziehen 20 % der Zombies, Nester und Felder an eine andere freie Stelle ihrer Zone (`spawn.nightlyMoveShare`). Dazu zieht alles um, was inzwischen falsch steht, etwa neben einer neuen Basis. Ziele laufender Märsche und besammelte Felder bleiben stehen. Ohne diese Wanderung stünde nach etwa zwei Monaten alles außer Reichweite, wenn nur wenige Spieler auf dem Server sind.
 - Objekte verschwinden, wenn sie besiegt oder leer gesammelt sind. Ein Kampf, den der Angreifer verliert, lässt Zombies und Nester vollständig geheilt zurück. Nur beim Boss bleibt der Schaden.
 - Reste verschwinden von selbst: Ein Ressourcenfeld mit weniger als 30 % seines ursprünglichen Vorrats entfernt der Spawn-Job, wenn dort niemand sammelt und kein Marsch dorthin unterwegs ist. Im selben Lauf kommt ein neues Feld (`spawn.remnantShare`).
 - Ein Spieler darf Zombiegruppen bis zur Stufe (höchste eigene besiegte Stufe + 1) angreifen. Zu Beginn ist das Stufe 1.
@@ -315,7 +340,7 @@ Die Welt ist ein Raster aus 100 × 100 Feldern mit drei Zonen um das Zentrum: Au
 - Beschleuniger je Sieg: 1 min (50 %), 5 min (10 %), 60 min (0,5 %), jeder einzeln gewürfelt und unabhängig von der Stufe. Beschleuniger sollen das Warten nie ersetzen.
 - Umzugsgutschein: Ab HQ 20 mit 0,5 % Chance je Sieg.
 - Erster Sieg: Wer eine Stufe zum ersten Mal besiegt, bekommt zusätzlich einen Beschleuniger und ein Heldenhandbuch: 15 min und klein für Stufe 1 bis 9, 60 min und klein für 10 bis 19, 3 h und groß für 20 bis 26, 8 h und groß für 27 bis 30. Früher besiegte Stufen zählen nicht nachträglich.
-- Einschätzung: Vor einem Angriff auf Zombies zeigt der Client die Kampfkraft beider Seiten, die Spanne der eigenen Verluste und eine grobe Einschätzung in fünf Stufen (aussichtslos, im Nachteil, knapp, im Vorteil, überlegen). Er rechnet dafür mit denselben Formeln und dem ganzen Bereich des Kampfglücks. Das gilt auch für den direkten Angriff auf einen Außenposten der Zombies. Gegen Spieler gibt es bewusst keine Vorhersage, dort zählt der Aufklärungsbericht.
+- Einschätzung: Vor einem Angriff auf Zombies zeigt der Client die Kampfkraft beider Seiten, die Spanne der eigenen Verluste und eine grobe Einschätzung in fünf Stufen (aussichtslos, im Nachteil, knapp, im Vorteil, überlegen). „Überlegen“ heißt: höchstens 5 % der Armee müssen ins Lazarett. Er rechnet dafür mit denselben Formeln und dem ganzen Bereich des Kampfglücks. Das gilt auch für den direkten Angriff auf einen Außenposten der Zombies. Gegen Spieler gibt es bewusst keine Vorhersage, dort zählt der Aufklärungsbericht.
 - Lazarett: Vor jedem Angriff vergleicht der Client die möglichen Verluste mit den freien Plätzen im Lazarett, immer mit dem schlechtesten Fall. Reicht der Platz nicht, warnt er mit der Zahl der freien Plätze und der Einheiten, die sterben könnten. Ohne Vorhersage (Angriff auf Spieler, Beitritt zu einem Sammelangriff) zählt der ganze Marsch. Losschicken geht trotzdem.
 - Beispiel: Stufe 1 hat 60 Zombies, Stufe 20 hat 4.163 Zombies mit je Angriff 77, Verteidigung 69 und LP 775.
 
@@ -339,9 +364,9 @@ Die Welt ist ein Raster aus 100 × 100 Feldern mit drei Zonen um das Zentrum: Au
 
 - An drei zufälligen Tagen jeder Woche (Montag bis Sonntag) erscheint ein Boss, zu einer zufälligen Uhrzeit zwischen 15:00 und 20:00, für eine Stunde (Zeitzone des Servers, Echtzeit).
 - Der Tagesreset entscheidet, ob heute ein Boss kommt. Ab dann sehen alle Uhrzeit und Ort auf dem Hauptbildschirm und auf der Karte. Vorher ist beides nirgends zu erfahren, auch nicht die Wochentage.
-- Ort ist ein freies Feld in Zone 2, möglichst ohne Basis oder Außenposten daneben. Ist es belegt, wenn der Boss erscheint, nimmt er das nächste freie Feld.
+- Ort ist ein freies Feld in Zone 2 mit 3 × 3 offenen Feldern. Auf dem angekündigten Platz erscheint bis dahin nichts Neues. Zieht dort doch jemand hin, nimmt der Boss das nächste passende Feld.
 - **Stärke:** Er ist ein Spiegelbild des stärksten Marsches auf dem Server: die besten Truppen, die ein Spieler besitzt, so viele wie in einen Marsch passen, mit Forschung und dem besten Helden dafür. Truppen zu Hause, unterwegs und im Lazarett zählen. Seine Anzahl liegt zufällig zwischen 90 % und 110 % dieses Marsches. Es zählen nur Spieler, die in den letzten 7 Tagen aktiv waren. Gibt es keinen mit Truppen, fällt der Boss aus. Die Stärke steht fest, sobald er erscheint.
-- **Kampf:** Jeder darf angreifen, einzeln oder im Sammelangriff, so oft und mit so vielen Märschen er will. Gekämpft wird in der Reihenfolge der Ankunft. Der Boss heilt nicht, der nächste Marsch trifft auf das, was übrig ist. Ein Angriff beendet keinen Schutz. Er fällt, sobald er keine Einheiten mehr hat, auch wenn der letzte Angreifer mit ihm fällt.
+- **Kampf:** Angreifen darf, wer in einer Allianz ist (E-128), einzeln oder im Sammelangriff, so oft und mit so vielen Märschen er will. Gekämpft wird in der Reihenfolge der Ankunft. Der Boss heilt nicht, der nächste Marsch trifft auf das, was übrig ist. Ein Angriff beendet keinen Schutz. Er fällt, sobald er keine Einheiten mehr hat, auch wenn der letzte Angreifer mit ihm fällt.
 - Alle sehen, wie viel vom Boss übrig ist und wie lange er noch bleibt. Das Fenster des Bosses sagt, wie stark der beste eigene Marsch ihn schwächt und mit welchem Helden, der Marsch-Dialog sagt es für den gewählten Marsch. Beides folgt dem Boss, auch wenn inzwischen andere angreifen. Ist das Ziel eines Marsches weg, sagt der Marsch-Dialog das und schickt nichts mehr los.
 - Ein Marsch oder Sammelangriff, der zu spät ankäme, lässt sich nicht starten. Ist der Boss bei der Ankunft weg, kehrt der Marsch ohne Verluste um.
 - **Beute für Schaden**, sofort nach jedem Kampf, auch wenn der Boss überlebt. Der Anteil ist die Zahl der besiegten Einheiten geteilt durch seine Anzahl am Anfang. Zusammen gibt es Vorratskisten und Heldenerfahrung wie von 10 Zombiegruppen der höchsten Stufe, die ein aktiver Spieler besiegt hat, dazu Beschleuniger für zusammen 10 Stunden in möglichst großen Stücken (60, 15, 5 und 1 min).
@@ -371,14 +396,28 @@ Neun feste Außenposten geben einer Allianz ein eigenes Gebiet. Regeln zum Einne
 | 2 | 8 Felder rundherum | +15 % | +15 % | 3 | 5 |
 | 3 | 10 Felder rundherum | +20 % | +15 % | 5 | 8 |
 
-- Steht an einem Ort schon etwas, wenn der Außenposten angelegt wird, rückt er auf das nächste freie Feld. Er wandert nachts nicht.
+- Jeder Außenposten hat einen Hof von 3 × 3 Feldern mit Zufahrt, auf dem sonst nichts stehen kann. Tippen auf irgendeines davon meint den Außenposten. Er steht immer an seinem Ort: Steht dort beim Anlegen schon eine Basis, zieht sie kostenlos auf das nächste passende Feld. Er wandert nachts nicht.
+- Solange Zombies ihn halten, ist er eine Ruine. Nimmt ihn eine Allianz ein, ist derselbe Ort wieder in Betrieb, mit Autos auf dem Parkplatz und einer Fahne: blau für die eigene Allianz, rot für andere (E-134).
 - Gebiet hat nur, wer den Außenposten hält. Mitglieder der Allianz sammeln auf Feldern darin schneller. Andere können dort weiter sammeln, kämpfen und wohnen bleiben, aber nicht hineinziehen.
 - Zu Beginn, nach einer verlorenen Horde und nach dem Aufgeben halten Zombies den Außenposten. Sie sind so stark wie ein Nest der Bedrohungsstufe.
 - Kein Bonus wirkt auf Angriff oder Verteidigung einzelner Spieler: Gebiete machen reicher und schneller, nicht unbesiegbar.
 
+**Besondere Orte** (E-135)
+
+Elf Orte erzählen, was hier geschah. Sie haben keine Wirkung, niemand kann sie besetzen, und keine Basis kann dort stehen. Sie helfen, einander zu sagen, wo etwas ist („beim Riesenrad“). Von Nahem steht ihr Name dabei, ein Tippen zeigt einen Satz zu ihrer Geschichte.
+
+| Ort | Mitte | Ort | Mitte |
+| --- | --- | --- | --- |
+| Flugzeugwrack | (13, 62) | Windpark | (68, 88) |
+| Rummelplatz | (88, 42) | Militärsperre | (48, 88) |
+| Gestrandetes Schiff | (39, 13) | Tagebaubagger | (9, 80) |
+| Entgleister Zug | (66, 10) | Radioteleskop | (91, 78) |
+| Eingestürzte Brücke | (28, 32) | Campingplatz am See | (34, 92) |
+| Verlassenes Dorf | (12, 9) | | |
+
 **Umzug**
 
-- Mit dem Item Umzugsgutschein zieht die Basis sofort auf ein frei gewähltes, leeres Feld.
+- Mit dem Item Umzugsgutschein zieht die Basis sofort auf ein frei gewähltes, leeres Feld, auf dem eine Basis stehen darf („Was wo stehen darf“).
 - Erlaubte Zonen: Zone 1 immer, Zone 2 ab HQ 8, Zone 3 ab HQ 14.
 - Ein Umzug ist nur möglich, wenn kein eigener Marsch unterwegs ist und kein fremder Marsch auf dem Weg zur Basis ist. Eine Besatzung in einem Außenposten darf dort bleiben. Stationierte Verstärkungen kehren dabei zu ihren Besitzern zurück.
 - In das Gebiet einer anderen Allianz kann man nicht ziehen.
@@ -393,7 +432,7 @@ Jede Aktion auf der Karte ist ein Marsch mit fester Laufzeit. Kämpfe berechnet 
 
 | Art | Ziel | Zusammensetzung | Ablauf |
 | --- | --- | --- | --- |
-| Angriff | Zombiegruppe, Boss, Außenposten der Zombies, fremde Spielerbasis, fremder Sammelmarsch auf einem Feld | 1 Held + Truppen | Kampf, danach Rückweg; nach einem Sieg an einem Außenposten bleibt der Marsch als Besatzung |
+| Angriff | Zombiegruppe, Boss, Außenposten der Zombies, fremde Spielerbasis, fremder Sammelmarsch auf einem Feld | 1 Held + Truppen | Kampf, danach Rückweg; nach einem Sieg an einem Außenposten bleibt der Marsch als Besatzung, nach einem Sieg über einen Sammelmarsch sammelt er weiter |
 | Sammeln | Ressourcenfeld, auch wenn dort ein fremder Marsch sammelt | 1 Held + Truppen | kämpft wenn nötig um das Feld, sammelt bis Traglast voll oder Feld leer, danach Rückweg |
 | Aufklärung | fremde Spielerbasis | kein Held, keine Truppen; kostet 500 Nahrung; Tempo 4 s pro Feld | Bericht, danach Rückweg |
 | Verstärkung | Basis eines Allianzmitglieds | 1 Held + Truppen | bleibt stationiert bis zum Rückruf |
@@ -440,6 +479,9 @@ T = \left\lceil \frac{d \cdot s}{(1 + B_{Marsch}) \cdot g} \right\rceil
   - Siegt der Sammler, sammelt er weiter. Verwundete und Tote tragen nichts mehr. Hat er schon so viel, wie die Überlebenden tragen, kehrt er heim.
   - Kein Kampf, sondern Umkehr mit Begründung im Bericht: eigener Marsch oder Marsch der eigenen Allianz, Angriffsgrenze (Abschnitt 8) oder der ankommende Spieler ist selbst geschützt. Sammeln beendet nie den eigenen Schutz. Ist beim Start schon klar, dass es keinen Kampf geben darf, lehnt der Server den Marsch ab.
   - Der Sammler wird gewarnt wie vor jedem Angriff.
+- **Gezielter Angriff auf einen Sammelmarsch** (E-127): Der Sieger übernimmt die Ladung und sammelt weiter, genau wie nach einem Kampf um das Feld. Er kehrt heim, wenn er voll ist, wenn das Feld leer ist oder wenn er dort nicht sammeln darf, etwa weil ihm die Maschinen fehlen. Findet ein Angriff das Feld frei vor, sammelt er dort, statt leer umzukehren.
+- Ein Sammelmarsch lässt sich auch angreifen, wenn sein Besitzer einen Schild hat. Der Schild schützt nur die Basis.
+- Die App hat an einem besetzten Feld nur einen Knopf: „Angreifen und sammeln“ schickt einen Sammelmarsch. Nur wo der umkehren würde, steht stattdessen „Sammelmarsch angreifen“: unter eigenem Schutz, dann fragt sie vorher nach, oder ohne die nötigen Maschinen, dann bringt der Sieger nur die Beute heim.
 
 **Kampfalgorithmus**
 
@@ -472,6 +514,8 @@ S_{X \to Y} = n_X \cdot a_X \cdot \frac{n_Y h_Y}{\sum_{Z \in \text{Gegner}} n_Z 
 
 - Für jeden Besitzer kommen die Verluste ins eigene Lazarett, beginnend mit der höchsten Stufe (bei gleicher Stufe erst Infanterie, dann Fahrzeuge, dann Schützen), bis dessen freier Platz verbraucht ist. Der Rest stirbt.
 - Das gilt in jedem Kampf gleich: Zombies, Nester, PvP, für Angreifer, Verteidiger und Verstärkungen. Verwundete Angreifer liegen sofort im Lazarett.
+- **Leicht verwundet, nur gegen Zombies** (E-126): Wer klar überlegen ist, füllt sein Lazarett nicht. Von den Verlusten einer Armee muss nur ein Teil ins Lazarett, nämlich Verlustanteil ÷ 30 %, höchstens alle. Bei 6 % Verlusten ist das ein Fünftel, ab 30 % sind es alle. Der Rest ist leicht verwundet und marschiert weiter. Gerechnet wird je Spieler und Kampf, gegen alle Arten von Zombies: Gruppen, Nester, Außenposten, Horden und den Boss. Der Bericht nennt die Leichtverwundeten.
+- Kämpfe zwischen Spielern kosten unverändert viele Einheiten.
 - Überlebende eines Angriffs laufen mit dem Rückweg heim.
 
 **Beute**
@@ -483,11 +527,11 @@ B_R = \min\left(P_R,\ \left\lfloor C \cdot \frac{P_R}{\sum P} \right\rfloor\righ
 ```
 
 - Ist die Summe aller P gleich 0, gibt es keine Beute. Die Beute wird beim Verteidiger sofort abgezogen und beim Angreifer bei der Heimkehr gutgeschrieben.
-- Siegt ein Angreifer gegen einen Sammelmarsch, erhält er dessen Ladung bis zur eigenen Traglast, der Rest verfällt. Der Verlierer kehrt mit seinen Überlebenden ohne Ladung heim. Nach einem gezielten Angriff besetzt der Sieger das Feld nicht, sondern kehrt ebenfalls heim. Wer zum Sammeln gekommen ist, sammelt weiter.
+- Siegt ein Angreifer gegen einen Sammelmarsch, erhält er dessen Ladung bis zur eigenen Traglast, der Rest verfällt. Der Verlierer kehrt mit seinen Überlebenden ohne Ladung heim, der Sieger sammelt weiter (siehe „Sammeln“).
 
 **Berichte**
 
-- Kampfbericht für beide Seiten: Zeitpunkt, Ort, Teilnehmer, Helden, je Stapel Anzahl vorher sowie verwundet, tot und überlebt, Rundenzahl, Kampfglück, Sieger, Beute, Heldenerfahrung, Drops, Belohnung für den ersten Sieg.
+- Kampfbericht für beide Seiten: Zeitpunkt, Ort, Teilnehmer, Helden, je Stapel Anzahl vorher sowie verwundet, tot und überlebt, dazu die Zahl der Leichtverwundeten, Rundenzahl, Kampfglück, Sieger, Beute, Heldenerfahrung, Drops, Belohnung für den ersten Sieg.
 - Aufklärungsbericht: Bestand und plünderbare Menge je Ressource, Truppen zu Hause je Typ und Stufe, Mauerstufe, Gesamtzahl stationierter Verstärkungen, Verteidigungsheld mit Stufe. Das Ziel erhält den Bericht „Du wurdest von X aufgeklärt“.
 - Startet ein Angriff, Sammelangriff oder eine Aufklärung gegen eine Basis oder einen Sammelmarsch, sieht der Betroffene sofort Angreifer, Marschart und Ankunftszeit, aber keine Truppendetails.
 - Kämpfe sieht man: Der Server meldet jeden Kampf an alle. Die Karte zeigt rund 4 Sekunden lang kämpfende Figuren am Ziel, eine angegriffene Basis pulsiert rot, auch in der eigenen Basisansicht. Berechnet ist der Kampf da schon.
@@ -594,6 +638,7 @@ Die Boni gelten für alle Mitglieder wie Forschungsboni (addiert). Vor jeder Än
 - Beute gegen eine Basis wird nach dem Anteil der Traglast jedes Teilnehmers an der Gesamttraglast verteilt, abgerundet.
 - Die Beute eines Nests ist ein gemeinsamer Topf und wird nach geschickter Kampfkraft geteilt (Abschnitt 6).
 - Beim Boss werden Beute und Siegbonus ebenso geteilt, die 8 Stunden und die Handbücher dafür in kleinere Stücke zerlegt. Der Umzugsgutschein geht an den, der die meiste Kampfkraft geschickt hat. Trophäe und Rahmen bekommt jeder, der mindestens ein Viertel der stärksten Armee im Sammelangriff geschickt hat.
+- Wer die Allianz verlässt, bevor sein Angriff auf den Boss ankommt, kehrt ohne Kampf um (E-128).
 - Verschwindet der Boss, bevor der Sammelangriff startet, oder käme er zu spät an, wird er abgesagt, und alle bekommen ihre Truppen zurück.
 - Ein Spieler kann an mehreren Sammelangriffen gleichzeitig teilnehmen, solange er freie Helden hat.
 
@@ -646,7 +691,7 @@ Beschleuniger, Kisten und Handbücher lassen sich in beliebiger Anzahl auf einma
 | --- | --- | --- |
 | Zombiejagd | 5 Zombiegruppen besiegen | 2 × Beschleuniger 15 min |
 | Bauherr | 1 Bau- oder Ausbauauftrag starten | 1 Vorratskiste Nahrung |
-| Drill | 200 Einheiten in Ausbildung geben | 1 × Beschleuniger 60 min |
+| Drill | 200 Einheiten ausbilden oder aufwerten | 1 × Beschleuniger 60 min |
 | Sammler | 20.000 Ressourcen von Feldern heimbringen | 1 Vorratskiste Holz |
 | Kamerad | 5 Allianzhilfen oder Spenden leisten, auch gemischt | 1 Heldenhandbuch klein |
 | Tagesbonus | 4 der 5 Aufgaben abgeholt | 1 × Beschleuniger 3 h und 1 Vorratskiste Stahl |
@@ -674,17 +719,17 @@ Dazu kommen an diesen Stufen:
 | 3 | 2 × Beschleuniger 15 min |
 | 5 | Friedensschild 8 h |
 | 10 | Basis-Skin „Wellblech“, Beschleuniger 8 h, Umzugsgutschein |
-| 15 | Basis-Skin „Festung“, Friedensschild 7 Tage, Umzugsgutschein |
+| 15 | Basis-Skin „Alte Burg“, Friedensschild 7 Tage, Umzugsgutschein |
 | 20 | Basis-Skin „Zitadelle“, Friedensschild 7 Tage |
-| 30 | Basis-Skin „Bergwerk“, 2 × Beschleuniger 8 h |
+| 30 | Basis-Skin „Zeche“, 2 × Beschleuniger 8 h |
 | 40 | Profilrahmen „Stahlkranz“, 2 × Beschleuniger 8 h |
-| **50** | Held Artemis, Basis-Skin „Smaragd“, Friedensschild 7 Tage, 4 × Beschleuniger 8 h, 10 × Heldenhandbuch groß |
+| **50** | Held Artemis, Basis-Skin „Kraftwerk“, Friedensschild 7 Tage, 4 × Beschleuniger 8 h, 10 × Heldenhandbuch groß |
 | 60 | Profilrahmen „Glut“, 3 × Beschleuniger 8 h |
-| 70 | Basis-Skin „Frost“, 4 × Beschleuniger 8 h |
+| 70 | Basis-Skin „Raketenbasis“, 4 × Beschleuniger 8 h |
 | **75** | Held Hermes, Friedensschild 7 Tage, 6 × Beschleuniger 8 h, 15 × Heldenhandbuch groß |
 | 80 | Profilrahmen „Sturm“, 4 × Beschleuniger 8 h |
-| 90 | Basis-Skin „Obsidian“, 5 × Beschleuniger 8 h |
-| **100** | Held Zeus, Basis-Skin „Krone“, 2 × Friedensschild 7 Tage, 10 × Beschleuniger 8 h, 20 × Heldenhandbuch groß |
+| 90 | Basis-Skin „Forschungszentrum“, 5 × Beschleuniger 8 h |
+| **100** | Held Zeus, Basis-Skin „Fusionsfestung“, 2 × Friedensschild 7 Tage, 10 × Beschleuniger 8 h, 20 × Heldenhandbuch groß |
 
 **Erfolge**
 
@@ -734,13 +779,27 @@ Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt a
 
 **Kosmetik**
 
-- Basis-Skins geben der eigenen Basis auf der Karte und der Mauer in der Basisansicht einen Farbton. Form und Größe zeigen immer den Ausbau (Abschnitt 12): Standard (`SKIN_DEFAULT`), Wellblech (`SKIN_TIN`), Festung (`SKIN_FORT`), Zitadelle (`SKIN_CITADEL`), Bergwerk (`SKIN_MINE`), Smaragd (`SKIN_EMERALD`), Frost (`SKIN_FROST`), Obsidian (`SKIN_OBSIDIAN`), Krone (`SKIN_CROWN`).
+- Basis-Skins sind Festungen mit eigenem Entwurf (E-137). Je höher das HQ, desto moderner die Technik:
+
+| HQ | ID | Festung | Aussehen |
+| --- | --- | --- | --- |
+| – | `SKIN_DEFAULT` | Standard | wächst mit dem HQ in acht Schritten (Abschnitt 12) |
+| 10 | `SKIN_TIN` | Wellblech | Blech, Container, Bretter |
+| 15 | `SKIN_FORT` | Alte Burg | Bruchstein, Zinnen, runde Türme mit Schieferdach |
+| 20 | `SKIN_CITADEL` | Zitadelle | Wälle aus Ziegel mit Gras, Bastionen mit Kanonen |
+| 30 | `SKIN_MINE` | Zeche | Backstein und Stahl, Förderturm |
+| 50 | `SKIN_EMERALD` | Kraftwerk | Betonplatten, Kühltürme, Flutlicht |
+| 70 | `SKIN_FROST` | Raketenbasis | helle Paneele, Radarkuppeln, Rakete auf dem Startplatz |
+| 90 | `SKIN_OBSIDIAN` | Forschungszentrum | Glas, Solardach, Windräder, begrünte Mauer |
+| 100 | `SKIN_CROWN` | Fusionsfestung | schräge Panzerung mit kaltem Licht, Reaktorring |
+
+- Eine Festung ersetzt das Bild der Basis auf der Karte und in der eigenen Basis Mauer, Türme, Tor und Hauptquartier. Alle anderen Gebäude bleiben. Sie sieht auf jeder HQ-Stufe gleich aus, die Stufe steht am Schild. Farbtöne gibt es nicht mehr. Das Profil zeigt das Bild der Festung.
 - Profilrahmen umrahmen das Spielerbild in Chat, Profil und Rangliste: Standard (`FRAME_DEFAULT`), Bollwerk (`FRAME_BULWARK`), Nestjäger (`FRAME_NEST`), Seuchenbrecher (`FRAME_PLAGUE`), Legende (`FRAME_LEGEND`), Stahlkranz (`FRAME_STEEL`), Glut (`FRAME_EMBER`), Sturm (`FRAME_STORM`), Schlächter (`FRAME_SLAYER`), Seuchenherr (`FRAME_WARLORD`), Endzeit (`FRAME_DOOM`), Kolosstöter (`FRAME_COLOSSUS`).
 - Kosmetik hat keine Spielwerte und ist im Profil jederzeit wechselbar.
 
 ## 11. Chat, Berichte, Ranglisten und Moderation
 
-Es gibt einen Weltchat und einen Allianzchat, Berichte als Postfach, drei Ranglisten und Admin-Befehle direkt im Chat. Privatnachrichten gibt es in v1 nicht.
+Es gibt einen Weltchat und einen Allianzchat, Berichte als Postfach, Ranglisten für Spieler und Allianzen und Admin-Befehle direkt im Chat. Privatnachrichten gibt es in v1 nicht.
 
 **Chat**
 
@@ -757,11 +816,19 @@ Es gibt einen Weltchat und einen Allianzchat, Berichte als Postfach, drei Rangli
 
 **Ranglisten**
 
-| Rangliste | Wert |
-| --- | --- |
-| Spielermacht | Summe der Kampfkraft aller eigenen Einheiten außer Verwundeten, + 50 je Gebäudestufe, + 100 je Forschungsstufe, + 200 je Heldenstufe |
-| Allianzmacht | Summe der Spielermacht aller Mitglieder |
-| Zombiejäger | Anzahl insgesamt besiegter Zombiegruppen |
+| Rangliste | Wert | Für |
+| --- | --- | --- |
+| Macht | Summe der Kampfkraft aller eigenen Einheiten außer Verwundeten, + 50 je Gebäudestufe, + 100 je Forschungsstufe, + 200 je Heldenstufe; bei Allianzen die Summe aller Mitglieder | Spieler, Allianzen |
+| Kills | Einheiten anderer Spieler, die in einem Kampf ausfallen, verwundet oder tot, als Angreifer wie als Verteidiger | Spieler, Allianzen |
+| Beute | Rohstoffe, die anderen Spielern abgenommen wurden, aus Basen und von Sammelmärschen | Spieler |
+| Zombies | besiegte Zombiegruppen | Spieler |
+| Bosse | letzter Schlag: jeder, der die Trophäe bekommt, für die Allianz einmal | Spieler, Allianzen |
+| Meine Allianz (Retter) | Ehrenabzeichen für Hilfe und Spenden | nur Mitglieder der eigenen Allianz untereinander |
+
+- Jede Rangliste außer der Macht gibt es für diese Woche (Montag bis Sonntag, Zeitzone des Servers) und insgesamt. Belohnungen gibt es nicht.
+- Kämpfen mehrere zusammen, werden besiegte Einheiten nach geschickter Kampfkraft geteilt. Eine Allianz bekommt, was ihre Mitglieder schaffen, solange sie dazugehören. Wer die Allianz verlässt, beginnt bei „Meine Allianz“ wieder bei null.
+- Dieselben Zahlen stehen im Profil, ohne „Retter“. In den neuen Listen steht nur, wer mehr als null hat.
+- Beim Update auf 0.4.0 zählt der Server Kills und Beute einmal aus den Kampfberichten der letzten 30 Tage nach. Allianzen beginnen bei null (E-130).
 
 Ranglisten zeigen die Top 100 und die eigene Position. Der Server berechnet sie bei jedem Abruf, bei 50 Spielern ist das trivial.
 
@@ -821,6 +888,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Tippflächen sind mindestens 80 Einheiten hoch (rund 46 dp).
 - Der Inhalt eines Dialogs ist nie breiter als der Dialog, auch nicht mit den größten Zahlen und längsten Namen. Lange Texte brechen um.
 - Zahlen ab 10.000 stehen gekürzt mit höchstens einer Stelle nach dem Komma: 12,3k für Tausend, 10,7M für Millionen.
+- Ausbildungsgebäude haben zwei Reiter, Ausbilden und Aufwerten. Ranglisten haben die Gruppen Spieler, Allianzen und Meine Allianz und einen Schalter für die Woche.
 - Truppenwerte erscheinen als Balken mit Marken der anderen beiden Truppentypen, dazu „Stark gegen“ und „Anfällig für“.
 - Die Spielhilfe hat drei Reiter: So geht’s, Was wann (aus den echten Spielwerten erzeugt, mit der eigenen Position) und Kampf (Konter, Kampfglück, Masse, Traglast).
 
@@ -862,19 +930,19 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 **MapScreen**
 
 - Isometrische Ansicht mit Zoom 0,5 bis 3,0; Wischen verschiebt, zwei Finger zoomen (`GestureDetector`). Gezeichnet wird nur, was sichtbar ist.
-- Durchgehende Landschaft statt sichtbarem Raster: außen Wiesen, Äcker und Wald, dann totes Land mit Kratern, in der Mitte die brennende Ruinenstadt, dazu Straßen und ein trockenes Flussbett. Das ist reine Zierde: Sie sperrt kein Feld und weicht jedem Objekt. Das angetippte Feld leuchtet.
-- Farben für Basen und Märsche: eigene grün, Allianz blau, fremd rot. Gehaltene Gebiete haben eine gestrichelte Grenze in dieser Farbe. Außenposten zeigen ein Gebäude passend zum Bonus.
-- Jede Basis zeigt ihre Ausbaustufe, dazu HQ-Stufe, Kürzel und Name. Ein Schild ist als blaue Kuppel zu sehen, Offline-Schilde zusätzlich mit „Zz“.
-- Zombies zeigen ihre Stufe. Die Farbe sagt, wie schwer sie für die eigenen Truppen sind: grün leicht, gelb knapp, orange und rot zu stark. Alle fünf Stufen sehen die Gruppen anders aus, immer größer und böser: Schlurfer, Beißer, Gepanzerte, Schläger, Mutanten, Albträume. Der Boss ist fast so groß wie eine Basis und zeigt Reststärke und Restzeit. Felder zeigen nur Symbol und Stufe. Antippen lässt sich alles an der ganzen sichtbaren Figur und am Schild darunter, vorn stehende Figuren gehen vor.
+- Durchgehende Landschaft statt sichtbarem Raster: außen Wiesen, Äcker und Wald, dann totes Land mit Kratern, dazu Straßen und ein trockenes Flussbett. In der Mitte liegt eine Großstadt, die sich die Natur zurückholt: Straßenraster, zwei Boulevards, 15 Arten von Ruinen, Parks und Parkplätze (E-132). Was wo stehen darf, sagt Abschnitt 6. Bäume und Ruinen weichen einer Basis. Das angetippte Ziel bekommt einen weißen Ring.
+- Farben für Basen und Märsche: eigene grün, Allianz blau, fremd rot. Gehaltene Gebiete haben eine gestrichelte Grenze in dieser Farbe. Außenposten zeigen ein Gelände passend zum Bonus, als Ruine oder in Betrieb.
+- Jede Basis zeigt ihre Festung oder als „Standard“ ihre Ausbaustufe, dazu HQ-Stufe, Kürzel und Name. Ein Schild ist als blaue Kuppel zu sehen, Offline-Schilde zusätzlich mit „Zz“.
+- Zombies, Nester und Felder haben ein Schild mit ihrer Stufe, das flach vor ihnen auf dem Boden liegt, und einen Ring in derselben Farbe um die Füße (E-136). Bei Zombies sagt die Farbe, wie schwer sie für die eigenen Truppen sind: grün leicht, gelb knapp, orange und rot zu stark. Alle fünf Stufen sehen die Gruppen anders aus, immer größer und böser: Schlurfer, Beißer, Gepanzerte, Schläger, Mutanten, Albträume. Der Boss ist fast so groß wie eine Basis und zeigt Reststärke und Restzeit. Nester sind rot, freie Felder grau, besetzte in der Farbe des Sammlers. Antippen lässt sich alles an der ganzen sichtbaren Figur und am Schild davor, vorn stehende Figuren gehen vor.
 - Märsche sind eine Linie mit laufenden Pfeilen in Laufrichtung, eigene zusätzlich mit Restzeit. Die Position wird linear aus Start- und Ankunftszeit berechnet.
-- Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Aufklären, Verstärken, Sammelangriff starten, Besatzung schicken, Außenposten aufgeben, Hierher umziehen. Bei Außenposten nennt es Halter, Bonus, Besatzung, Kampfzeit und nächste Horde. Der Reiter „Gebiet“ im Allianzmenü listet alle Außenposten, Tippen springt auf die Karte. Ein Knopf zentriert die eigene Basis.
+- Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Angreifen und sammeln, Aufklären, Verstärken, Sammelangriff starten, Besatzung schicken, Außenposten aufgeben, Hierher umziehen. Bei Außenposten nennt es Halter, Bonus, Besatzung, Kampfzeit und nächste Horde. Der Reiter „Gebiet“ im Allianzmenü listet alle Außenposten, Tippen springt auf die Karte. Ein Knopf zentriert die eigene Basis.
 
 **Marsch-Dialog:** Auswahl eines freien Helden mit Stichwort, wofür er gut ist, darunter die genauen Boni des gewählten. Direkt unter den Helden stehen fest, ohne Scrollen, die Knöpfe „Empfehlung“ (gegen Zombies, Nester und Außenposten der Zombies: die kleinste Armee, mit der man „Überlegen“ ist, sonst die stärkste mit einem Hinweis), „Maximum“ (füllt mit höchster Stufe zuerst) und „Leeren“ (E-115). Dann ein Schieberegler je Typ und Stufe, Anzeige von Einheiten und Marschgröße, Kampfkraft beider Seiten, Traglast und Laufzeit. Bei Zombies kommen Einschätzung, Verluste und die Belohnung für den ersten Sieg dazu. Bei Spielern steht dort die Kampfkraft aus dem letzten eigenen Aufklärungsbericht mit seinem Alter oder ein Fragezeichen.
 
 **Grafik (Platzhalter)**
 
 - Alle Grafiken entstehen aus Code: Gebäude, Einheiten und Symbole rendert der Python-Generator `tools/sprites/` aus einfachen 3D-Modellen. Den Boden von Basis und Karte sowie Mauern, Türme und Kleinkram malt `./gradlew :tools:paintScenery`.
-- `./gradlew :tools:packTextures` packt die Einzelbilder mit dem TexturePacker aus gdx-tools in zwei Atlanten unter `assets/atlas/`: `game.atlas` für Karte und Einheiten, `ui.atlas` für die Oberfläche samt den kleinen Schriften. Gebäude liegen je Form einzeln unter `assets/building/`, Boden und Kleinkram unter `assets/base/` und `assets/world/`. Die App lädt davon nur, was sie braucht.
+- `./gradlew :tools:packTextures` packt die Einzelbilder mit dem TexturePacker aus gdx-tools in drei Atlanten unter `assets/atlas/`: `world.atlas` für alles, was auf der Karte still steht, `game.atlas` für alles, was sich bewegt, `ui.atlas` für die Oberfläche samt den kleinen Schriften. So zeichnet die Karte fast alles aus einem einzigen Bild. Gebäude liegen je Form einzeln unter `assets/building/`, Boden und Kleinkram unter `assets/base/` und `assets/world/`. Die App lädt davon nur, was sie braucht.
 - Schrift: Noto Sans (SIL Open Font License) als fertige Bitmap-Schriften in 16, 20 und 28 px, erzeugt in doppelter Anzeigegröße. `./gradlew :tools:generateFonts` erzeugt sie einmalig lokal mit FreeType und `BitmapFontWriter` aus gdx-tools, inklusive Umlauten, ß und €. Danach packt `packTextures` die kleinen Schriften in den Atlas der Oberfläche. Das Ergebnis liegt im Repository unter `assets/fonts/` und `assets/atlas/`, die App selbst enthält kein FreeType.
 - Der UI-Skin wird im Code definiert (ktx-style), ohne Skin-JSON.
 
@@ -1033,7 +1101,7 @@ Die Standardwerte stecken im Programm (`shared/balance/balance.json`). Die Datei
 
 ## 14. Datenmodell
 
-Die Datenbank ist eine einzelne SQLite-Datei mit 34 Tabellen. Verschachtelte Werte wie Truppenlisten liegen als JSON im Format der DTOs aus `shared`.
+Die Datenbank ist eine einzelne SQLite-Datei mit 38 Tabellen. Verschachtelte Werte wie Truppenlisten liegen als JSON im Format der DTOs aus `shared`.
 
 **Konventionen**
 
@@ -1050,7 +1118,7 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 34 Tabellen. Verschachtelte Wer
 | Tabelle | Spalten | Zweck |
 | --- | --- | --- |
 | `schema_version` | version | Migrationsstand |
-| `server_meta` | key (PK), value | Weltstart u. Ä. |
+| `server_meta` | key (PK), value | Weltstart, Stand des Kachelplans (`world_plan`) u. Ä. |
 | `account` | id, username (unique, nocase), pw\_hash (Format v1$salt$hash), role, created\_at, last\_login\_at, banned\_until, ban\_reason, muted\_until, invite\_code | Konten; `invite_code` ist der Code, mit dem das Konto entstanden ist |
 | `invite_code` | code (PK), note, max\_uses, uses, expires\_at, revoked, created\_at, created\_by | in der App erstellte Einladungscodes; ohne `max_uses` oder `expires_at` ohne Grenze |
 | `session` | token\_hash (PK), account\_id, created\_at, expires\_at | Sitzungen |
@@ -1073,6 +1141,8 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 34 Tabellen. Verschachtelte Wer
 | `outpost_lock` | site, alliance\_id, until; PK (site, alliance\_id) | Sperre nach dem Verlust an Zombies |
 | `boss` | id, starts\_at, ends\_at, x, y, object\_id, units, atk, def, hp, reward\_level | der angekündigte oder anwesende Boss, höchstens eine Zeile |
 | `boss_trophy` | player\_id (PK) | wer die Boss-Trophäe hat |
+| `player_stat` | player\_id, stat, total, week, in\_week; PK (player\_id, stat) | Zahlen für Ranglisten und Profil; `in_week` gilt nur in der Woche daneben. Die Summe der Zombiegruppen bleibt in `player.zombies_defeated` |
+| `alliance_stat` | alliance\_id, stat, total, week, in\_week; PK (alliance\_id, stat) | dasselbe für Allianzen |
 | `shop_purchase` | player\_id, item, week, count; PK (player\_id, item, week) | Wochenlimits im Shop |
 | `alliance_gift` | id, player\_id, level, created\_at, expires\_at, claimed | Allianzgeschenke |
 | `chat_message` | id, channel, sender\_id, text, created\_at, deleted | Chat |
@@ -1092,7 +1162,9 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 34 Tabellen. Verschachtelte Wer
 
 - Die Position einer Basis steht nur in `map_object` (`kind = BASE`, `player_id`).
 - `account.role`: `PLAYER`, `ADMIN`. `alliance_member.rank`: `LEADER`, `OFFICER`, `MEMBER`. `alliance.join_mode`: `OPEN`, `REQUEST`.
-- `timer.kind`: `BUILD`, `RESEARCH`, `TRAIN`, `HEAL`. `march.kind`: `ATTACK`, `GATHER`, `SCOUT`, `REINFORCE`, `RALLY`, `GARRISON`.
+- `timer.kind`: `BUILD`, `RESEARCH`, `TRAIN`, `HEAL`. Ein Auftrag zum Aufwerten ist ein `TRAIN` mit `fromTier` im `payload`.
+- `player_stat.stat`: `KILLS`, `PLUNDER`, `BOSSES`, `ZOMBIES`, `SUPPORT`; bei Allianzen nur `KILLS` und `BOSSES`.
+- `march.kind`: `ATTACK`, `GATHER`, `SCOUT`, `REINFORCE`, `RALLY`, `GARRISON`.
 - `march.state`: `OUTBOUND`, `GATHERING`, `STATIONED`, `WAITING`, `RETURNING`, entsprechend UNTERWEGS, SAMMELT, STATIONIERT, WARTET, RÜCKWEG.
 - `rally.state`: `WAITING`, `MARCHING`, `DONE`, `CANCELLED`. `report.kind`: `BATTLE`, `SCOUT`, `GATHER`, `SYSTEM`. `map_object.res_type`: `FOOD`, `WOOD`, `STEEL`.
 - `chat_message.channel`: `world` oder `alliance:<id>`. Der API-Pfad `alliance` meint immer die eigene Allianz.
@@ -1131,6 +1203,7 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `POST /api/demolish` | `{plot}`: Ressourcengebäude abreißen |
 | `POST /api/research` | `{tech}` |
 | `POST /api/train` | `{building, tier, count}` |
+| `POST /api/upgrade` | `{building, fromTier, tier, count}`: Truppen aufwerten |
 | `POST /api/heal` | `{units: [{type, tier, count}]}` |
 | `POST /api/timers/{id}/speedup` | `{item, count}` |
 | `POST /api/timers/{id}/cancel` | abbrechen, 50 % Erstattung |
@@ -1172,8 +1245,8 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `DELETE /api/reports/{id}` | Bericht löschen |
 | `POST /api/daily/{task}/claim` | Tagesaufgabe abholen |
 | `POST /api/achievements/{id}/claim` | Erfolg abholen |
-| `GET /api/rankings/{kind}` | `player-power`, `alliance-power`, `zombies` |
-| `GET /api/players/{id}` | öffentliches Profil |
+| `GET /api/rankings/{kind}` | `player-power`, `alliance-power`, `kills`, `plunder`, `bosses`, `zombies`, `support` (nur eigene Allianz), `alliance-kills`, `alliance-bosses`; alle außer der Macht auch mit `-week` für die laufende Woche |
+| `GET /api/players/{id}` | öffentliches Profil mit Festung und Statistik |
 | `POST /api/cosmetics/equip` | `{skin?, frame?}` |
 | `POST /api/hq-gift/seen` | Geschenkfenster gesehen |
 | `GET /api/admin` | nur Admin: Einladungscodes, Spielerliste, offene Meldungen |
@@ -1226,7 +1299,7 @@ Jede WebSocket-Nachricht ist ein JSON-Objekt mit `type` und den Feldern der Tabe
 
 - Der Client sendet seinen `versionCode`. Liegt er unter `minClientVersion`, antwortet der Server mit 426 und der Client zeigt den Update-Dialog.
 - Liegt er unter `latestClientVersion`, zeigt der Client nach dem Login einen Hinweis mit Download-Link (Android: APK vom Server, Desktop: Release-Seite). Ohne Eintrag in `config.json` ist `latestClientVersion` der `versionCode` des laufenden Servers.
-- Der Server kennt zusätzlich eine eingebaute Mindestversion, es gilt der höhere Wert. Version 0.2.0 verlangt Apps ab 0.2.0, weil alte Apps die neuen Helden nicht lesen können, Version 0.5.0 aus demselben Grund wegen des Bosses Apps ab 0.5.0. Apps vor 0.2.0 zeigen den Update-Dialog nur am Anmeldebildschirm, deshalb bekommen sie auf `/api/state` 401 statt 426 und landen dort. Ist umgekehrt der Server älter als die App, sagt die App das und bietet „Erneut versuchen“ an.
+- Der Server kennt zusätzlich eine eingebaute Mindestversion, es gilt der höhere Wert. Version 0.2.0 verlangt Apps ab 0.2.0, weil alte Apps die neuen Helden nicht lesen können, Version 0.4.0 aus demselben Grund wegen des Bosses Apps ab 0.4.0. Apps vor 0.2.0 zeigen den Update-Dialog nur am Anmeldebildschirm, deshalb bekommen sie auf `/api/state` 401 statt 426 und landen dort. Ist umgekehrt der Server älter als die App, sagt die App das und bietet „Erneut versuchen“ an.
 - `minClientVersion` wird nur angehoben, wenn sich DTOs inkompatibel ändern. Neue Felder in DTOs sind immer optional mit Standardwert, der Client ignoriert unbekannte Felder.
 
 ## 16. Betrieb
@@ -1439,6 +1512,9 @@ GitHub Actions führt bei jedem Push `./gradlew build` auf `ubuntu-latest` mit A
 | Angriff auf eine Basis ohne Truppen und ohne plünderbare Ressourcen | Sieg ohne Kampf, Beute 0, keine Division durch 0 | shared-Test |
 | Spieler verlässt die Allianz mit wartendem Sammelangriff-Marsch und stationierter Verstärkung | beide Märsche kehren heim, offene Geschenke verfallen | Servertest |
 | Boss verschwindet, während Märsche unterwegs sind oder ein Sammelangriff wartet | Märsche kehren ohne Verluste um, der Sammelangriff wird abgesagt | Servertest |
+| Eine alte Welt bekommt den Kachelplan, Basen stehen auf Straßen, Märsche sind unterwegs | alles Falsche zieht einmal um, Märsche folgen ihrem Ziel und behalten ihre Zeit | `ArrangeWorldTest` |
+| Aufwerten wird abgebrochen, während weitere Einheiten derselben Stufe ausgebildet wurden | die Einheiten kommen in der alten Stufe zurück, keine geht verloren, keine entsteht | `UpgradeTest` mit zufälliger Folge |
+| Etwas wird falsch übereinander gezeichnet, oder eine Mauer hat ein Loch | fällt beim Bauen auf, für alle Ausbaustufen, Festungen und die ganze Karte | `BasePictureTest`, `WorldPictureTest` |
 | Klogger auf Android | nur `logToCustom` wird konfiguriert, keine anderen Ziele wie Loki | manuell auf dem Gerät |
 
 ## 18. Meilensteine
@@ -1473,7 +1549,8 @@ Jede Frage, die beim Konzept offen war, ist hier entschieden und begründet.
 | Truppenunterhalt | keiner | KISS; Ressourcen begrenzen die Armee bereits über die Kosten |
 | Zufall im Kampf | ±5 % Schaden je Seite (E-63) | nur bei fast gleich starken Armeen offen, sonst entscheidet die Kampfkraft |
 | Heldenerwerb | feste Freischaltung über HQ | kein Glücksspiel |
-| Truppen aufwerten oder entlassen | nicht möglich | weniger Sonderfälle |
+| Truppen entlassen | nicht möglich | weniger Sonderfälle |
+| Truppen aufwerten | ja, für den Unterschied in Kosten und Zeit (E-129) | sonst stehen alte Truppen für immer nutzlos herum |
 | Gebäude während des Ausbaus | voll nutzbar, mit alter Stufe | weniger Sonderfälle |
 | Abbrechen von Timern | 50 % Erstattung | verhindert das Verstecken von Ressourcen vor Plünderung |
 | Kampfverluste | Lazarett bis voll, Rest tot, überall gleich | eine einzige Regel |
@@ -1702,3 +1779,18 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 6, 10, 14 | 30 statt 50 Zombiestufen. Stufe 1 bis 20 bleiben, 21 bis 30 ersetzen 21 bis 50 (E-122, ändert E-50). |
 | 12 | Sechs Arten von Zombiegruppen, alle fünf Stufen eine neue (E-123). |
 | 1, 6, 7, 9, 10, 13, 14, 15 | Dreimal pro Woche ein Boss auf der Karte, der seinen Schaden behält, mit Beute für alle und einer Trophäe für den letzten Schlag (E-124). |
+
+**Änderungen vom 29.12.2026: Lebendige Welt, Festungen, Statistiken, Heilen und Aufwerten** (E-125 bis E-137)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 4, 5 | Heilen kostet 35 % statt 50 % und vor allem Zeit: 10 Sekunden je Einheit, schneller mit jeder Lazarettstufe. Feldmedizin senkt die Kosten (E-125). |
+| 6, 7 | Wer Zombies klar überlegen ist, hat vor allem Leichtverwundete, die weitermarschieren. „Überlegen“ heißt höchstens 5 % im Lazarett (E-126). |
+| 7 | Nach einem gezielten Angriff auf einen Sammelmarsch übernimmt der Sieger die Ladung und sammelt weiter, dazu ein gemeinsamer Knopf (E-127, ergänzt E-120). |
+| 6, 9 | Den Boss greift nur an, wer in einer Allianz ist, allein genügt (E-128, ändert E-124). |
+| 5, 15 | Truppen lassen sich aufwerten (E-129). |
+| 11, 14, 15 | Ranglisten für Kills, Beute, Bosse, Zombies und Hilfe, je Woche und insgesamt, auch im Profil (E-130). |
+| 6 | Straßen, Ruinen, Höfe und besondere Orte gelten auch für die Regeln, alles steht frei. In Zone 3 stehen 54 statt 160 Zombiegruppen und 30 statt 60 Felder (E-131, E-133). |
+| 12 | Eine große Ruinenstadt in der Mitte (E-132), Außenposten als Ruine oder in Betrieb (E-134), elf besondere Orte (E-135), Schilder flach auf dem Boden (E-136). |
+| 10, 12 | Acht Festungen mit eigenem Entwurf statt Farbtönen (E-137). |
+| 15 | Die nächste veröffentlichte Version ist 0.4.0. Was hier vorher 0.4.0 und 0.5.0 hieß, war nie veröffentlicht und gehört dazu. |

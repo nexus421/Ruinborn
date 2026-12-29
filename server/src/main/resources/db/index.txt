@@ -3,3 +3,4 @@ V002__invites_and_gifts.sql
 V003__emergency_recall.sql
 V004__help_badges.sql
 V005__zombie_levels_and_boss.sql
+V006__statistics.sql

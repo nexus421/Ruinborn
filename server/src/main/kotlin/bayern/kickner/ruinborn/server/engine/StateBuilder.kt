@@ -31,7 +31,7 @@ fun Ctx.powerOf(pid: Long): Long {
     val bLevels = buildings(pid).values.sumOf { it.level }
     val rLevels = researchLevels(pid).values.sum()
     val hLevels = heroes(pid).sumOf { it.level }
-    return rules.playerPower(home + marching, bLevels, rLevels, hLevels)
+    return rules.playerPower(home + marching + upgrading(pid), bLevels, rLevels, hLevels)
 }
 
 /** March size of a player: rally point + march formation + the hero who leads the march. */
@@ -85,6 +85,7 @@ fun Ctx.playerState(pid: Long): PlayerState {
                 helpRequested = t.helpMax > 0, helpCount = t.helpCount, helpMax = t.helpMax,
                 plot = t.payload.plot, buildingType = t.payload.type, level = t.payload.level, tech = t.payload.tech,
                 unitType = t.payload.unitType, tier = t.payload.tier, count = t.payload.count, units = t.payload.units, cost = t.cost,
+                fromTier = t.payload.fromTier,
             )
         },
         research = Tech.entries.map { ResearchDto(it, research[it] ?: 0) },

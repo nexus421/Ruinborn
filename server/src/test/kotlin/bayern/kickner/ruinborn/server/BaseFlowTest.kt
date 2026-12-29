@@ -238,13 +238,13 @@ class BaseFlowTest {
     }
 
     @Test
-    fun healingCostsHalfAndReturnsUnits() {
+    fun healingCostsAThirdAndReturnsUnits() {
         val pid = w.register("max")
         w.run { changeTroops(pid, UnitType.INFANTRY, 1, -20, 20) }
         w.exec { heal(pid, HealRequest(listOf(TroopCount(UnitType.INFANTRY, 1, 20)))) }
-        assertEquals(2000L - 300, w.amount(pid, Resource.FOOD))
+        assertEquals(2000L - 210, w.amount(pid, Resource.FOOD))
         expectError(ErrorCode.QUEUE_FULL, w.tryExec { heal(pid, HealRequest(listOf(TroopCount(UnitType.INFANTRY, 1, 1)))) })
-        w.advance(60_000)
+        w.advance(200_000)
         val t = w.state(pid).troops.single()
         assertEquals(200, t.home)
         assertEquals(0, t.wounded)
@@ -260,7 +260,7 @@ class BaseFlowTest {
         assertEquals(without, w.state(pid).power)
         w.exec { heal(pid, HealRequest(listOf(TroopCount(UnitType.INFANTRY, 1, 20)))) }
         assertEquals(without, w.state(pid).power, "während der Heilung")
-        w.advance(60_000)
+        w.advance(200_000)
         assertEquals(healthy, w.state(pid).power, "nach der Heilung")
     }
 

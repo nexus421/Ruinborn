@@ -27,19 +27,21 @@
 
 <p align="center">
   <img src="docs/images/camp.jpg" width="32%" alt="A new base: a camp with tents between trees">
-  <img src="docs/images/base.jpg" width="32%" alt="The same base at HQ level 46 with a large headquarters, factories and vehicles">
-  <img src="docs/images/map.jpg" width="32%" alt="World map with a player base, zombies, resource fields and an outpost">
+  <img src="docs/images/base.jpg" width="32%" alt="A base much later with the fortress Raketenbasis: a rocket on its launch pad, factories and vehicles">
+  <img src="docs/images/map.jpg" width="32%" alt="World map with player bases, zombies, resource fields and the ruined city">
 </p>
 
 ## Features
 
-- **Base:** Build up to HQ level 100. Your base starts as a camp and becomes a fortress in eight steps.
-- **Army:** Train infantry, vehicles and shooters in 8 tiers and lead them with 7 heroes.
+- **Base:** Build up to HQ level 100. Your base starts as a camp and becomes a fortress in eight steps. On the way you unlock eight
+  fortresses with their own design, from corrugated sheet to a fusion reactor.
+- **Army:** Train infantry, vehicles and shooters in 8 tiers, upgrade old troops and lead them with 7 heroes.
 - **Research:** Improve your base and army with 15 technologies.
-- **World map:** Fight zombies and nests, gather resources and attack other players.
+- **World map:** Fight zombies and nests, gather resources and attack other players around a ruined city.
 - **Alliances:** Help each other build, start rallies, reinforce your bases and chat.
-- **Boss:** Three times a week a boss appears for an hour. Beat it together or alone.
+- **Boss:** Three times a week a boss appears for an hour. Beat it with your alliance.
 - **Outposts:** Alliances fight over nine outposts in the evening and hold them against the weekly horde.
+- **Rankings:** Compare yourself and your alliance every week by more than power.
 
 It is inspired by a well-known mobile zombie strategy game.
 

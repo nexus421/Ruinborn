@@ -16,6 +16,7 @@ import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.Resource
+import bayern.kickner.ruinborn.shared.model.Stat
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -60,6 +61,7 @@ fun Ctx.battleZombie(m: MarchRow, target: MapObjectRow): Boolean {
             it[zombiesDefeated] = defeated
         }
         addDaily(m.playerId, DailyTask.ZOMBIE_HUNT, 1)
+        addStat(m.playerId, Stat.ZOMBIES, 1)
         achievementValue(m.playerId, AchievementKind.ZOMBIE_WINS, defeated)
         achievementValue(m.playerId, AchievementKind.ZOMBIE_LEVEL, maxLevel.toLong())
         MapObjectT.deleteWhere { MapObjectT.id eq target.id }
@@ -124,6 +126,7 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
         distributeCost(totalLoot, loads).forEachIndexed { i, share ->
             val m = attackMarches[i]
             lootShares[m.id] = share
+            addStat(m.playerId, Stat.PLUNDER, share.total)
             MarchT.update({ MarchT.id eq m.id }) { it[cargo] = costToJson(march(m.id)!!.cargo + share) }
         }
         val xp = pvpXp(out.defenders)
@@ -131,7 +134,7 @@ fun Ctx.battleBase(attackMarches: List<MarchRow>, target: MapObjectRow, kind: Ma
         // Only a defeat that hurts counts, otherwise a friend with one soldier could give out shields (E-102).
         val minLoss = balance.protection.recoveryMinLoss
         val unitsLost = home.losses.values.sumOf { it.toLong() }
-        val unitsBefore = home.troops.sumOf { it.count.toLong() } + marchesOf(defPid).sumOf { it.units.toLong() }
+        val unitsBefore = home.troops.sumOf { it.count.toLong() } + marchesOf(defPid).sumOf { it.units.toLong() } + upgrading(defPid).sumOf { it.count.toLong() }
         val robbed = totalLoot.total > 0 && totalLoot.total >= plunderable.total * minLoss
         if (robbed || unitsLost > 0 && unitsLost >= unitsBefore * minLoss) registerDefenseLoss(defPid)
     } else {
@@ -181,8 +184,8 @@ fun Ctx.registerDefenseLoss(pid: Long) {
 // ---------------------------------------------------------------- Gathering marches
 
 /**
- * Attack on another player's gathering march. Marches on the map are never protected. Whoever attacked on purpose goes home afterwards, a
- * gathering march that wins stays and gathers on (E-120).
+ * Attack on another player's gathering march. Marches on the map are never protected. The winner stays and gathers on, whether it came to
+ * gather or to attack (E-120, E-127). It goes home if it is full, if the field is empty or if it lacks the machines for it.
  */
 fun Ctx.battleGatherer(m: MarchRow, field: MapObjectRow): Boolean {
     val g = field.occupiedBy?.let { march(it) } ?: return false
@@ -209,10 +212,10 @@ fun Ctx.battleGatherer(m: MarchRow, field: MapObjectRow): Boolean {
         val capacity = loadOf(march(m.id)!!)
         taken = Cost.of(field.resType!!, minOf(gatheredBefore, capacity))
         MarchT.update({ MarchT.id eq m.id }) { it[cargo] = costToJson(taken) }
+        addStat(m.playerId, Stat.PLUNDER, taken.total)
         startReturn(g.id, field.x.toDouble(), field.y.toDouble())
         awardXp(attacker, pvpXp(listOf(defender)))
-        val rest = mapObject(field.id)
-        if (m.kind == MarchKind.GATHER && rest != null && gatherRoom(march(m.id)!!) > 0) stays = startGathering(march(m.id)!!, rest)
+        stays = mapObject(field.id)?.let { gatherHere(march(m.id)!!, it) } ?: false
     } else {
         awardXp(defender, pvpXp(listOf(attacker)))
         val updated = march(g.id)!!

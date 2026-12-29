@@ -268,9 +268,20 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     fun trainTimeMs(type: UnitType, tier: Int, count: Int, trainSpeedBonus: Double = 0.0): Long =
         durationMs(unitStats(type, tier).trainSec * count, trainSpeedBonus)
 
-    /** Healing costs: 50 % of the training costs (rounded down per resource). */
-    fun healCost(units: List<TroopCount>): Cost {
-        val share = balance.hospital.healCostShare
+    /** An upgrade costs exactly what the higher tier costs more, so it never matters whether units were trained low first (E-129). */
+    fun upgradeCost(type: UnitType, from: Int, to: Int, count: Int): Cost {
+        val old = trainCost(type, from, count)
+        val new = trainCost(type, to, count)
+        return Cost(new.food - old.food, new.wood - old.wood, new.steel - old.steel)
+    }
+
+    /** The same for the time. */
+    fun upgradeTimeMs(type: UnitType, from: Int, to: Int, count: Int, trainSpeedBonus: Double = 0.0): Long =
+        durationMs((unitStats(type, to).trainSec - unitStats(type, from).trainSec) * count, trainSpeedBonus)
+
+    /** Healing costs: a share of the training costs, lowered by [costBonus] from research (rounded down per resource). */
+    fun healCost(units: List<TroopCount>, costBonus: Double = 0.0): Cost {
+        val share = balance.hospital.healCostShare * (1.0 - costBonus).coerceAtLeast(0.0)
         var total = Cost.ZERO
         units.forEach { u ->
             val c = trainCost(u.type, u.tier, u.count)
@@ -279,11 +290,19 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         return total
     }
 
-    /** Healing time: 30 % of the training time of all selected units, with healing speed bonus. */
-    fun healTimeMs(units: List<TroopCount>, healSpeedBonus: Double = 0.0): Long {
-        val sec = units.sumOf { unitStats(it.type, it.tier).trainSec * it.count } * balance.hospital.healTimeShare
-        return durationMs(sec, healSpeedBonus)
+    /** How much faster the hospital itself makes healing, 0.1 = 10 %. */
+    fun hospitalSpeed(level: Int): Double = balance.hospital.healSpeedPerLevel * (level - 1).coerceAtLeast(0)
+
+    /** Healing time: the same for every unit, the hospital itself and [healSpeedBonus] make it faster (E-125). */
+    fun healTimeMs(units: List<TroopCount>, hospitalLevel: Int = 1, healSpeedBonus: Double = 0.0): Long {
+        return durationMs(units.sumOf { it.count.toDouble() } * balance.hospital.healSecPerUnit, hospitalSpeed(hospitalLevel) + healSpeedBonus)
     }
+
+    /**
+     * Against zombies: which part of the lost units needs the hospital. The others are only lightly wounded and march on. Whoever is clearly
+     * superior hardly pays anything, from `combat.fullWoundsFrom` losses on everybody lies in the hospital (E-126).
+     */
+    fun hospitalShare(lost: Int, sent: Int): Double = if (sent <= 0) 1.0 else min(1.0, lost.toDouble() / sent / balance.combat.fullWoundsFrom)
 
     /**
      * Player power: combat power of all own units except wounded, plus a fixed value per building,
@@ -338,6 +357,12 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         val dx = (x1 - x2).toDouble()
         val dy = (y1 - y2).toDouble()
         return sqrt(dx * dx + dy * dy)
+    }
+
+    /** All tiles of each zone. Going through the whole map takes a moment, so it happens only once. */
+    val zoneTiles: Map<Int, List<Pair<Int, Int>>> by lazy {
+        val tiles = (0 until balance.map.width).flatMap { x -> (0 until balance.map.height).map { y -> x to y } }.groupBy { (x, y) -> zoneOf(x, y) }
+        (1..3).associateWith { tiles[it].orEmpty() }
     }
 
     /** Zone by distance r from the center: 3 (core), 2 (middle), 1 (outer). */

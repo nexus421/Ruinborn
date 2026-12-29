@@ -26,6 +26,10 @@ class Labels(private val assets: Assets) {
     private val left = TextureRegion(disc, DISC_EDGE, DISC_EDGE, DISC_R, DISC_R * 2)
     private val right = TextureRegion(disc, DISC_EDGE + DISC_R, DISC_EDGE, DISC_R, DISC_R * 2)
 
+    private val slab = sprites.shape("plate").keyFrames[0]
+    private val plateLeft = TextureRegion(slab, PLATE_X, PLATE_Y, PLATE_CORNER, PLATE_H)
+    private val plateRight = TextureRegion(slab, slab.regionWidth - PLATE_X - PLATE_CORNER, PLATE_Y, PLATE_CORNER, PLATE_H)
+
     private val shade = Color()
 
     var scale = 1f
@@ -55,6 +59,35 @@ class Labels(private val assets: Assets) {
         font.draw(batch, glyph, x - glyph.width / 2, y + glyph.height / 2)
         font.color = Color.WHITE
         font.data.setScale(Assets.FONT_SCALE)
+    }
+
+    /**
+     * Level plate that seems to lie on the ground in front of a figure: flat, wide and with small corners (E-136). [icon] stands before the
+     * text. All plates come before all [flatText], that saves many texture changes.
+     */
+    fun flat(batch: Batch, x: Float, y: Float, w: Float, line: Color) {
+        val h = FLAT_HEIGHT * scale
+        remember(x, y, w * scale, h)
+        slab(batch, x, y, w * scale + 4f * scale, h + 3.4f * scale, line)
+        slab(batch, x, y, w * scale, h, FLAT)
+    }
+
+    fun flatText(batch: Batch, x: Float, y: Float, text: String, color: Color = Color.WHITE) {
+        font.data.setScale(FLAT_TEXT * scale / EM * 1.12f * Assets.FONT_SCALE, FLAT_TEXT * scale / EM * 0.86f * Assets.FONT_SCALE)
+        font.color = color
+        glyph.setText(font, text)
+        font.draw(batch, glyph, x - glyph.width / 2, y + glyph.height / 2)
+        font.color = Color.WHITE
+        font.data.setScale(Assets.FONT_SCALE)
+    }
+
+    private fun slab(batch: Batch, x: Float, y: Float, w: Float, h: Float, color: Color) {
+        val edge = h * plateLeft.regionWidth / plateLeft.regionHeight
+        batch.color = color
+        batch.draw(plateLeft, x - w / 2, y - h / 2, edge, h)
+        batch.draw(white, x - w / 2 + edge, y - h / 2, w - 2 * edge, h)
+        batch.draw(plateRight, x + w / 2 - edge, y - h / 2, edge, h)
+        batch.color = Color.WHITE
     }
 
     private fun capsule(batch: Batch, x: Float, y: Float, w: Float, h: Float, color: Color) {
@@ -173,6 +206,15 @@ class Labels(private val assets: Assets) {
         /** Radius of the shape `disc` in pixels and its distance to the edge of the picture. */
         private const val DISC_R = 48
         private const val DISC_EDGE = 8
+
+        /** Where the shape `plate` lies in its picture, and the width of its rounded ends, in pixels. */
+        private const val PLATE_X = 4
+        private const val PLATE_Y = 30
+        private const val PLATE_H = 36
+        private const val PLATE_CORNER = 14
+        private const val FLAT_HEIGHT = 17f
+        private const val FLAT_TEXT = 18f
+        private val FLAT = Color(0.078f, 0.094f, 0.125f, 0.92f)
 
         val DARK = Color(0.075f, 0.09f, 0.12f, 1f)
         val DARK_RED = Color(0.17f, 0.10f, 0.095f, 1f)

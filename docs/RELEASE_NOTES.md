@@ -1,62 +1,12 @@
 # Release notes
 
-## 0.5.0
-
-A boss on the map, fights over resource fields and zombies that look as strong as they are. All progress is kept.
-
-**Update the server first, then the apps. Everybody has to update:** apps before 0.5.0 no longer work with the new server.
-
-**Update your server**
-
-Run this as root, in any directory:
-
-```bash
-curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
-```
-
-Check before you update: if your `/var/lib/ruinborn/balance.json` has own values under `zombies.late`, or zombie levels above 30, remove
-them. The new server does not start with them, and the update would go back to the old version.
-
-Do you use the automatic neighbours? Update them right after the server as described in `tools/player/NEIGHBOURS.md`. The old scripts cannot
-read the new zombie values and stop before they send marches.
-
-**The boss**
-
-- On three random days a week a boss appears between 15:00 and 20:00 and stays for an hour. From 4 o'clock in the morning on, the main screen
-  says when and where.
-- It is about as strong as the strongest march on the server and does not heal. Attack it alone or by rally, as often as you like.
-- Everybody gets loot for their damage, even if the boss survives. The last hit brings a bonus and the boss trophy: a skull beside your
-  base and 10 % building and gathering speed until the next boss is beaten.
-
-**Zombies**
-
-- 30 levels instead of 50. Levels 1 to 20 stay the same, level 30 is as strong as level 50 was. The levels you have reached are converted by
-  strength.
-- Every five levels the groups look different, bigger and meaner.
-
-**Resource fields**
-
-- Two gathering marches at the same field now fight for it. The winner takes the cargo and gathers on.
-- Nobody fights within an alliance, beyond the attack limit or while they are protected. Gathering never ends your own shield.
-- Fields with less than 30 % left disappear when nobody uses them, so new ones can grow.
-
-**Better to use**
-
-- Before every attack the march dialog says whether the hospital has enough room, and how many units could die if not.
-- The march dialog notices when its target is gone or somebody else has reached the field first.
-
-**Fixed**
-
-- A tap on the roof or the name of a base, a zombie or an outpost opens it, no longer the free tile behind or in front of it.
-- At night the light of a battle on the map goes out when the battle is over.
-- On Android the app could freeze at night when the phone took its graphics memory away in the background.
-
 ## 0.4.0
 
-Fairer fights, a march dialog that helps you choose, and safer updates and backups. All progress is kept.
+A world worth looking at, eight fortresses, a boss, troops you can upgrade, healing that takes time instead of resources, and rankings for more
+than power. All progress is kept.
 
-**Update the server first, then the apps.** The new app does not work with an older server. The app from 0.3.0 keeps working with the
-new server.
+**Update the server first, then the apps. Everybody has to update:** apps before 0.4.0 no longer work with the new server, and the new app does
+not work with an older one.
 
 **Update your server**
 
@@ -71,6 +21,71 @@ Check before you update:
 - Look into `/var/lib/ruinborn/backups`. A daily backup that is much smaller than the others, or that has a file ending in `-journal`
   beside it, is not complete. Delete both.
 - `bindHost` in `config.json` must be `127.0.0.1`, `::1`, `0.0.0.0` or `::`.
+- If your `/var/lib/ruinborn/balance.json` has own values under `zombies.late`, zombie levels above 30, `hospital.healTimeShare` or
+  `spawn.maxAttempts`, remove them. The new server does not start with them, and the update would go back to the old version.
+
+Do you use the automatic neighbours? Update them right after the server as described in `tools/player/NEIGHBOURS.md`. The old scripts cannot
+read the new zombie values and stop before they send marches.
+
+At the first start the world is put in order once: bases that would stand on a road or a special place move to the closest free tile for free and
+their owners get a message, and everything in the middle of the map is placed anew. Marches keep their target and their time.
+
+**The world**
+
+- The middle of the map is a ruined city that nature takes back: streets, boulevards, 15 kinds of ruins, parks and car parks.
+- Outposts are places of their own with a yard and a road. Held by zombies they are ruins, held by an alliance they are in use, with a flag
+  in blue for your own alliance and red for others.
+- Eleven special places to discover, from the plane wreck to the camp site at the lake. Tap them to read what happened there.
+- Everything stands free now, so a tap hits what you mean. In the middle there are fewer groups and fields at a time, new ones still
+  come every five minutes.
+- No base can stand on a road, a yard or a special place. Trees and ruins make room for a base as long as it stands there.
+- Levels lie flat on the ground in front of zombies, nests and fields, with a ring in the same colour around their feet.
+
+**Fortresses**
+
+- The base skins are eight designs of their own now: Wellblech (HQ 10), Alte Burg (15), Zitadelle (20), Zeche (30), Kraftwerk (50),
+  Raketenbasis (70), Forschungszentrum (90) and Fusionsfestung (100). Each has its own picture on the map and its own walls, towers, gate and
+  headquarters inside your base. Skins you already have become the new designs.
+
+**Healing**
+
+- Healing costs 35 % instead of 50 % of the training costs, and the research "Feldmedizin" lowers this by up to nine tenths.
+- Every unit takes 10 seconds, whatever its tier. The hospital gets 10 % faster with every level. For new players healing takes longer than
+  before, later it is many times faster.
+- Whoever is clearly stronger than the zombies hardly loses anybody: most units are only lightly wounded and march on. Fights between
+  players cost as many units as before.
+
+**Upgrading troops**
+
+- Barracks, factory and range have a new tab "Aufwerten". Turn old troops at home into any open higher tier and pay only the difference.
+
+**Rankings and profile**
+
+- Beaten units, loot, bosses and zombie groups for players, beaten units and bosses for alliances, each for this week and in total. Within your
+  alliance you see who helps the most.
+- The profile shows the fortress and all these numbers.
+
+**The boss**
+
+- On three random days a week a boss appears between 15:00 and 20:00 and stays for an hour. From 4 o'clock in the morning on, the main screen
+  says when and where.
+- It is about as strong as the strongest march on the server and does not heal. Everybody in an alliance can attack it, alone or by rally, as
+  often as they like.
+- Everybody gets loot for their damage, even if the boss survives. The last hit brings a bonus and the boss trophy: a skull beside your
+  base and 10 % building and gathering speed until the next boss is beaten.
+
+**Zombies**
+
+- 30 levels instead of 50. Levels 1 to 20 stay the same, level 30 is as strong as level 50 was. The levels you have reached are converted by
+  strength.
+- Every five levels the groups look different, bigger and meaner.
+
+**Resource fields**
+
+- Two gathering marches at the same field now fight for it. The winner takes the cargo and gathers on. The same goes for whoever attacks a
+  gathering march on purpose.
+- Nobody fights within an alliance, beyond the attack limit or while they are protected. Gathering never ends your own shield.
+- Fields with less than 30 % left disappear when nobody uses them, so new ones can grow.
 
 **Fairer**
 
@@ -87,6 +102,8 @@ Check before you update:
 
 - "Empfehlung" picks just enough troops for a safe win against zombies, nests and guarded outposts. The buttons stay in view below the
   heroes, and every hero says what it is good for.
+- Before every attack the march dialog says whether the hospital has enough room, and how many units could die if not. It also notices when its
+  target is gone or somebody else has reached the field first.
 - Emergency recall from HQ 10 on: all your attack and gathering marches are home within three seconds.
 - The hospital in the base shows the wounded and warns when it runs out of space.
 - Open all supply chests of one size at once.
@@ -98,9 +115,12 @@ Check before you update:
 
 **Fixed**
 
+- Towers of the base stand behind the wall and the wall ends in them, and the water tank stands on its legs.
 - Time in which the server is switched off no longer counts as absence. Before, a pause of more than 120 days deleted almost all accounts.
 - An interrupted backup no longer counts as a backup, and starting an update twice no longer destroys the way back.
+- A tap on the roof or the name of a base, a zombie or an outpost opens it, no longer the free tile behind or in front of it.
 - The stock in the app no longer stands still, and the hospital no longer gets stuck after healing.
+- On Android the app could freeze at night when the phone took its graphics memory away in the background.
 - Alliance tags such as SKY or RED are visible, and chat messages can no longer be coloured or hidden.
 - The leadership of an alliance only goes to players who are active.
 - Messages of deleted accounts no longer look like messages of the system.

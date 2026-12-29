@@ -80,6 +80,7 @@ class PlayerActionsTest {
         can(ApiClient::demolish, """POST /api/demolish {"plot":"R1"}""", { BuildingDialog(it, Plot.R1) }) { tap("Abreißen"); tap("Ja") }
         can(ApiClient::research, """POST /api/research {"tech":"METALLURGY"}""", ::ResearchDialog) { tapButton(near = "Metallurgie") }
         can(ApiClient::train, """POST /api/train {"building":"BARRACKS","tier":1,"count":#}""", { TrainDialog(it, BuildingType.BARRACKS) }) { tap("T1"); tap("# ausbilden"); tap("Ja") }
+        can(ApiClient::upgrade, """POST /api/upgrade {"building":"BARRACKS","fromTier":1,"tier":3,"count":#}""", { TrainDialog(it, BuildingType.BARRACKS) }) { tap("Aufwerten"); tap(dialog!!.texts().map { it.shown() }.single { "auf T3 aufwerten" in it }) }
         can(ApiClient::heal, """POST /api/heal {"units":[{"type":"INFANTRY","tier":1,"count":50},{"type":"VEHICLE","tier":1,"count":50},{"type":"SHOOTER","tier":1,"count":50}]}""", ::HospitalDialog) { tap("150 heilen") }
         // An hour and a minute are left, that takes five times a quarter of an hour.
         can(ApiClient::speedup, """POST /api/timers/71/speedup {"item":"SPEED_15M","count":1}""", { TimerActionDialog(it, BUILD_TIMER) }) { tap("1×", near = "Beschleuniger 15 min") }
@@ -107,7 +108,7 @@ class PlayerActionsTest {
         can(ApiClient::march, march("ATTACK", ENEMY_BASE), tile(ENEMY_BASE)) { tap("Angreifen"); tap("Maximum"); tap("Angreifen"); tap("Ja") }
         can(ApiClient::march, march("SCOUT", ENEMY_BASE, """"troops":[]"""), tile(ENEMY_BASE)) { tap("Aufklären"); tap("Aufklären"); tap("Ja") }
         can(ApiClient::march, march("GATHER", FIELD), tile(FIELD)) { tap("Sammeln"); tap("Maximum"); tap("Sammeln") }
-        can(ApiClient::march, march("GATHER", FIELD), tile(FIELD), normalWorld.contested()) { tap("Sammeln"); tap("Maximum"); tap("Sammeln") }
+        can(ApiClient::march, march("GATHER", FIELD), tile(FIELD), normalWorld.contested()) { tap("Angreifen und sammeln"); tap("Maximum"); tap("Sammeln") }
         can(ApiClient::march, march("ATTACK", BOSS), tile(BOSS), normalWorld.withBoss()) { tap("Angreifen"); tap("Maximum"); tap("Angreifen") }
         can(ApiClient::march, march("REINFORCE", ALLY_BASE), tile(ALLY_BASE)) { tap("Verstärken"); tap("Maximum"); tap("Verstärken") }
         can(ApiClient::march, march("GARRISON", OWN_OUTPOST), tile(OWN_OUTPOST)) { tap("Besatzung schicken"); tap("Maximum"); tap("Besatzung schicken") }
@@ -155,7 +156,7 @@ class PlayerActionsTest {
         can(ApiClient::deleteReport, "DELETE /api/reports/102", ::ReportsDialog) { tap("Aufklärung: Kim"); tap("Löschen") }
         can(ApiClient::claimDaily, "POST /api/daily/COMRADE/claim", { TasksDialog(it) }) { tap("Abholen", near = "Kamerad") }
         can(ApiClient::claimAchievement, "POST /api/achievements/FIRST_GATHER/claim", { TasksDialog(it) }) { tap("Erfolge (#)"); tap("Abholen", near = "Ressourcen von einem Feld holen") }
-        can(ApiClient::equip, """POST /api/cosmetics/equip {"skin":"SKIN_FORT"}""", { ProfileDialog(it, null) }) { tap("Anlegen", near = "Festung") }
+        can(ApiClient::equip, """POST /api/cosmetics/equip {"skin":"SKIN_FORT"}""", { ProfileDialog(it, null) }) { tap("Anlegen", near = "Alte Burg") }
         can(ApiClient::equip, """POST /api/cosmetics/equip {"frame":"FRAME_NEST"}""", { ProfileDialog(it, null) }) { tap("Anlegen", near = "Nestjäger") }
     }
 

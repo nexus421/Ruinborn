@@ -271,240 +271,6 @@
           "scale": 1
         }
       ]
-    },
-    {
-      "name": "outpost_food",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_food-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 136,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_wood",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_wood-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 133,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_steel",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_steel-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 149,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_heal",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_heal-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 170,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_build",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_build-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 142,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_research",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_research-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 163,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_train",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_train-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 174,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_march",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_march-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 127,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "outpost_capital",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/outpost_capital-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 256,
-          "h": 197,
-          "ax": 128,
-          "ay": 62,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "ruin_0",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/ruin_0-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 216,
-          "h": 221,
-          "ax": 108,
-          "ay": 50,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "ruin_1",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/ruin_1-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 216,
-          "h": 180,
-          "ax": 108,
-          "ay": 50,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "ruin_2",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/ruin_2-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 232,
-          "h": 281,
-          "ax": 116,
-          "ay": 50,
-          "scale": 1
-        }
-      ]
-    },
-    {
-      "name": "ruin_3",
-      "footprint": 2,
-      "looks": [
-        {
-          "level": 1,
-          "region": "building/ruin_3-1",
-          "frames": 1,
-          "duration": 1.0,
-          "loop": false,
-          "w": 216,
-          "h": 162,
-          "ax": 108,
-          "ay": 50,
-          "scale": 1
-        }
-      ]
     }
   ],
   "base": [
@@ -1393,6 +1159,1541 @@
       "scale": 2
     }
   ],
+  "city": [
+    {
+      "name": "slab_block_1",
+      "footprint": 2,
+      "small": false,
+      "region": "city/slab-block-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 304,
+      "h": 233,
+      "ax": 150,
+      "ay": 72,
+      "scale": 1.45
+    },
+    {
+      "name": "slab_block_2",
+      "footprint": 2,
+      "small": false,
+      "region": "city/slab-block-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 281,
+      "h": 211,
+      "ax": 150,
+      "ay": 68,
+      "scale": 1.45
+    },
+    {
+      "name": "office_tower_1",
+      "footprint": 2,
+      "small": false,
+      "region": "city/office-tower-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 281,
+      "h": 278,
+      "ax": 149,
+      "ay": 82,
+      "scale": 1.45
+    },
+    {
+      "name": "office_tower_2",
+      "footprint": 2,
+      "small": false,
+      "region": "city/office-tower-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 297,
+      "h": 311,
+      "ax": 165,
+      "ay": 78,
+      "scale": 1.45
+    },
+    {
+      "name": "old_town_1",
+      "footprint": 2,
+      "small": false,
+      "region": "city/old-town-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 315,
+      "h": 222,
+      "ax": 155,
+      "ay": 67,
+      "scale": 1.45
+    },
+    {
+      "name": "old_town_2",
+      "footprint": 2,
+      "small": false,
+      "region": "city/old-town-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 315,
+      "h": 211,
+      "ax": 155,
+      "ay": 56,
+      "scale": 1.45
+    },
+    {
+      "name": "old_town_3",
+      "footprint": 2,
+      "small": false,
+      "region": "city/old-town-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 315,
+      "h": 212,
+      "ax": 155,
+      "ay": 57,
+      "scale": 1.45
+    },
+    {
+      "name": "old_town_4",
+      "footprint": 2,
+      "small": false,
+      "region": "city/old-town-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 315,
+      "h": 202,
+      "ax": 155,
+      "ay": 47,
+      "scale": 1.45
+    },
+    {
+      "name": "supermarket_1",
+      "footprint": 2,
+      "small": false,
+      "region": "city/supermarket-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 303,
+      "h": 178,
+      "ax": 135,
+      "ay": 64,
+      "scale": 1.45
+    },
+    {
+      "name": "supermarket_2",
+      "footprint": 2,
+      "small": false,
+      "region": "city/supermarket-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 303,
+      "h": 178,
+      "ax": 135,
+      "ay": 64,
+      "scale": 1.45
+    },
+    {
+      "name": "church",
+      "footprint": 2,
+      "small": false,
+      "region": "city/church",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 252,
+      "h": 208,
+      "ax": 117,
+      "ay": 63,
+      "scale": 1.45
+    },
+    {
+      "name": "parking_garage",
+      "footprint": 2,
+      "small": false,
+      "region": "city/parking-garage",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 296,
+      "h": 206,
+      "ax": 144,
+      "ay": 76,
+      "scale": 1.45
+    },
+    {
+      "name": "gas_station",
+      "footprint": 2,
+      "small": false,
+      "region": "city/gas-station",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 235,
+      "h": 168,
+      "ax": 103,
+      "ay": 70,
+      "scale": 1.45
+    },
+    {
+      "name": "building_site",
+      "footprint": 2,
+      "small": false,
+      "region": "city/building-site",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 284,
+      "h": 227,
+      "ax": 127,
+      "ay": 51,
+      "scale": 1.45
+    },
+    {
+      "name": "debris_1",
+      "footprint": 2,
+      "small": false,
+      "region": "city/debris-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 227,
+      "h": 213,
+      "ax": 109,
+      "ay": 78,
+      "scale": 1.45
+    },
+    {
+      "name": "debris_2",
+      "footprint": 2,
+      "small": false,
+      "region": "city/debris-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 279,
+      "h": 190,
+      "ax": 130,
+      "ay": 62,
+      "scale": 1.45
+    },
+    {
+      "name": "debris_3",
+      "footprint": 2,
+      "small": false,
+      "region": "city/debris-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 251,
+      "h": 129,
+      "ax": 134,
+      "ay": 52,
+      "scale": 1.45
+    },
+    {
+      "name": "debris_4",
+      "footprint": 2,
+      "small": false,
+      "region": "city/debris-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 268,
+      "h": 153,
+      "ax": 116,
+      "ay": 73,
+      "scale": 1.45
+    },
+    {
+      "name": "debris_5",
+      "footprint": 2,
+      "small": false,
+      "region": "city/debris-5",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 234,
+      "h": 221,
+      "ax": 119,
+      "ay": 73,
+      "scale": 1.45
+    },
+    {
+      "name": "terraces_1",
+      "footprint": 2,
+      "small": false,
+      "region": "city/terraces-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 302,
+      "h": 188,
+      "ax": 142,
+      "ay": 69,
+      "scale": 1.45
+    },
+    {
+      "name": "terraces_2",
+      "footprint": 2,
+      "small": false,
+      "region": "city/terraces-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 302,
+      "h": 188,
+      "ax": 142,
+      "ay": 69,
+      "scale": 1.45
+    },
+    {
+      "name": "terraces_3",
+      "footprint": 2,
+      "small": false,
+      "region": "city/terraces-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 302,
+      "h": 188,
+      "ax": 142,
+      "ay": 69,
+      "scale": 1.45
+    },
+    {
+      "name": "terraces_4",
+      "footprint": 2,
+      "small": false,
+      "region": "city/terraces-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 302,
+      "h": 185,
+      "ax": 142,
+      "ay": 69,
+      "scale": 1.45
+    },
+    {
+      "name": "factory_1",
+      "footprint": 2,
+      "small": false,
+      "region": "city/factory-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 274,
+      "h": 196,
+      "ax": 121,
+      "ay": 75,
+      "scale": 1.45
+    },
+    {
+      "name": "factory_2",
+      "footprint": 2,
+      "small": false,
+      "region": "city/factory-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 274,
+      "h": 198,
+      "ax": 121,
+      "ay": 77,
+      "scale": 1.45
+    },
+    {
+      "name": "tv_tower",
+      "footprint": 2,
+      "small": false,
+      "region": "city/tv-tower",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 183,
+      "h": 356,
+      "ax": 111,
+      "ay": 70,
+      "scale": 1.45
+    },
+    {
+      "name": "cottage_1",
+      "footprint": 1,
+      "small": false,
+      "region": "city/cottage-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 125,
+      "h": 104,
+      "ax": 57,
+      "ay": 34,
+      "scale": 1.45
+    },
+    {
+      "name": "cottage_2",
+      "footprint": 1,
+      "small": false,
+      "region": "city/cottage-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 135,
+      "h": 114,
+      "ax": 63,
+      "ay": 38,
+      "scale": 1.45
+    },
+    {
+      "name": "cottage_3",
+      "footprint": 1,
+      "small": false,
+      "region": "city/cottage-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 142,
+      "h": 113,
+      "ax": 70,
+      "ay": 37,
+      "scale": 1.45
+    },
+    {
+      "name": "cottage_4",
+      "footprint": 1,
+      "small": false,
+      "region": "city/cottage-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 147,
+      "h": 108,
+      "ax": 79,
+      "ay": 38,
+      "scale": 1.45
+    },
+    {
+      "name": "cottage_5",
+      "footprint": 1,
+      "small": false,
+      "region": "city/cottage-5",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 135,
+      "h": 111,
+      "ax": 63,
+      "ay": 35,
+      "scale": 1.45
+    },
+    {
+      "name": "stadium",
+      "footprint": 4,
+      "small": false,
+      "region": "city/stadium",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 515,
+      "h": 392,
+      "ax": 257,
+      "ay": 149,
+      "scale": 1.45
+    },
+    {
+      "name": "city_tree",
+      "footprint": 1,
+      "small": true,
+      "region": "city/city-tree",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 66,
+      "h": 75,
+      "ax": 26,
+      "ay": 4,
+      "scale": 2
+    },
+    {
+      "name": "car_x_1",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 51,
+      "h": 36,
+      "ax": 25,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_x_2",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 35,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_x_3",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 47,
+      "h": 37,
+      "ax": 23,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_x_4",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 36,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_x_5",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-5",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 47,
+      "h": 35,
+      "ax": 23,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_x_6",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-6",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 36,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_x_7",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-7",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 48,
+      "h": 37,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_x_8",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-x-8",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 35,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_1",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 47,
+      "h": 37,
+      "ax": 23,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_2",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 36,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_3",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 51,
+      "h": 36,
+      "ax": 25,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_4",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 37,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_5",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-5",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 50,
+      "h": 36,
+      "ax": 25,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_6",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-6",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 37,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_7",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-7",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 36,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "car_y_8",
+      "footprint": 1,
+      "small": true,
+      "region": "city/car-y-8",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 48,
+      "h": 37,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_x_1",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-x-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 51,
+      "h": 33,
+      "ax": 25,
+      "ay": 9,
+      "scale": 2
+    },
+    {
+      "name": "left_x_2",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-x-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 51,
+      "h": 35,
+      "ax": 25,
+      "ay": 10,
+      "scale": 2
+    },
+    {
+      "name": "left_x_3",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-x-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 37,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_x_4",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-x-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 43,
+      "h": 37,
+      "ax": 21,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_x_5",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-x-5",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 51,
+      "h": 34,
+      "ax": 25,
+      "ay": 10,
+      "scale": 2
+    },
+    {
+      "name": "left_x_6",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-x-6",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 51,
+      "h": 36,
+      "ax": 25,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_x_7",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-x-7",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 48,
+      "h": 37,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_y_1",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-y-1",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 38,
+      "h": 36,
+      "ax": 19,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_y_2",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-y-2",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 45,
+      "h": 37,
+      "ax": 22,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_y_3",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-y-3",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 36,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_y_4",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-y-4",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 51,
+      "h": 35,
+      "ax": 25,
+      "ay": 10,
+      "scale": 2
+    },
+    {
+      "name": "left_y_5",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-y-5",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 39,
+      "h": 36,
+      "ax": 19,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_y_6",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-y-6",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 45,
+      "h": 37,
+      "ax": 22,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "left_y_7",
+      "footprint": 1,
+      "small": true,
+      "region": "city/left-y-7",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 49,
+      "h": 36,
+      "ax": 24,
+      "ay": 11,
+      "scale": 2
+    },
+    {
+      "name": "bus_x",
+      "footprint": 1,
+      "small": true,
+      "region": "city/bus-x",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 93,
+      "h": 79,
+      "ax": 43,
+      "ay": 23,
+      "scale": 2
+    },
+    {
+      "name": "bus_y",
+      "footprint": 1,
+      "small": true,
+      "region": "city/bus-y",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 107,
+      "h": 71,
+      "ax": 50,
+      "ay": 19,
+      "scale": 2
+    }
+  ],
+  "fortresses": [
+    {
+      "name": "tin",
+      "region": "fortress/tin",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 274,
+      "h": 192,
+      "ax": 137,
+      "ay": 69,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-tin-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 381,
+        "h": 423,
+        "ax": 204,
+        "ay": 120,
+        "scale": 1.75
+      },
+      "flag": [
+        96.2,
+        101.7
+      ],
+      "lamp": 76.2
+    },
+    {
+      "name": "castle",
+      "region": "fortress/castle",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 270,
+      "h": 221,
+      "ax": 135,
+      "ay": 68,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-castle-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 396,
+        "h": 569,
+        "ax": 230,
+        "ay": 79,
+        "scale": 1.75
+      },
+      "flag": [
+        -1.4,
+        270.3
+      ],
+      "lamp": 74.5
+    },
+    {
+      "name": "citadel",
+      "region": "fortress/citadel",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 244,
+      "h": 174,
+      "ax": 122,
+      "ay": 60,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-citadel-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 618,
+        "h": 456,
+        "ax": 309,
+        "ay": 156,
+        "scale": 1.75
+      },
+      "flag": [
+        -2.4,
+        160.8
+      ],
+      "lamp": 0.0
+    },
+    {
+      "name": "mine",
+      "region": "fortress/mine",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 262,
+      "h": 267,
+      "ax": 131,
+      "ay": 66,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-mine-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 456,
+        "h": 705,
+        "ax": 224,
+        "ay": 125,
+        "scale": 1.75
+      },
+      "flag": [
+        58.2,
+        63.6
+      ],
+      "lamp": 86.6
+    },
+    {
+      "name": "power_plant",
+      "region": "fortress/power-plant",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 270,
+      "h": 237,
+      "ax": 135,
+      "ay": 67,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-power-plant-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 440,
+        "h": 561,
+        "ax": 217,
+        "ay": 81,
+        "scale": 1.75
+      },
+      "flag": [
+        71.4,
+        61.8
+      ],
+      "lamp": 100.5
+    },
+    {
+      "name": "rocket_base",
+      "region": "fortress/rocket-base",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 264,
+      "h": 222,
+      "ax": 132,
+      "ay": 65,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-rocket-base-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 354,
+        "h": 586,
+        "ax": 211,
+        "ay": 118,
+        "scale": 1.75
+      },
+      "flag": [
+        77.4,
+        73.3
+      ],
+      "lamp": 83.1
+    },
+    {
+      "name": "research_center",
+      "region": "fortress/research-center",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 258,
+      "h": 185,
+      "ax": 129,
+      "ay": 65,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-research-center-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 464,
+        "h": 417,
+        "ax": 231,
+        "ay": 119,
+        "scale": 1.75
+      },
+      "flag": [
+        73.7,
+        61.3
+      ],
+      "lamp": 76.2
+    },
+    {
+      "name": "fusion_fortress",
+      "region": "fortress/fusion-fortress",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 272,
+      "h": 205,
+      "ax": 136,
+      "ay": 69,
+      "scale": 1,
+      "hq": {
+        "region": "building/fort-fusion-fortress-hq",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 360,
+        "h": 489,
+        "ax": 180,
+        "ay": 84,
+        "scale": 1.75
+      },
+      "flag": [
+        27.2,
+        221.7
+      ],
+      "lamp": 110.9
+    }
+  ],
+  "outposts": [
+    {
+      "name": "farm",
+      "ruin": {
+        "region": "building/outpost-farm-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 704,
+        "h": 427,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      },
+      "flag": [
+        0.0,
+        -21.6
+      ],
+      "held": {
+        "region": "building/outpost-farm-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 704,
+        "h": 427,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      }
+    },
+    {
+      "name": "timber_port",
+      "ruin": {
+        "region": "building/outpost-timber-port-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 414,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      },
+      "flag": [
+        0.0,
+        -21.6
+      ],
+      "held": {
+        "region": "building/outpost-timber-port-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 414,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      }
+    },
+    {
+      "name": "steel_works",
+      "ruin": {
+        "region": "building/outpost-steel-works-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 411,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      },
+      "flag": [
+        0.0,
+        -21.6
+      ],
+      "held": {
+        "region": "building/outpost-steel-works-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 477,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      }
+    },
+    {
+      "name": "field_hospital",
+      "ruin": {
+        "region": "building/outpost-field-hospital-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 431,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      },
+      "flag": [
+        0.0,
+        -21.6
+      ],
+      "held": {
+        "region": "building/outpost-field-hospital-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 437,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      }
+    },
+    {
+      "name": "builders_yard",
+      "ruin": {
+        "region": "building/outpost-builders-yard-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 389,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      },
+      "flag": [
+        0.0,
+        -21.6
+      ],
+      "held": {
+        "region": "building/outpost-builders-yard-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 477,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      }
+    },
+    {
+      "name": "university",
+      "ruin": {
+        "region": "building/outpost-university-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 565,
+        "h": 372,
+        "ax": 243,
+        "ay": 125,
+        "scale": 2
+      },
+      "flag": [
+        0.0,
+        -21.6
+      ],
+      "held": {
+        "region": "building/outpost-university-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 582,
+        "h": 430,
+        "ax": 255,
+        "ay": 168,
+        "scale": 2
+      }
+    },
+    {
+      "name": "barracks",
+      "ruin": {
+        "region": "building/outpost-barracks-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 388,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      },
+      "flag": [
+        -9.9,
+        57.7
+      ],
+      "held": {
+        "region": "building/outpost-barracks-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 706,
+        "h": 393,
+        "ax": 350,
+        "ay": 176,
+        "scale": 2
+      }
+    },
+    {
+      "name": "airfield",
+      "ruin": {
+        "region": "building/outpost-airfield-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 579,
+        "h": 314,
+        "ax": 223,
+        "ay": 112,
+        "scale": 2
+      },
+      "flag": [
+        63.6,
+        10.3
+      ],
+      "held": {
+        "region": "building/outpost-airfield-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 579,
+        "h": 373,
+        "ax": 223,
+        "ay": 112,
+        "scale": 2
+      }
+    },
+    {
+      "name": "government",
+      "ruin": {
+        "region": "building/outpost-government-ruin",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 613,
+        "h": 426,
+        "ax": 301,
+        "ay": 138,
+        "scale": 2
+      },
+      "flag": [
+        0.0,
+        181.8
+      ],
+      "held": {
+        "region": "building/outpost-government-held",
+        "frames": 1,
+        "duration": 1.0,
+        "loop": false,
+        "w": 602,
+        "h": 518,
+        "ax": 301,
+        "ay": 138,
+        "scale": 2
+      }
+    }
+  ],
+  "places": [
+    {
+      "name": "plane_wreck",
+      "region": "building/place-plane-wreck",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 563,
+      "h": 356,
+      "ax": 295,
+      "ay": 142,
+      "scale": 2
+    },
+    {
+      "name": "funfair",
+      "region": "building/place-funfair",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 490,
+      "h": 448,
+      "ax": 231,
+      "ay": 134,
+      "scale": 2
+    },
+    {
+      "name": "ship",
+      "region": "building/place-ship",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 468,
+      "h": 343,
+      "ax": 212,
+      "ay": 118,
+      "scale": 2
+    },
+    {
+      "name": "train",
+      "region": "building/place-train",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 504,
+      "h": 288,
+      "ax": 261,
+      "ay": 85,
+      "scale": 2
+    },
+    {
+      "name": "bridge",
+      "region": "building/place-bridge",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 754,
+      "h": 379,
+      "ax": 370,
+      "ay": 185,
+      "scale": 2
+    },
+    {
+      "name": "village",
+      "region": "building/place-village",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 597,
+      "h": 343,
+      "ax": 277,
+      "ay": 130,
+      "scale": 2
+    },
+    {
+      "name": "wind_farm",
+      "region": "building/place-wind-farm",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 480,
+      "h": 564,
+      "ax": 224,
+      "ay": 176,
+      "scale": 2
+    },
+    {
+      "name": "checkpoint",
+      "region": "building/place-checkpoint",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 560,
+      "h": 387,
+      "ax": 233,
+      "ay": 106,
+      "scale": 2
+    },
+    {
+      "name": "pit_excavator",
+      "region": "building/place-pit-excavator",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 529,
+      "h": 408,
+      "ax": 234,
+      "ay": 148,
+      "scale": 2
+    },
+    {
+      "name": "radio_telescope",
+      "region": "building/place-radio-telescope",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 704,
+      "h": 507,
+      "ax": 350,
+      "ay": 176,
+      "scale": 2
+    },
+    {
+      "name": "camp_site",
+      "region": "building/place-camp-site",
+      "frames": 1,
+      "duration": 1.0,
+      "loop": false,
+      "w": 503,
+      "h": 283,
+      "ax": 318,
+      "ay": 82,
+      "scale": 2
+    }
+  ],
   "units": [
     {
       "name": "soldier",
@@ -1736,6 +3037,18 @@
     }
   ],
   "decos": [
+    {
+      "name": "flag",
+      "region": "deco/flag",
+      "frames": 4,
+      "duration": 0.2,
+      "loop": true,
+      "w": 52,
+      "h": 51,
+      "ax": 5,
+      "ay": 29,
+      "scale": 2
+    },
     {
       "name": "pine",
       "region": "deco/pine",

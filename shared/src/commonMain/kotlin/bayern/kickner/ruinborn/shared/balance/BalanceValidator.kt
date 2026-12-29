@@ -188,8 +188,8 @@ fun Balance.validate(): List<String> {
     pos("tiers.trainGrowth", tiers.trainGrowth)
     if (tiers.unlockLevels.size != tiers.maxTier) p += "tiers.unlockLevels braucht ${tiers.maxTier} Einträge"
     tiers.unlockLevels.forEachIndexed { i, v -> pos("tiers.unlockLevels[$i]", v) }
-    share("hospital.healCostShare", hospital.healCostShare); share("hospital.healTimeShare", hospital.healTimeShare)
-    pos("hospital.healTimeShare", hospital.healTimeShare)
+    share("hospital.healCostShare", hospital.healCostShare); pos("hospital.healSecPerUnit", hospital.healSecPerUnit)
+    nonNeg("hospital.healSpeedPerLevel", hospital.healSpeedPerLevel)
 
     // heroes
     pos("heroes.maxLevel", heroes.maxLevel); pos("heroes.xpBase", heroes.xpBase); pos("heroes.xpGrowth", heroes.xpGrowth)
@@ -245,7 +245,7 @@ fun Balance.validate(): List<String> {
     }
 
     // spawn
-    pos("spawn.intervalSec", spawn.intervalSec); pos("spawn.maxAttempts", spawn.maxAttempts); share("spawn.nightlyMoveShare", spawn.nightlyMoveShare)
+    pos("spawn.intervalSec", spawn.intervalSec); share("spawn.nightlyMoveShare", spawn.nightlyMoveShare)
     share("spawn.remnantShare", spawn.remnantShare)
     if (spawn.nestEveryHours !in 1..24 || 24 % spawn.nestEveryHours != 0) p += "spawn.nestEveryHours muss 24 ohne Rest teilen (ist ${spawn.nestEveryHours})"
     complete("spawn.zones", spawn.zones.map { it.zone }.toSet(), listOf(1, 2, 3))
@@ -286,6 +286,7 @@ fun Balance.validate(): List<String> {
     pos("combat.defenseConstant", combat.defenseConstant)
     // With more luck than this the weaker army would often win (E-63).
     if (combat.luck.isNaN() || combat.luck !in 0.0..0.5) p += "combat.luck muss zwischen 0 und 0,5 liegen (ist ${combat.luck})"
+    pos("combat.fullWoundsFrom", combat.fullWoundsFrom); share("combat.fullWoundsFrom", combat.fullWoundsFrom)
     share("combat.rating.hopelessKillShare", combat.rating.hopelessKillShare)
     share("combat.rating.superiorLossShare", combat.rating.superiorLossShare)
     complete("combat.counters", combat.counters.keys, UnitType.entries)

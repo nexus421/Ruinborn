@@ -48,6 +48,7 @@ import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
 import bayern.kickner.ruinborn.shared.dto.TokenResponse
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
+import bayern.kickner.ruinborn.shared.dto.UpgradeRequest
 import bayern.kickner.ruinborn.shared.dto.VersionInfo
 import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.DailyTask
@@ -263,6 +264,7 @@ class ApiClient(
     suspend fun demolish(r: DemolishRequest) = state("/api/demolish", r)
     suspend fun research(r: ResearchRequest) = state("/api/research", r)
     suspend fun train(r: TrainRequest) = state("/api/train", r)
+    suspend fun upgrade(r: UpgradeRequest) = state("/api/upgrade", r)
     suspend fun heal(r: HealRequest) = state("/api/heal", r)
     suspend fun speedup(timerId: Long, r: SpeedupRequest) = state("/api/timers/$timerId/speedup", r)
     suspend fun cancelTimer(timerId: Long) = state("/api/timers/$timerId/cancel")

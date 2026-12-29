@@ -34,6 +34,8 @@ data class StackReport(
     val wounded: Int,
     val dead: Int,
     val survived: Int,
+    /** Part of [survived]: lightly wounded by zombies, they march on without the hospital (E-126). */
+    val light: Int = 0,
 )
 
 @Serializable

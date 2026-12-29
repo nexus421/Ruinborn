@@ -170,7 +170,7 @@ class OutpostTest {
     }
 
     @Test
-    fun outpostTakesTheNearestFreeTile() {
+    fun outpostTakesItsPlannedTileAndTheBaseThereMovesAside() {
         val site = w.app.balance.outposts.sites.first()
         val pid = w.register("max")
         // Someone settled exactly there before the outposts came.
@@ -178,8 +178,9 @@ class OutpostTest {
         moveBase(pid, site.x, site.y)
         w.run { onSpawn() }
         val o = w.exec { ok(mapObject(outpost(site.id)!!.objectId)!!) }
-        assertEquals(1.0, w.app.game.rules.distance(o.x, o.y, site.x, site.y))
-        assertEquals(site.x to site.y, w.state(pid).base.let { it.x to it.y })
+        assertEquals(site.x to site.y, o.x to o.y)
+        // Two tiles away: the yard takes 3 × 3 tiles.
+        assertEquals(2.0, w.state(pid).base.let { w.app.game.rules.distance(it.x, it.y, site.x, site.y) })
     }
 
     @Test

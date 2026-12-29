@@ -20,7 +20,7 @@ class ZombieLevelsTest {
     private val balance = BalanceCodec.default
     private val rules = Rules(balance)
 
-    /** Zombies before version 0.5.0: from level 20 on linear, 17 % of level 20 more per level. */
+    /** Zombies before version 0.4.0: from level 20 on linear, 17 % of level 20 more per level. */
     private fun old(level: Int): MonsterStats {
         val exponent = minOf(level, 20) - 1
         val late = 1 + 0.17 * maxOf(0, level - 20)
@@ -36,7 +36,7 @@ class ZombieLevelsTest {
         assertEquals(30, balance.zombies.maxLevel)
         val zones = balance.spawn.zones.associate { it.zone to it.zombies }
         assertEquals(listOf(1 to 7, 6 to 18, 13 to 30), (1..3).map { zones.getValue(it).let { r -> r.minLevel to r.maxLevel } })
-        assertEquals(160, zones.getValue(3).count)
+        assertEquals(54, zones.getValue(3).count)
     }
 
     @Test

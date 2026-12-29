@@ -22,6 +22,7 @@ kotlin {
     sourceSets {
         commonMain {
             kotlin.srcDir(layout.buildDirectory.dir("generated/balance"))
+            kotlin.srcDir(layout.buildDirectory.dir("generated/world"))
             dependencies {
                 api(libs.serialization.json)
             }
@@ -36,18 +37,17 @@ kotlin {
 
 tasks.withType<JavaCompile>().configureEach { options.release = 17 }
 
-// The default balance file is the single source of all game numbers. It is embedded as a constant
-// so tests, server (own values from balancePath are merged over it) and simulation use the same values
-// without platform-specific resource loading.
-val generateDefaultBalance = tasks.register("generateDefaultBalance") {
-    val input = layout.projectDirectory.file("balance/balance.json")
-    val output = layout.buildDirectory.dir("generated/balance")
+// Data files that every module needs are embedded as constants, so tests, server, app and simulation use the same values without
+// platform-specific resource loading: the default balance as the single source of all game numbers (own values of a server are merged
+// over it), and the tiles of the map that `:tools:paintScenery` writes together with its pictures.
+fun embed(task: String, file: String, folder: String, name: String, constant: String) = tasks.register(task) {
+    val input = layout.projectDirectory.file(file)
+    val output = layout.buildDirectory.dir("generated/$folder")
     inputs.file(input)
     outputs.dir(output)
     doLast {
-        val json = input.asFile.readText(Charsets.UTF_8)
         val escaped = buildString {
-            json.forEach { c ->
+            input.asFile.readText(Charsets.UTF_8).forEach { c ->
                 when (c) {
                     '\\' -> append("\\\\")
                     '"' -> append("\\\"")
@@ -58,21 +58,24 @@ val generateDefaultBalance = tasks.register("generateDefaultBalance") {
                 }
             }
         }
-        val file = output.get().file("bayern/kickner/ruinborn/shared/balance/DefaultBalance.kt").asFile
-        file.parentFile.mkdirs()
-        file.writeText(
+        val target = output.get().file("bayern/kickner/ruinborn/shared/$folder/$name.kt").asFile
+        target.parentFile.mkdirs()
+        target.writeText(
             """
-            |// GENERATED from shared/balance/balance.json. Do not edit by hand.
-            |package bayern.kickner.ruinborn.shared.balance
+            |// GENERATED from shared/$file. Do not edit by hand.
+            |package bayern.kickner.ruinborn.shared.$folder
             |
-            |object DefaultBalance {
-            |    const val JSON: String = "$escaped"
+            |object $name {
+            |    const val $constant: String = "$escaped"
             |}
             |""".trimMargin()
         )
     }
 }
 
+val generateDefaultBalance = embed("generateDefaultBalance", "balance/balance.json", "balance", "DefaultBalance", "JSON")
+val generateDefaultTiles = embed("generateDefaultTiles", "world/tiles.txt", "world", "DefaultTiles", "TEXT")
+
 tasks.matching { it.name.startsWith("compileKotlin") || it.name.endsWith("SourcesJar") }.configureEach {
-    dependsOn(generateDefaultBalance)
+    dependsOn(generateDefaultBalance, generateDefaultTiles)
 }

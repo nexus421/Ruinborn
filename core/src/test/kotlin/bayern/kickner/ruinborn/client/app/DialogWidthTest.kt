@@ -21,6 +21,7 @@ import bayern.kickner.ruinborn.client.dialog.MarchMode
 import bayern.kickner.ruinborn.client.dialog.MoreDialog
 import bayern.kickner.ruinborn.client.dialog.ProfileDialog
 import bayern.kickner.ruinborn.client.dialog.QueueDialog
+import bayern.kickner.ruinborn.client.dialog.RankingGroup
 import bayern.kickner.ruinborn.client.dialog.RankingsDialog
 import bayern.kickner.ruinborn.client.dialog.ReportDetailDialog
 import bayern.kickner.ruinborn.client.dialog.ReportsDialog
@@ -39,11 +40,14 @@ import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.Role
+import bayern.kickner.ruinborn.shared.model.TimerKind
+import bayern.kickner.ruinborn.shared.model.UnitType
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.Group
 import com.badlogic.gdx.scenes.scene2d.ui.Button
 import com.badlogic.gdx.scenes.scene2d.ui.Label
+import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.utils.ClickListener
 import java.io.File
 import java.lang.reflect.Modifier
@@ -62,6 +66,7 @@ class DialogWidthTest {
     private val dialogs: Map<String, (RuinbornGame) -> GameDialog> = buildMap {
         Plot.entries.forEach { p -> put("Gebäude $p") { BuildingDialog(it, p) } }
         BuildingType.entries.filter { it.trains != null }.forEach { b -> put("Ausbildung $b") { TrainDialog(it, b) } }
+        BuildingType.entries.filter { it.trains != null }.forEach { b -> put("Aufwertung $b") { TrainDialog(it, b, upgrading = true) } }
         put("Forschung", ::ResearchDialog)
         put("Lazarett", ::HospitalDialog)
         put("Helden", ::HeroesDialog)
@@ -69,7 +74,7 @@ class DialogWidthTest {
         put("Schutz", ::ShieldDialog)
         QueueKind.entries.forEach { k -> put("Warteschlange $k") { QueueDialog(it, k) } }
         listOf(BUILD_TIMER, TRAIN_TIMER).forEach { t -> put("Auftrag $t") { TimerActionDialog(it, t) } }
-        listOf(FREE_TILE, ZOMBIES, NEST, FIELD, ALLY_BASE, ENEMY_BASE, OWN_OUTPOST, HORDE_OUTPOST, BOSS).forEach { (x, y) -> put("Kartenfeld $x, $y") { TileInfoDialog(it, x, y) } }
+        listOf(FREE_TILE, ZOMBIES, NEST, FIELD, ALLY_BASE, ENEMY_BASE, OWN_OUTPOST, HORDE_OUTPOST, BOSS, ROAD_TILE, HOUSE_TILE, PLACE_TILE).forEach { (x, y) -> put("Kartenfeld $x, $y") { TileInfoDialog(it, x, y) } }
         put("Marsch gegen Zombies", march(ZOMBIES, MarchKind.ATTACK))
         put("Marsch gegen Spieler", march(ENEMY_BASE, MarchKind.ATTACK))
         put("Marsch zum Sammeln", march(FIELD, MarchKind.GATHER))
@@ -89,7 +94,7 @@ class DialogWidthTest {
         put("Berichte", ::ReportsDialog)
         (101L..104L).forEach { r -> put("Bericht $r") { ReportDetailDialog(it, r) {} } }
         listOf("daily", "achievements").forEach { t -> put("Aufgaben $t") { TasksDialog(it, t) } }
-        put("Ranglisten", ::RankingsDialog)
+        RankingGroup.entries.forEach { r -> put("Ranglisten $r") { RankingsDialog(it, r) } }
         put("Eigenes Profil") { ProfileDialog(it, null) }
         put("Fremdes Profil") { ProfileDialog(it, ENEMY) }
         put("Mehr", ::MoreDialog)
@@ -160,6 +165,28 @@ class DialogWidthTest {
     @Test
     fun fitsWithTheEmergencyRecall() = listOf(0L, System.currentTimeMillis() + 14_000_000).forEach { ready ->
         check(hugeWorld.with { p -> p.copy(emergencyRecallAt = ready, incoming = p.incoming.map { it.copy(target = null) }) })
+    }
+
+    @Test
+    fun fitsWhereSomebodyElseGathers() = listOf(hugeWorld.contested(), hugeWorld.contested().with { it.copy(shieldUntil = Long.MAX_VALUE) }).forEach { w ->
+        TestApp.start(w.state, w::answer)
+        assertEquals(emptyList(), tooWide(TestApp.open { TileInfoDialog(it, FIELD.first, FIELD.second) }))
+    }
+
+    /** The longest name an order can have. */
+    @Test
+    fun fitsWhileTroopsAreUpgraded() = check(hugeWorld.with { p -> p.copy(timers = p.timers.map { if (it.kind == TimerKind.TRAIN) it.copy(fromTier = 7, unitType = UnitType.VEHICLE) else it }) })
+
+    /** The scrolling part is narrower than the dialog. Whatever is wider than it looks cut off, even if it still fits into the dialog. */
+    @Test
+    fun nothingIsCutOffAtTheSides() = listOf(normalWorld, hugeWorld).forEach { world ->
+        val problems = dialogs.flatMap { (name, create) ->
+            TestApp.start(world.state, world::answer)
+            val d = TestApp.open(create)
+            if (d.texts().any { it.shown() == "Maximum" }) TestApp.tap("Maximum")
+            d.all().filterIsInstance<ScrollPane>().flatMap { pane -> (pane.actor as Group).let { inner -> tooWide(inner, pane.scrollWidth) } }.map { "$name: $it" }.distinct().take(3).toList()
+        }
+        assertTrue(problems.isEmpty(), problems.joinToString("\n", "${problems.size} Stellen sind abgeschnitten:\n"))
     }
 
     /** A tap on such a button also counts for the row around it, then two things happen at once. */

@@ -110,7 +110,7 @@ ruinborn.example.com {
 | `gameSpeed` | divides all durations, multiplies rates (protection, reset and jobs excluded) | `1.0` |
 | `timezone`, `dailyResetTime` | day boundary | `Europe/Berlin`, `04:00` |
 | `backupTime`, `cleanupTime` | daily jobs | `03:30`, `03:45` |
-| `minClientVersion` | older apps get 426 and must update. The server also has a built-in minimum (0.2.0 for this version), the higher one counts | `1` |
+| `minClientVersion` | older apps get 426 and must update. The server also has a built-in minimum (0.4.0 for this version), the higher one counts | `1` |
 | `latestClientVersion` | newer app available hint. Leave it out: it then is the version of the running server | server's `versionCode` |
 | `logLevel` | `DEBUG`, `INFO`, `WARN`, `ERROR` | `INFO` |
 | `devMode` | enables `/give`, `/res`, `/finish` | `false` |
@@ -143,7 +143,10 @@ production rate also for the time since the player's last action. Apps load the 
 - A moved map centre or changed zones only affect objects that spawn afterwards.
 
 Outposts (`outposts.sites` in `balance.json`): added and removed sites take effect at the restart. A removed outpost sends its
-garrison home. Changing `x` or `y` does not move an existing outpost; give the site a new `id` instead.
+garrison home. Changing `x` or `y` does not move an existing outpost; give the site a new `id` instead. The only exception is the first start
+of 0.4.0: it moves every outpost once to the place named in `balance.json`, with its owner and garrison. The landscape is painted
+for the nine built-in sites and a map of 100 × 100 tiles. With own sites or another size everything still works: the server keeps the
+3 × 3 tiles around every outpost free. Only the painted yards, roads and special places stay where they are.
 
 ## Updates
 

@@ -598,6 +598,28 @@ Plan and design: `docs/superpowers/plans/2026-12-28-map-boss.md` and `docs/super
 - Older and also fixed: libGDX 1.14.2 never ends rebuilding frame buffers (`GLFrameBuffer.invalidateAllFrameBuffers`) after Android has
   thrown away the graphics context. The light of the night is the only frame buffer, so the app frees it whenever it pauses.
 
+## 34. World, fortresses, statistics, healing and upgrades (29.12.2026)
+
+Plan and design: `docs/superpowers/plans/2026-12-29-world-and-fortresses.md` and `docs/superpowers/specs/2026-12-29-world-and-fortresses-design.md`
+(E-125 to E-137). The pictures were drawn and approved before building.
+
+- Rules: `HealingRulesTest`, `LightWoundsTest`, `UpgradeTest` (with random orders), `StatsTest`, `FieldFightTest`, `BossFightTest`.
+- World: `WorldPlanTest`, `PlacementTest`, `ArrangeWorldTest` (a world of 0.3.0 with marches on their way).
+- Pictures: `WorldPictureTest`, `BasePictureTest`. Run on the state before, the second one names every tower that stood in front of its wall.
+- App: `UpgradeDialogTest`, `RankingsTest`, `ProfileTest`, `WorldMapTest`.
+- One atlas for everything on the map. The city now needs about 20 instead of 35 draw calls, however many are marching. The app grew by 4.9 MB.
+- Migration: `OldWorldTest` starts with a world that the server of 0.3.0 has written itself. In the review 11 more of them went through.
+- Update tried with both real server JARs: a world played over HTTP on 0.3.0 was stopped with orders and marches running, then started with 0.4.0.
+  Sessions, buildings, troops, orders, marches, reports, chat and alliance were the same, two bases on roads moved with a message. The way back with
+  the backup works too, and a `balance.json` with a removed value stops the new server before it touches the database.
+- Two fresh reviews, one of the server and one of the app, found among other things: a boss rally ignored who had left the alliance, one failing
+  step at the start undid all others, lamps hung above their towers, tall buildings vanished at the edge of the display. All fixed with tests.
+- Simulation of 28 days: normal player HQ 10/15/20 on day 7/14/24, before 7/15/26. HQ 20 is one day earlier than the target of day 25 to 36, because
+  won fights cost less now. The owner does not mind a few days. `longrun.py`: HQ 100 after 5.3 years as before.
+- Tried in the Android emulator (Android 17): login, base with a fortress, map, back from the background, dialogs.
+- `RandomPlayTest` with seed 10 found an old mistake: whoever joined another alliance still counted as an open request at the first one.
+- What this repository called 0.4.0 and 0.5.0 was never published. Both are part of 0.4.0 now.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

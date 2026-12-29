@@ -41,6 +41,7 @@ import bayern.kickner.ruinborn.shared.dto.RallyDto
 import bayern.kickner.ruinborn.shared.dto.RankingDto
 import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.dto.ScoutReport
+import bayern.kickner.ruinborn.shared.dto.StatDto
 import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.model.AllianceRank
 import bayern.kickner.ruinborn.shared.model.AllianceTech
@@ -51,6 +52,7 @@ import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.rules.Rules
 import bayern.kickner.ruinborn.shared.rules.Validation
+import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import kotlinx.coroutines.launch
@@ -583,6 +585,9 @@ class ReportDetailDialog(game: RuinbornGame, private val id: Long, private val o
                 t.add(ui.label(Fmt.num(s.survived), "good")).left().row()
             }
         }
+        // They are part of the survivors, only their number shows how close it was (E-126).
+        val light = p.stacks.sumOf { it.light }
+        if (light > 0) t.add(ui.label(tr("report.light", Fmt.num(light)), "small", wrap = true)).colspan(5).growX().left().row()
         if (p.heroXp > 0) t.add(ui.label(tr("report.heroXp", Fmt.num(p.heroXp)), "accent")).colspan(5).left().row()
         content.add(t).row()
     }
@@ -656,30 +661,50 @@ class TasksDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(gam
 
 // ---------------------------------------------------------------- Rankings
 
-class RankingsDialog(game: RuinbornGame) : GameDialog(game, tr("rankings.title")) {
+/** Who is compared with whom, and by what: the kinds of the server. Everything but power also exists for the running week (E-130). */
+enum class RankingGroup(val lists: List<String>) {
+    PLAYERS(listOf("player-power", "kills", "plunder", "zombies", "bosses")),
+    ALLIANCES(listOf("alliance-power", "alliance-kills", "alliance-bosses")),
+    OWN_ALLIANCE(listOf("support")),
+}
+
+class RankingsDialog(game: RuinbornGame, private var group: RankingGroup = RankingGroup.PLAYERS) : GameDialog(game, tr("rankings.title")) {
     override val rebuildOnState = false
-    private var kind = "player-power"
-    private var data: RankingDto? = null
+    private var list = group.lists.first()
+    private var week = true
+
+    /** Every list that has arrived, by its kind. */
+    private val lists = HashMap<String, RankingDto>()
 
     override fun build() {
-        content.add(ui.segments(listOf("player-power" to tr("rankings.player"), "alliance-power" to tr("rankings.alliance"), "zombies" to tr("rankings.zombies")), kind) {
-            kind = it; data = null; refresh()
-        }).row()
-        val d = data
-        if (d == null || d.kind != kind) {
-            val wanted = kind
-            fetch({ ranking(wanted) }, key = wanted) { data = it; refresh() }
+        content.add(ui.segments(RankingGroup.entries.map { it to tr("rankings.group.${it.name}") }, group) { group = it; list = it.lists.first(); refresh() }).row()
+        val inAlliance = state.player?.alliance != null
+        if (group == RankingGroup.OWN_ALLIANCE && inAlliance.not()) return hint(tr("rankings.noAlliance"))
+        if (group.lists.size > 1) content.add(ui.segments(group.lists.map { it to tr("rankings.list.${it.substringAfter('-')}") }, list) { list = it; refresh() }).row()
+        val weekly = list.endsWith("power").not()
+        if (weekly) content.add(ui.segments(listOf(true to tr("rankings.week"), false to tr("rankings.total")), week) { week = it; refresh() }).row()
+        hint(tr("rankings.about.$list"))
+        val wanted = if (weekly && week) "$list-week" else list
+        val d = lists[wanted]
+        if (d == null) {
+            fetch({ ranking(wanted) }, key = wanted) { lists[wanted] = it; refresh() }
             return waiting()
         }
-        d.own?.let { content.add(ui.label(tr("rankings.own", it.rank, Fmt.num(it.value)), "accent")).row() }
+        val alliances = group == RankingGroup.ALLIANCES
+        val own = d.own
+        when {
+            own != null -> content.add(ui.label(tr(if (alliances) "rankings.ownAlliance" else "rankings.own", own.rank, Fmt.num(own.value)), "accent", wrap = true)).row()
+            d.entries.isEmpty() -> hint(tr(if (weekly && week) "rankings.emptyWeek" else "rankings.empty"))
+            alliances.not() || inAlliance -> hint(tr(if (alliances) "rankings.notYetAlliance" else "rankings.notYet"))
+        }
         d.entries.forEach { e ->
             val row = ui.row(14f)
             row.add(ui.label("${e.rank}.", "bold")).width(70f).left()
-            row.add(ui.label((e.allianceTag?.takeIf { kind != "alliance-power" }?.let { "[$it] " } ?: "") + e.name, wrap = true).apply {
+            row.add(ui.label((e.allianceTag?.let { "[$it] " } ?: "") + e.name, wrap = true).apply {
                 e.frame?.let { color = SpriteMap.frameColor(it) }
             }).growX().left()
             row.add(ui.label(Fmt.num(e.value), "bold")).right()
-            if (kind != "alliance-power") {
+            if (alliances.not()) {
                 row.touchable = Touchable.enabled
                 row.onClick { ProfileDialog(game, e.id).show(stage) }
             }
@@ -699,15 +724,19 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
         if (profile?.id != id) {
             fetch({ profile(id) }, key = id) { profile = it; refresh() }
         }
-        val pr = profile
+        // What the player wears is part of the own game state, it changes while the dialog is open.
+        val pr = profile?.let { if (id == p.playerId) it.copy(skin = p.cosmetics.skin, frame = p.cosmetics.frame) else it }
         if (pr != null) {
             val head = ui.row()
-            head.add(ui.icon(IconSprite.HERO_RHEA, 72f).apply { color = SpriteMap.frameColor(pr.frame) }).size(72f).padRight(12f)
+            head.add(ui.picture(SpriteMap.base(pr.skin, pr.hqLevel))).size(210f, 160f).padRight(16f)
             val info = Table()
             info.add(ui.label(pr.name, "large", wrap = true).apply { color = SpriteMap.frameColor(pr.frame) }).growX().left().row()
-            info.add(ui.label(tr("profile.info", pr.allianceTag?.let { "[$it] ${pr.allianceName}" } ?: tr("profile.noAlliance"), pr.hqLevel, Fmt.num(pr.power), Fmt.num(pr.zombiesDefeated)), "small", wrap = true)).growX().left()
+            info.add(ui.label(tr("profile.info", pr.allianceTag?.let { "[$it] ${pr.allianceName}" } ?: tr("profile.noAlliance"), pr.hqLevel, Fmt.num(pr.power)), "small", wrap = true)).growX().left().row()
+            // The standard base says nothing about its owner, a fortress does.
+            if (pr.skin != Cosmetic.SKIN_DEFAULT) info.add(ui.label(pr.skin.label(), "accent", wrap = true)).growX().left()
             head.add(info).growX()
             content.add(head).row()
+            if (pr.stats.isNotEmpty()) content.add(stats(pr.stats)).row()
             pr.base?.let { b ->
                 content.add(ui.button(tr("march.showOnMap"), "secondary") {
                     game.openDialogs.toList().forEach { it.close() }
@@ -718,17 +747,32 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
         if (id != p.playerId) return
         val unlocked = p.cosmetics.unlocked.toSet()
         section(tr("profile.skins"))
-        cosmeticList(Cosmetic.entries.filter { it.isSkin }, unlocked, p.cosmetics.skin) { CosmeticEquipRequest(skin = it) }
+        cosmeticList(Cosmetic.entries.filter { it.isSkin }, unlocked, p.cosmetics.skin, { ui.picture(SpriteMap.base(it, p.hq())) }) { CosmeticEquipRequest(skin = it) }
         section(tr("profile.frames"))
-        cosmeticList(Cosmetic.entries.filter { it.isSkin.not() }, unlocked, p.cosmetics.frame) { CosmeticEquipRequest(frame = it) }
+        cosmeticList(Cosmetic.entries.filter { it.isSkin.not() }, unlocked, p.cosmetics.frame, { null }) { CosmeticEquipRequest(frame = it) }
     }
 
-    private fun cosmeticList(list: List<Cosmetic>, unlocked: Set<Cosmetic>, current: Cosmetic, req: (Cosmetic) -> CosmeticEquipRequest) {
+    private fun stats(list: List<StatDto>): Table {
+        val table = ui.row(14f)
+        table.add().growX()
+        listOf("rankings.week", "rankings.total").forEach { table.add(ui.label(tr(it), "muted")).right().padLeft(20f) }
+        table.row()
+        list.forEach { s ->
+            table.add(ui.label(tr("stat.${s.stat.name}"), "small", wrap = true)).growX().left()
+            listOf(s.week, s.total).forEach { table.add(ui.label(Fmt.num(it), "bold")).right().padLeft(20f) }
+            table.row()
+        }
+        return table
+    }
+
+    /** A [picture] for designs, the color for frames. */
+    private fun cosmeticList(list: List<Cosmetic>, unlocked: Set<Cosmetic>, current: Cosmetic, picture: (Cosmetic) -> Actor?, req: (Cosmetic) -> CosmeticEquipRequest) {
         val rules = state.rules ?: return
         list.forEach { c ->
             val row = ui.row(14f)
-            row.add(ui.swatch(if (c.isSkin) SpriteMap.skinTint(c) else SpriteMap.frameColor(c))).size(36f).padRight(14f)
-            row.add(ui.label(c.label(), "bold")).width(250f).left()
+            val shown = picture(c)
+            if (shown != null) row.add(shown).size(150f, 104f).padRight(14f) else row.add(ui.swatch(SpriteMap.frameColor(c))).size(36f).padRight(14f)
+            row.add(ui.label(c.label(), "bold")).width(if (shown != null) 300f else 250f).left()
             when {
                 c == current -> row.add(ui.label(tr("profile.equipped"), "good")).expandX().right()
                 c in unlocked -> row.add(ui.button(tr("profile.equip"), "secondary") { game.client.command({ equip(req(c)) }) }).expandX().right()

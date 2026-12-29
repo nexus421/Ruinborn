@@ -96,6 +96,8 @@ private fun Ctx.applyTimer(pid: Long, t: TimerRow) {
         }
         TimerKind.TRAIN -> {
             changeTroops(pid, pl.unitType!!, pl.tier!!, pl.count!!, 0)
+            // Upgraded units were trained long ago (E-129).
+            if (pl.fromTier != null) return dirty(pid)
             val trained = player(pid).troopsTrained + pl.count
             PlayerT.update({ PlayerT.id eq pid }) { it[troopsTrained] = trained }
             achievementValue(pid, AchievementKind.UNITS_TRAINED, trained, t.endsAt)

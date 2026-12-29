@@ -14,6 +14,7 @@ kotlin {
 }
 
 dependencies {
+    implementation(project(":shared"))
     implementation(libs.gdx)
     implementation(libs.gdx.tools)
     implementation(libs.gdx.backend.headless)
@@ -24,7 +25,7 @@ dependencies {
 
 tasks.register<JavaExec>("packTextures") {
     group = "ruinborn"
-    description = "Packt assets-raw/sprites mit dem libGDX-TexturePacker nach assets/atlas/ (game und ui). Zuletzt ausführen."
+    description = "Packt assets-raw/sprites mit dem libGDX-TexturePacker nach assets/atlas/ (world, game und ui). Zuletzt ausführen."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = "bayern.kickner.ruinborn.tools.PackTexturesKt"
     workingDir = rootProject.projectDir
@@ -37,7 +38,7 @@ tasks.register<JavaExec>("paintScenery") {
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = "bayern.kickner.ruinborn.tools.scenery.PaintSceneryKt"
     workingDir = rootProject.projectDir
-    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djava.awt.headless=true", "-Xmx4g")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "-Djava.awt.headless=true", "-Xmx6g")
 }
 
 tasks.register<JavaExec>("generateFonts") {

@@ -97,10 +97,11 @@ class BossDialogTest {
     }
 
     @Test
-    fun withoutAnAllianceASingleMarchStillGoes() {
+    fun withoutAnAllianceNobodyFightsTheBoss() {
         val w = world(100)
         tile(World(w.state.copy(player = w.player.copy(alliance = null)), emptyMap()))
-        assertTrue("Angreifen" in texts() && "Sammelangriff starten" !in texts())
+        assertTrue("Angreifen" !in texts() && "Sammelangriff starten" !in texts())
+        has("Den Boss kann nur angreifen, wer in einer Allianz ist.")
         has("nur für dich gründen")
     }
 

@@ -86,11 +86,12 @@ fun openStartDialog(game: RuinbornGame, stage: Stage, name: String?) {
     if (parts.size >= 4 && parts[0] == "march") {
         MarchDialog(game, MarchMode.Normal(bayern.kickner.ruinborn.shared.model.MarchKind.valueOf(parts[3])), parts[1].toInt(), parts[2].toInt()).show(stage); return
     }
-    // "gift:10" shows the window of a level, "queue:BUILD", "admin:players" and "guide:fight" a certain tab.
+    // "gift:10" shows the window of a level, "queue:BUILD", "rankings:ALLIANCES", "admin:players" and "guide:fight" a certain tab.
     if (parts.size == 2) {
         when (parts[0]) {
             "gift" -> HqGiftDialog(game, listOf(parts[1].toInt()), preview = true)
             "queue" -> QueueDialog(game, bayern.kickner.ruinborn.client.ui.QueueKind.valueOf(parts[1]))
+            "rankings" -> RankingsDialog(game, RankingGroup.valueOf(parts[1]))
             "admin" -> AdminDialog(game, parts[1])
             "guide" -> GuideDialog(game, parts[1])
             "alliance" -> AllianceDialog(game, parts[1])
@@ -128,6 +129,7 @@ fun openStartDialog(game: RuinbornGame, stage: Stage, name: String?) {
         "alliance-progress" -> AllianceDialog(game, "progress")
         "alliance-territory" -> AllianceDialog(game, "territory")
         "train" -> TrainDialog(game, BuildingType.BARRACKS)
+        "upgrade" -> TrainDialog(game, BuildingType.BARRACKS, upgrading = true)
         "hospital" -> HospitalDialog(game)
         "building" -> BuildingDialog(game, bayern.kickner.ruinborn.shared.model.Plot.HQ)
         "build-r4" -> BuildingDialog(game, bayern.kickner.ruinborn.shared.model.Plot.R4)
@@ -154,7 +156,11 @@ fun effectText(rules: Rules, type: BuildingType, level: Int, bonuses: Map<BonusK
         }
         BuildingType.BARRACKS, BuildingType.FACTORY, BuildingType.RANGE ->
             tr("effect.TRAINING", Fmt.num(rules.orderSize(type, level)), rules.maxTierFor(level), type.trains!!.label())
-        BuildingType.HOSPITAL -> tr("effect.HOSPITAL", Fmt.num(rules.hospitalCapacity(level, bonuses[BonusKind.HOSPITAL_CAP] ?: 0.0)))
+        BuildingType.HOSPITAL -> {
+            val room = Fmt.num(rules.hospitalCapacity(level, bonuses[BonusKind.HOSPITAL_CAP] ?: 0.0))
+            val speed = rules.hospitalSpeed(level)
+            if (speed > 0) tr("effect.HOSPITAL_SPEED", room, Fmt.percent(speed)) else tr("effect.HOSPITAL", room)
+        }
         BuildingType.LAB -> tr("effect.LAB", ((level + 1) / 2).coerceAtMost(b.research.maxLevel))
         BuildingType.RALLY_POINT -> tr("effect.RALLY_POINT", Fmt.num(rules.marchSize(level, bonuses[BonusKind.MARCH_SIZE] ?: 0.0)))
         BuildingType.ALLIANCE_CENTER -> tr("effect.ALLIANCE_CENTER", rules.helpMax(level), Fmt.num(rules.reinforceCapacity(level)))

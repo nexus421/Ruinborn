@@ -201,18 +201,15 @@ fun Ctx.createPlayer(id: Long) {
 }
 
 /**
- * Random free tile in the starting zone with a minimum distance to the nearest base. If none is left,
+ * Random free tile in the starting zone with a minimum distance to the nearest base, never on a road or a special place. If none is left,
  * any free tile of the zone will do.
  */
 fun Ctx.placeBase(pid: Long) {
     val zone = balance.start.spawnZone
-    val occupied = MapObjectT.selectAll().map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
-    val bases = MapObjectT.selectAll().where { MapObjectT.kind eq MapObjectKind.BASE }.map { it[MapObjectT.x] to it[MapObjectT.y] }
-    val candidates = buildList {
-        for (x in 0 until balance.map.width) for (y in 0 until balance.map.height) {
-            if ((x to y) !in occupied && rules.zoneOf(x, y) == zone) add(x to y)
-        }
-    }
+    val objects = mapObjects()
+    val ground = Ground(objects)
+    val bases = objects.filter { it.kind == MapObjectKind.BASE }.map { it.x to it.y }
+    val candidates = rules.zoneTiles.getValue(zone).filter { (x, y) -> ground.fits(MapObjectKind.BASE, x, y) }
     check(candidates.isNotEmpty()) { "Kein freies Feld in Zone $zone" }
     val spaced = candidates.filter { (x, y) -> bases.all { (bx, by) -> rules.distance(x, y, bx, by) >= balance.start.minBaseDistance } }
     val (x, y) = (spaced.ifEmpty { candidates }).let { it[random.nextInt(it.size)] }

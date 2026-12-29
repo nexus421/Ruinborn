@@ -264,7 +264,7 @@ class InviteTest {
 
     // ---------------------------------------------------------------- Version
 
-    /** Installed servers have `minClientVersion: 1` in their config, old apps must update all the same (E-74, since 0.5.0 because of the boss, E-124). */
+    /** Installed servers have `minClientVersion: 1` in their config, old apps must update all the same (E-74, since 0.4.0 because of the boss, E-124). */
     @Test
     fun appsBeforeTheNewHeroesHaveToUpdate() = api {
         val max = client.register("max")
@@ -273,16 +273,16 @@ class InviteTest {
             header(Headers.CLIENT_VERSION, "$version")
         }.status
         assertEquals(1, w.config.minClientVersion)
-        assertEquals(listOf(HttpStatusCode.UpgradeRequired, HttpStatusCode.UpgradeRequired, HttpStatusCode.OK), listOf(101, 499, 500).map { status("/api/map", it) })
+        assertEquals(listOf(HttpStatusCode.UpgradeRequired, HttpStatusCode.UpgradeRequired, HttpStatusCode.OK), listOf(101, 399, 400).map { status("/api/map", it) })
         // 0.1.x shows its update dialog on the login screen only, 401 takes it there.
-        assertEquals(listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.UpgradeRequired, HttpStatusCode.OK), listOf(101, 199, 200, 500).map { status("/api/state", it) })
+        assertEquals(listOf(HttpStatusCode.Unauthorized, HttpStatusCode.Unauthorized, HttpStatusCode.UpgradeRequired, HttpStatusCode.OK), listOf(101, 199, 200, 400).map { status("/api/state", it) })
         val login = client.post("/api/auth/login") {
             header(Headers.CLIENT_VERSION, "101")
             contentType(ContentType.Application.Json)
             setBody("""{"username":"max","password":"geheim123"}""")
         }
         assertEquals(HttpStatusCode.UpgradeRequired, login.status, "die Anmeldung löst den Update-Dialog aus")
-        assertEquals(HttpStatusCode.OK, status("/api/state", 500), "die Sitzung gilt nach dem Update weiter")
-        assertTrue("\"minClientVersion\":500" in client.get("/api/version") { header(Headers.CLIENT_VERSION, "101") }.bodyAsText())
+        assertEquals(HttpStatusCode.OK, status("/api/state", 400), "die Sitzung gilt nach dem Update weiter")
+        assertTrue("\"minClientVersion\":400" in client.get("/api/version") { header(Headers.CLIENT_VERSION, "101") }.bodyAsText())
     }
 }

@@ -35,6 +35,9 @@ enum class Stage(
 
     val number get() = ordinal + 1
 
+    /** Distance from the corner of the wall to the side of a tower built into it, in tiles. */
+    val towerSide get() = if (tower == 4) 0.74 else 0.64
+
     /** Highest headquarters level that still has this look. */
     val lastHq get() = entries.getOrNull(ordinal + 1)?.let { it.hq - 1 } ?: hq
 

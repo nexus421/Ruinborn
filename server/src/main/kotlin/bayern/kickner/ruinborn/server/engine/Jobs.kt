@@ -94,7 +94,8 @@ fun Ctx.scheduleNextRecurring(type: EventType, dueAt: Long) {
 
 /**
  * Fills each zone and object type up to the target count. New objects get the level that is rarest in the zone, so weak
- * zombies never die out for newcomers (E-50). Skips after `maxAttempts` failed attempts.
+ * zombies never die out for newcomers (E-50). The city and the fields come first, there is the least room for them. A round goes through all
+ * tiles of the zone in random order, so it gets full whenever that is possible (E-133).
  */
 fun Ctx.onSpawn() {
     placeOutposts()
@@ -102,12 +103,11 @@ fun Ctx.onSpawn() {
     announceEndedProtection()
     val nestsDue = nestTimeCame()
     removeRemnants()
-    val objects = MapObjectT.selectAll().toList()
-    val occupied = objects.map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
-    val levels = objects.groupBy({ it[MapObjectT.kind] to it[MapObjectT.zone] }, { it[MapObjectT.level] })
-    val zoneTiles = zoneTiles()
-    balance.spawn.zones.forEach { zs ->
-        val tiles = zoneTiles.getValue(zs.zone)
+    val objects = mapObjects()
+    // Most rounds have nothing to do. Then nobody has to know where there is room.
+    val ground by lazy { groundFor(objects) }
+    val levels = objects.groupBy({ it.kind to it.zone }, { it.level })
+    balance.spawn.zones.sortedByDescending { it.zone }.forEach { zs ->
         fun fill(kind: MapObjectKind, range: SpawnRange) {
             if (range.count == 0) return
             val present = levels[kind to zs.zone].orEmpty()
@@ -115,37 +115,33 @@ fun Ctx.onSpawn() {
             // Every level gets its fair share even in a zone that is full, e.g. after an admin lowered the count.
             val fairShare = range.count / perLevel.size
             val need = maxOf(range.count - present.size, perLevel.values.sumOf { (fairShare - it).coerceAtLeast(0) })
+            if (need <= 0) return
+            val tiles = rules.zoneTiles.getValue(zs.zone).shuffled(random).iterator()
             repeat(need) {
-                var placed = false
-                var attempts = 0
-                while (placed.not() && attempts < balance.spawn.maxAttempts) {
-                    attempts++
-                    val (x, y) = tiles[random.nextInt(tiles.size)]
-                    if ((x to y) in occupied) continue
-                    val rarest = perLevel.values.min()
-                    val level = perLevel.filterValues { it == rarest }.keys.random(random)
-                    val res = if (kind == MapObjectKind.FIELD) Resource.entries[random.nextInt(Resource.entries.size)] else null
-                    val id = MapObjectT.insert {
-                        it[MapObjectT.kind] = kind
-                        it[MapObjectT.x] = x
-                        it[MapObjectT.y] = y
-                        it[zone] = zs.zone
-                        it[MapObjectT.level] = level
-                        it[resType] = res
-                        it[amount] = if (res != null) rules.fieldStock(level, res) else 0
-                        it[playerId] = null
-                        it[occupiedBy] = null
-                    }[MapObjectT.id]
-                    perLevel[level] = rarest + 1
-                    occupied += x to y
-                    changedObjects += id
-                    placed = true
-                }
+                var spot: Spot? = null
+                while (spot == null && tiles.hasNext()) spot = tiles.next().takeIf { (x, y) -> ground.fits(kind, x, y) }
+                val (x, y) = spot ?: return
+                val rarest = perLevel.values.min()
+                val level = perLevel.filterValues { it == rarest }.keys.random(random)
+                val res = if (kind == MapObjectKind.FIELD) Resource.entries[random.nextInt(Resource.entries.size)] else null
+                changedObjects += MapObjectT.insert {
+                    it[MapObjectT.kind] = kind
+                    it[MapObjectT.x] = x
+                    it[MapObjectT.y] = y
+                    it[zone] = zs.zone
+                    it[MapObjectT.level] = level
+                    it[resType] = res
+                    it[amount] = if (res != null) rules.fieldStock(level, res) else 0
+                    it[playerId] = null
+                    it[occupiedBy] = null
+                }[MapObjectT.id]
+                perLevel[level] = rarest + 1
+                ground.take(kind, x, y)
             }
         }
-        fill(MapObjectKind.ZOMBIE, zs.zombies)
-        if (nestsDue) fill(MapObjectKind.NEST, zs.nests)
         fill(MapObjectKind.FIELD, zs.fields)
+        if (nestsDue) fill(MapObjectKind.NEST, zs.nests)
+        fill(MapObjectKind.ZOMBIE, zs.zombies)
     }
 }
 
@@ -192,34 +188,25 @@ private fun Ctx.announceEndedProtection() {
         .forEach { row -> changedObjects += listOfNotNull(baseOf(row[PlayerT.id])?.id) }
 }
 
-internal fun Ctx.zoneTiles(): Map<Int, List<Pair<Int, Int>>> = (1..3).associateWith { z ->
-    buildList { for (x in 0 until balance.map.width) for (y in 0 until balance.map.height) if (rules.zoneOf(x, y) == z) add(x to y) }
-}
-
 /**
  * Part of the map objects moves every night. Whatever is hunted or gathered respawns anywhere in the zone, so without this
- * everything ends up out of reach of a small group of players after about two months (E-50). Targets of marches stay.
+ * everything ends up out of reach of a small group of players after about two months (E-50). Targets of marches stay. Whatever stands wrong,
+ * e.g. because somebody was on the way when the landscape changed, moves in any case.
  */
 private fun Ctx.moveMapObjects() {
-    val targets = MarchT.selectAll().mapNotNull { it[MarchT.targetId] }.toHashSet()
-    RallyT.selectAll().where { RallyT.state inList listOf(RallyState.WAITING, RallyState.MARCHING) }.forEach { targets += it[RallyT.targetId] }
-    val objects = MapObjectT.selectAll().map { it.toMapObject() }
-    val occupied = objects.map { it.x to it.y }.toHashSet()
-    val zoneTiles = zoneTiles()
-    objects.filter { it.kind !in STAYING && it.occupiedBy == null && it.id !in targets }
+    moveMisplaced()
+    val objects = mapObjects()
+    val ground = groundFor(objects)
+    val targets = marchTargets()
+    objects.filter { it.kind in SPAWNED && it.occupiedBy == null && it.id !in targets }
         .filter { random.nextDouble() < balance.spawn.nightlyMoveShare }.forEach { o ->
-            val tiles = zoneTiles.getValue(o.zone)
-            // Left over from a zone that no longer exists after a change of the balance file.
-            if (tiles.isEmpty()) return@forEach
-            val (nx, ny) = (1..balance.spawn.maxAttempts).firstNotNullOfOrNull { tiles[random.nextInt(tiles.size)].takeIf { it !in occupied } } ?: return@forEach
-            MapObjectT.update({ MapObjectT.id eq o.id }) { it[x] = nx; it[y] = ny }
-            occupied -= o.x to o.y
-            occupied += nx to ny
-            changedObjects += o.id
+            // No tiles: left over from a zone that no longer exists after a change of the balance file.
+            val (x, y) = ground.randomSpot(o.kind, rules.zoneTiles[o.zone].orEmpty(), random) ?: return@forEach
+            ground.free(o)
+            ground.take(o.kind, x, y)
+            moveObject(o, x, y)
         }
 }
-
-private val STAYING = setOf(MapObjectKind.BASE, MapObjectKind.OUTPOST, MapObjectKind.BOSS)
 
 // ---------------------------------------------------------------- Daily reset
 

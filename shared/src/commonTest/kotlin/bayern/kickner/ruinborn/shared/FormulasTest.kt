@@ -89,8 +89,8 @@ class FormulasTest {
         assertEquals(2, rules.maxTierFor(5))
         assertEquals(5, rules.maxTierFor(20))
         assertEquals(1_000_000L, rules.trainTimeMs(UnitType.INFANTRY, 1, 100))
-        assertEquals(Cost(1500, 1000, 250), rules.healCost(listOf(TroopCount(UnitType.INFANTRY, 1, 100))))
-        assertEquals(300_000L, rules.healTimeMs(listOf(TroopCount(UnitType.INFANTRY, 1, 100))))
+        assertEquals(Cost(1050, 700, 175), rules.healCost(listOf(TroopCount(UnitType.INFANTRY, 1, 100))))
+        assertEquals(1_000_000L, rules.healTimeMs(listOf(TroopCount(UnitType.INFANTRY, 1, 100))))
     }
 
     @Test

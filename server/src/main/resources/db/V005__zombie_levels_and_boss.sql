@@ -1,4 +1,4 @@
--- Version 0.5.0: 30 instead of 50 zombie levels (E-122) and the map boss (E-124).
+-- Version 0.4.0: 30 instead of 50 zombie levels (E-122) and the map boss (E-124).
 
 -- Levels 21 to 50 become 20 to 30. Each one moves to the new level of the same strength, rounded down.
 UPDATE player SET max_zombie_level = CASE

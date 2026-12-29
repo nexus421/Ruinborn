@@ -4,11 +4,15 @@ import bayern.kickner.ruinborn.client.Assets
 import bayern.kickner.ruinborn.client.dialog.bonuses
 import bayern.kickner.ruinborn.client.render.gfx.BossSprite
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
+import bayern.kickner.ruinborn.client.render.gfx.CitySprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
 import bayern.kickner.ruinborn.client.render.gfx.Dir
 import bayern.kickner.ruinborn.client.render.gfx.FxSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
+import bayern.kickner.ruinborn.client.render.gfx.OutpostSprite
+import bayern.kickner.ruinborn.client.render.gfx.PlaceSprite
+import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import bayern.kickner.ruinborn.client.render.gfx.TileSprite
 import bayern.kickner.ruinborn.client.render.gfx.UnitAction
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
@@ -36,6 +40,9 @@ import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.world.Tile
+import bayern.kickner.ruinborn.shared.world.WorldPlace
+import bayern.kickner.ruinborn.shared.world.WorldPlan
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.OrthographicCamera
@@ -102,9 +109,14 @@ class MapRenderer(private val assets: Assets) : Disposable {
     private val chevron = sprites.shape("chevron").keyFrames[0]
     private val flame = sprites.shape("flame", BaseRenderer.FLAMES)
     private val light = LightMap(glow, white)
-    private val scatterFrames = KINDS.map { it?.let(sprites::frame) }
+    private val disc = sprites.shape("disc").keyFrames[0]
     private val scatter = Scatter(Gdx.files.internal("world/scatter.bin").readBytes(), SIZE, BORDER)
-    private val groundTiles = Gdx.files.internal("world/tiles.txt").readString("UTF-8").lines().filter { it.isNotBlank() }.toSet()
+    private val kinds = ScatterKind.read(Gdx.files.internal("world/scatter.txt").readString("UTF-8")).toTypedArray()
+
+    /** Pictures of the kinds in the scatter, `null` is a fire. */
+    private val scatterDefs = kinds.map { k -> k.region.takeIf { it.isNotEmpty() }?.let(LANDSCAPE::getValue) }
+    private val scatterFrames = scatterDefs.map { it?.let(sprites::frame) }
+    private val groundTiles = listOf("tiles", "fine").flatMap { Gdx.files.internal("world/$it.txt").readString("UTF-8").lines() }.filter { it.isNotBlank() }.toSet()
     private val threats = ThreatLevels()
 
     // ---- Prepared once per change of the map
@@ -113,21 +125,42 @@ class MapRenderer(private val assets: Assets) : Disposable {
     private var height = 0
     private var objects: Array<MapObjectDto?> = emptyArray()
     private var covered = BooleanArray(SIZE * SIZE)
+
+    /** Tiles something of the game stands on, and those around outposts that an alliance holds. */
+    private var standing = BooleanArray(SIZE * SIZE)
+    private var lively = BooleanArray(SIZE * SIZE)
+    private val places = arrayOfNulls<WorldPlace>(SIZE * SIZE).also { a -> WorldPlace.entries.forEach { a[index(it.x, it.y)] = it } }
     private var borders = TerritoryBorders(emptyMap())
     private var outposts: List<MapObjectDto> = emptyList()
 
-    // ---- Visible area of the current frame as sums (depth) and differences (sideways) of tile coordinates
+    // ---- Visible area of the current frame as sums (depth) and differences (sideways) of tile coordinates. The part of it in which small
+    // things can be seen is a little smaller than the one for houses and places.
     private var sumFrom = 0
     private var sumTo = 0
     private var sideFrom = 0
     private var sideTo = 0
+    private var smallSums = 0..0
+    private var smallSides = 0..0
 
     private fun tileAt(sx: Float, sy: Float): Pair<Int, Int> = floor(Iso.worldX(sx, sy)).toInt() to floor(Iso.worldY(sx, sy)).toInt()
 
-    /** The tile a tap means: labels are on top of everything, then come the figures and last the ground. */
-    fun tapped(sx: Float, sy: Float, s: GameState): Pair<Int, Int> = labels.plates.lastOrNull { it.covers(sx, sy) }?.tile
-        ?: s.rules?.let { s.map.objects.values.figureAt(sx, sy, it) }?.let { it.x to it.y }
-        ?: tileAt(sx, sy)
+    /**
+     * The tile a tap means: labels are on top of everything, then come the figures and last the ground. Outposts and special places take
+     * several tiles, all of them mean the one in the middle. Their pictures are wide and full of gaps. Whoever stands behind them comes first,
+     * and so does open ground: they only count where nothing else could be meant.
+     */
+    fun tapped(sx: Float, sy: Float, s: GameState): Pair<Int, Int> {
+        labels.plates.lastOrNull { it.covers(sx, sy) }?.let { return it.tile }
+        val rules = s.rules
+        rules?.let { r -> s.map.objects.values.filter { it.kind != MapObjectKind.OUTPOST }.figureAt(sx, sy, r) }?.let { return it.x to it.y }
+        val tile = tileAt(sx, sy)
+        val ground = middleOf(tile, s.map.outposts)
+        if (ground != tile || WorldPlan.at(tile.first, tile.second).let { it == Tile.OPEN || it == Tile.ROAD }) return ground
+        return listOfNotNull(rules?.let { s.map.outposts.figureAt(sx, sy, it) }?.let { it.x to it.y }, placeAt(sx, sy)?.let { it.x to it.y }).maxByOrNull { it.first + it.second } ?: tile
+    }
+
+    /** For tests: only figures and ground are left to tap. */
+    internal fun forgetLabels() = labels.plates.clear()
 
     /** Someone who moves or fights, drawn between the fixed things of the map. */
     private class Figure(val unit: UnitSprite, val action: UnitAction, val dir: Dir, val x: Float, val y: Float, val time: Float) {
@@ -143,11 +176,15 @@ class MapRenderer(private val assets: Assets) : Disposable {
         height = s.map.height
         objects = arrayOfNulls(width * height)
         covered = BooleanArray(SIZE * SIZE)
+        standing = BooleanArray(SIZE * SIZE)
+        lively = BooleanArray(SIZE * SIZE)
         s.map.objects.values.forEach { o ->
             if (o.x !in 0 until width || o.y !in 0 until height) return@forEach
             objects[o.y * width + o.x] = o
-            val r = if (o.kind == MapObjectKind.BASE || o.kind == MapObjectKind.OUTPOST || o.kind == MapObjectKind.BOSS) 1 else 0
-            for (dx in -r..r) for (dy in -r..r) cover(o.x + dx, o.y + dy)
+            // The yard of an outpost is a whole one, also where a server has put it into the middle of the city.
+            standing.mark(o.x, o.y, if (o.kind == MapObjectKind.OUTPOST) 1 else 0)
+            covered.mark(o.x, o.y, if (o.kind == MapObjectKind.BASE || o.kind == MapObjectKind.OUTPOST || o.kind == MapObjectKind.BOSS) 1 else 0)
+            if (o.kind == MapObjectKind.OUTPOST && o.allianceId != null) lively.mark(o.x, o.y, YARD_REACH)
         }
         if (outposts != s.map.outposts) {
             outposts = s.map.outposts
@@ -155,9 +192,25 @@ class MapRenderer(private val assets: Assets) : Disposable {
         }
     }
 
-    /** No tree or ruin where something of the game stands. */
-    private fun cover(tx: Int, ty: Int) {
-        if (tx + BORDER in 0 until SIZE && ty + BORDER in 0 until SIZE) covered[(ty + BORDER) * SIZE + tx + BORDER] = true
+    private fun index(tx: Int, ty: Int) = (ty + BORDER) * SIZE + tx + BORDER
+    private fun onGround(tx: Int, ty: Int) = tx + BORDER in 0 until SIZE && ty + BORDER in 0 until SIZE
+
+    private fun BooleanArray.mark(tx: Int, ty: Int, reach: Int) {
+        for (dx in -reach..reach) for (dy in -reach..reach) if (onGround(tx + dx, ty + dy)) this[index(tx + dx, ty + dy)] = true
+    }
+
+    /**
+     * Whether a tree, a car or a house of the landscape is there right now. Trees make room for whatever stands beside them, a house only
+     * for something that stands on its own tiles (E-132).
+     */
+    private fun isThere(kind: Int, tx: Int, ty: Int): Boolean {
+        val k = kinds[kind]
+        if (k.shown != Shown.ALWAYS && lively[index(tx, ty)] != (k.shown == Shown.HELD)) return false
+        if (k.footprint == 1) return covered[index(tx, ty)].not()
+        val x0 = tx + 1 - k.footprint / 2
+        val y0 = ty - k.footprint / 2
+        for (x in x0 until x0 + k.footprint) for (y in y0 until y0 + k.footprint) if (onGround(x, y) && standing[index(x, y)]) return false
+        return true
     }
 
     private fun objectAt(tx: Int, ty: Int): MapObjectDto? = if (tx in 0 until width && ty in 0 until height) objects[ty * width + tx] else null
@@ -166,10 +219,12 @@ class MapRenderer(private val assets: Assets) : Disposable {
         val w = cam.viewportWidth * cam.zoom / 2
         val h = cam.viewportHeight * cam.zoom / 2
         // Things rise up from their tile, so tiles below the screen can still be visible.
-        sumFrom = ceil(-(cam.position.y + h + 70f) / (Iso.TILE_H / 2) - 1).toInt()
-        sumTo = floor(-(cam.position.y - h - 190f) / (Iso.TILE_H / 2) - 1).toInt()
-        sideFrom = floor((cam.position.x - w - 120f) / (Iso.TILE_W / 2)).toInt()
-        sideTo = ceil((cam.position.x + w + 120f) / (Iso.TILE_W / 2)).toInt()
+        fun sums(up: Float, down: Float) = ceil(-(cam.position.y + h + down) / (Iso.TILE_H / 2) - 1).toInt()..floor(-(cam.position.y - h - up) / (Iso.TILE_H / 2) - 1).toInt()
+        fun sides(reach: Float) = floor((cam.position.x - w - reach) / (Iso.TILE_W / 2)).toInt()..ceil((cam.position.x + w + reach) / (Iso.TILE_W / 2)).toInt()
+        smallSums = sums(190f, 70f)
+        smallSides = sides(120f)
+        sums(REACH_UP, REACH_DOWN).let { sumFrom = it.first; sumTo = it.last }
+        sides(REACH_SIDE).let { sideFrom = it.first; sideTo = it.last }
     }
 
     private fun visible(tx: Int, ty: Int) = tx + ty in sumFrom..sumTo && tx - ty in sideFrom..sideTo
@@ -201,8 +256,8 @@ class MapRenderer(private val assets: Assets) : Disposable {
                     MapObjectKind.OUTPOST -> light.spot(batch, if (o.allianceId == null) Glow.RED else Glow.LAMP, x, y + 20f, 210f)
                     MapObjectKind.BOSS -> bossLight(batch, x, y, time)
                     MapObjectKind.NEST -> light.spot(batch, Glow.RED, x, y, 130f, 0.7f + 0.3f * sin(time * 2.2f + tx))
-                    else -> if (covers(tx, ty).not()) scatter.each(tx, ty) { kind, _, _, _ ->
-                        if (KINDS[kind] == null) light.spot(batch, Glow.FIRE, x, y, 190f, 0.85f + 0.15f * sin(time * 7f + tx * 5f))
+                    else -> scatter.each(tx, ty) { kind, _, _, _ ->
+                        if (scatterDefs[kind] == null && isThere(kind, tx, ty)) light.spot(batch, Glow.FIRE, x, y, 190f, 0.85f + 0.15f * sin(time * 7f + tx * 5f))
                     }
                 }
             }
@@ -218,12 +273,6 @@ class MapRenderer(private val assets: Assets) : Disposable {
 
     private fun bossLight(batch: Batch, x: Float, y: Float, time: Float) = light.spot(batch, Glow.FIRE, x, y + 60f, 260f, 0.9f + 0.1f * sin(time * 3f))
 
-    private fun covers(tx: Int, ty: Int): Boolean {
-        val x = tx + BORDER
-        val y = ty + BORDER
-        return x !in 0 until SIZE || y !in 0 until SIZE || covered[y * SIZE + x]
-    }
-
     fun render(batch: Batch, cam: OrthographicCamera, s: GameState, rules: Rules, now: Long, time: Float, selected: Pair<Int, Int>?, lively: Boolean) {
         val p = s.player ?: return
         val me = p.playerId
@@ -237,9 +286,9 @@ class MapRenderer(private val assets: Assets) : Disposable {
         val alarm = p.incoming.map { it.marchId }.toSet()
 
         ground(batch, cam)
-        eachObject { footprint(batch, it, me) }
+        eachObject { footprint(batch, it, me, myAlliance, rules, cam.zoom <= SMALL_LABELS_UNTIL) }
         borders.draw(batch, white, ::visible) { outpostRelation(it, myAlliance).color() }
-        selected?.let { (x, y) -> batch.drawSprite(sprites, TileSprite.SELECT.def, x + 0.5f, y + 0.5f) }
+        selected?.let { (x, y) -> selection(batch, x, y) }
 
         val marches = s.allMarches.filter { it.state == MarchState.OUTBOUND || it.state == MarchState.RETURNING }
         marches.forEach { m -> route(batch, m, relationOf(m.playerId, m.allianceId, me, myAlliance).color(), time, m.id in alarm) }
@@ -250,6 +299,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         walking.forEach { march(it, now, time) }
         battles.forEach { fight(it, time) }
         gatherers(s, time)
+        s.map.outposts.forEach { guards(it, time) }
         figures.sortBy { it.depth }
 
         val far = cam.zoom > SMALL_UNTIL
@@ -257,13 +307,20 @@ class MapRenderer(private val assets: Assets) : Disposable {
         for (sum in sumFrom..sumTo) {
             while (i < figures.size && figures[i].depth < sum + 1f) figure(batch, figures[i++])
             line(sum) { tx, ty ->
-                val o = objectAt(tx, ty)
-                if (o != null) drawObject(batch, rules, o, time, fights = o.kind == MapObjectKind.BOSS && battles.any { it.event.x == tx && it.event.y == ty })
-                else if (covers(tx, ty).not()) scatter.each(tx, ty) { kind, dx, dy, scale ->
-                    val def = KINDS[kind]
+                val near = sum in smallSums && tx - ty in smallSides
+                scatter.each(tx, ty) { kind, dx, dy, scale ->
                     // There can be thousands of them. From far away nobody misses a bush.
-                    if (def != null) { if (far.not() || kind !in SMALL) scatterFrames[kind]!!.let { batch.drawAnchored(it, Iso.screenX(tx + dx, ty + dy), Iso.screenY(tx + dx, ty + dy), def.anchorX, def.anchorY, scale / def.scale) } }
-                    else batch.drawCentered(flame.getKeyFrame(time + tx), Iso.screenX(tx + dx, ty + dy), Iso.screenY(tx + dx, ty + dy), scale / BaseRenderer.SHAPE_PX)
+                    if ((near || kinds[kind].footprint > 1) && (far.not() || kinds[kind].small.not()) && isThere(kind, tx, ty)) {
+                        val x = Iso.screenX(tx + dx, ty + dy)
+                        val y = Iso.screenY(tx + dx, ty + dy)
+                        val def = scatterDefs[kind]
+                        if (def != null) batch.drawAnchored(scatterFrames[kind]!!, x, y, def.anchorX, def.anchorY, scale / def.scale)
+                        else batch.drawCentered(flame.getKeyFrame(time + tx), x, y, scale / BaseRenderer.SHAPE_PX)
+                    }
+                }
+                if (onGround(tx, ty)) places[index(tx, ty)]?.let { picture(batch, SpriteMap.place(it).def, tx, ty) }
+                objectAt(tx, ty)?.let { o ->
+                    drawObject(batch, rules, o, time, myAlliance, fights = o.kind == MapObjectKind.BOSS && battles.any { it.event.x == tx && it.event.y == ty })
                 }
             }
         }
@@ -292,27 +349,29 @@ class MapRenderer(private val assets: Assets) : Disposable {
     // ---------------------------------------------------------------- Ground
 
     private fun ground(batch: Batch, cam: OrthographicCamera) {
-        val left = -SIZE * Iso.TILE_W / 2
-        val top = 2 * BORDER * Iso.TILE_H / 2
-        val w = cam.viewportWidth * cam.zoom / 2
-        val h = cam.viewportHeight * cam.zoom / 2
-        val cols = floor((cam.position.x - w - left) / CHUNK).toInt()..floor((cam.position.x + w - left) / CHUNK).toInt()
-        val rows = floor((top - cam.position.y - h) / CHUNK).toInt()..floor((top - cam.position.y + h) / CHUNK).toInt()
         // The small overview is always there, sharp tiles follow as soon as they are loaded.
-        batch.draw(assets.overview, left, top - SIZE * Iso.TILE_H, SIZE * Iso.TILE_W, SIZE * Iso.TILE_H)
-        for (row in rows) for (col in cols) {
-            val name = "ground-$col-$row.jpg"
-            if (name !in groundTiles) continue
-            val t = pictures.get("world/$name") ?: continue
-            batch.draw(t, left + col * CHUNK, top - (row + 1) * CHUNK, CHUNK, CHUNK)
-        }
+        batch.draw(assets.overview, LEFT, TOP - SIZE * Iso.TILE_H, SIZE * Iso.TILE_W, SIZE * Iso.TILE_H)
+        tiles(batch, cam, "ground", CHUNK)
+        // Streets, yards and special places also exist in double size.
+        if (cam.zoom < DETAIL_UNTIL) tiles(batch, cam, "fine", CHUNK / 2)
         if (cam.zoom < DETAIL_UNTIL) assets.drawDetail(batch, cam)
     }
 
-    /** Slow shadows of clouds and, with [light], mist over the ruins in the middle. */
+    private fun tiles(batch: Batch, cam: OrthographicCamera, kind: String, size: Float) {
+        val w = cam.viewportWidth * cam.zoom / 2
+        val h = cam.viewportHeight * cam.zoom / 2
+        for (row in floor((TOP - cam.position.y - h) / size).toInt()..floor((TOP - cam.position.y + h) / size).toInt()) {
+            for (col in floor((cam.position.x - w - LEFT) / size).toInt()..floor((cam.position.x + w - LEFT) / size).toInt()) {
+                val name = "$kind-$col-$row.jpg"
+                if (name in groundTiles) pictures.get("world/$name")?.let { batch.draw(it, LEFT + col * size, TOP - (row + 1) * size, size, size) }
+            }
+        }
+    }
+
+    /** Slow shadows of clouds and, with [light], a thin haze over the city. */
     private fun clouds(batch: Batch, time: Float, light: Boolean) {
         if (light) {
-            batch.setColor(0.52f, 0.46f, 0.45f, 0.15f)
+            batch.setColor(0.52f, 0.50f, 0.47f, 0.06f)
             val cx = Iso.screenX(width / 2f, height / 2f)
             val cy = Iso.screenY(width / 2f, height / 2f)
             for (i in 0 until 16) {
@@ -335,25 +394,61 @@ class MapRenderer(private val assets: Assets) : Disposable {
     // ---------------------------------------------------------------- Objects
 
     /**
-     * Trampled ground under the objects and the ring around the own base. They lie flat, so they all come before anything that stands
-     * up: these shapes are in another atlas than the sprites, and every change of the texture costs a draw call.
+     * Trampled ground under the objects, the ring around the own base and those of everything that can be hunted or gathered: a ring always
+     * has the color of the plate in front of it (E-136). They lie flat, so they all come before anything that stands up: these shapes are in
+     * another atlas than the sprites, and every change of the texture costs a draw call.
      */
-    private fun footprint(batch: Batch, o: MapObjectDto, me: Long) {
+    private fun footprint(batch: Batch, o: MapObjectDto, me: Long, myAlliance: Long?, rules: Rules, near: Boolean) {
         val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
         val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
         val size = when (o.kind) {
             MapObjectKind.BASE -> 1.1f
-            MapObjectKind.OUTPOST, MapObjectKind.BOSS -> 1.5f
+            MapObjectKind.BOSS -> 1.5f
             MapObjectKind.NEST -> 1f
             MapObjectKind.ZOMBIE -> 0.7f
-            MapObjectKind.FIELD -> return
+            MapObjectKind.FIELD, MapObjectKind.OUTPOST -> 0f
         }
-        batch.drawCentered(trample, x, y, size / BaseRenderer.SHAPE_PX)
-        if (o.kind == MapObjectKind.BASE && o.playerId == me) {
-            batch.color = OWN
-            batch.drawCentered(ring, x, y, 1.2f / BaseRenderer.SHAPE_PX)
-            batch.color = Color.WHITE
+        if (size > 0) batch.drawCentered(trample, x, y, size / BaseRenderer.SHAPE_PX)
+        if (o.kind == MapObjectKind.BASE && o.playerId == me) ring(batch, x, y, 1.2f, OWN)
+        if (near.not()) return
+        val color = colorOf(o, me, myAlliance, rules) ?: return
+        val r = if (o.kind == MapObjectKind.NEST) NEST_RING else RING
+        batch.setColor(color.r, color.g, color.b, if (o.kind == MapObjectKind.FIELD && o.occupiedByMarchId == null) 0.07f else 0.17f)
+        batch.draw(disc, x - DISC_HALF * r, y - DISC_HALF * r / 2, DISC_HALF * 2 * r, DISC_HALF * r)
+        ring(batch, x, y, r, color)
+    }
+
+    private fun ring(batch: Batch, x: Float, y: Float, size: Float, color: Color) {
+        batch.color = color
+        batch.drawCentered(ring, x, y, size / BaseRenderer.SHAPE_PX)
+        batch.color = Color.WHITE
+    }
+
+    /** What a ring and its plate tell: how dangerous a group is, whose march works on a field. `null` for everything with a name of its own. */
+    private fun colorOf(o: MapObjectDto, me: Long, myAlliance: Long?, rules: Rules): Color? = when (o.kind) {
+        MapObjectKind.ZOMBIE -> threats.of(o.level, rules).color()
+        MapObjectKind.NEST -> ENEMY
+        MapObjectKind.FIELD -> objectOwner(o)?.let { relationOf(it.playerId, it.allianceId, me, myAlliance).color() } ?: FREE_FIELD
+        else -> null
+    }
+
+    /** A white ring around whatever was tapped, as large as it is. An empty tile gets its own outline. */
+    private fun selection(batch: Batch, tx: Int, ty: Int) {
+        val o = objectAt(tx, ty)
+        val size = when {
+            o?.kind == MapObjectKind.OUTPOST || onGround(tx, ty) && places[index(tx, ty)] != null -> 2.6f
+            o?.kind == MapObjectKind.BOSS -> 1.7f
+            o?.kind == MapObjectKind.BASE -> 1.32f
+            o?.kind == MapObjectKind.NEST -> NEST_RING * 1.2f
+            o != null -> RING * 1.25f
+            else -> return batch.drawSprite(sprites, TileSprite.SELECT.def, tx + 0.5f, ty + 0.5f)
         }
+        ring(batch, Iso.screenX(tx + 0.5f, ty + 0.5f), Iso.screenY(tx + 0.5f, ty + 0.5f), size, Color.WHITE)
+    }
+
+    /** Outposts and special places have files of their own, they load when they come into view. */
+    private fun picture(batch: Batch, def: SpriteDef, tx: Int, ty: Int) {
+        pictures.get("${def.region}.png")?.let { batch.drawStrip(it, def, Iso.screenX(tx + 0.5f, ty + 0.5f), Iso.screenY(tx + 0.5f, ty + 0.5f)) }
     }
 
     private fun boss(batch: Batch, tx: Int, ty: Int, time: Float, fights: Boolean) {
@@ -372,22 +467,23 @@ class MapRenderer(private val assets: Assets) : Disposable {
         labels.tile = null
     }
 
-    private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, time: Float, fights: Boolean = false) {
+    private fun drawObject(batch: Batch, rules: Rules, o: MapObjectDto, time: Float, myAlliance: Long?, fights: Boolean) {
         val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
         val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
         when (o.kind) {
             MapObjectKind.BASE -> {
-                batch.color = SpriteMap.skinTint(o.skin)
-                batch.drawAt(sprites, BuildingSprite.MAPBASE.at(o.hq), x, y, size = BASE_SIZE)
-                batch.color = Color.WHITE
+                batch.drawAt(sprites, SpriteMap.base(o.skin, o.hq), x, y, size = BASE_SIZE)
                 if (o.trophy) batch.drawAt(sprites, DecoSprite.TROPHY.def, x + 98f, y - 8f, size = 1.25f)
             }
             MapObjectKind.BOSS -> boss(batch, o.x, o.y, time, fights)
             MapObjectKind.OUTPOST -> {
-                batch.drawAt(sprites, SpriteMap.outpost(rules.outpostSite(o.site) ?: return).def, x, y, time, OUTPOST_SIZE)
-                if (o.allianceId == null) {
-                    batch.drawUnit(sprites, UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, o.x + 1.15f, o.y + 0.75f, time + o.id)
-                    batch.drawUnit(sprites, UnitSprite.BRUTE, UnitAction.IDLE, Dir.SE, o.x + 0.8f, o.y + 1.15f, time + o.id * 0.7f)
+                // The same place in both states: a ruin while the zombies hold it, with a flag above it while an alliance does (E-134).
+                val look = SpriteMap.outpost(rules.outpostSite(o.site) ?: return)
+                picture(batch, if (o.allianceId == null) look.ruin else look.held, o.x, o.y)
+                if (o.allianceId != null) {
+                    batch.color = outpostRelation(o.allianceId, myAlliance).color()
+                    batch.drawAt(sprites, DecoSprite.FLAG.def, x + look.flagX, y + look.flagY, time)
+                    batch.color = Color.WHITE
                 }
             }
             MapObjectKind.NEST -> {
@@ -434,6 +530,13 @@ class MapRenderer(private val assets: Assets) : Disposable {
         val unit = if (m.kind == MarchKind.GATHER) UnitSprite.WORKER else UnitSprite.SOLDIER
         val n = if (m.kind == MarchKind.GATHER) 2 else 1 + listOf(20, 200, 2000).count { m.troopCount > it }
         TROOP.take(n).forEachIndexed { i, (dx, dy) -> add(unit, UnitAction.WALK, dir, x + dx, y + dy, time + m.id + i * 0.13f) }
+    }
+
+    /** The zombies in front of an outpost they hold, on both sides of its front corner. */
+    private fun guards(o: MapObjectDto, time: Float) {
+        if (o.allianceId != null) return
+        add(UnitSprite.ZOMBIE, UnitAction.IDLE, Dir.SW, o.x + 2.15f, o.y + 1.35f, time + o.id)
+        add(UnitSprite.BRUTE, UnitAction.IDLE, Dir.SE, o.x + 1.2f, o.y + 2.2f, time + o.id * 0.7f)
     }
 
     /** Workers on occupied fields. */
@@ -506,43 +609,37 @@ class MapRenderer(private val assets: Assets) : Disposable {
     private fun labels(batch: Batch, cam: OrthographicCamera, rules: Rules, me: Long, myAlliance: Long?) {
         val z = labels.scale
         val near = cam.zoom <= SMALL_LABELS_UNTIL
-        // Small labels never overlap, so all shapes first and then all texts: that saves many texture changes.
+        // Plates never overlap, so all shapes first and then all texts: that saves many texture changes.
         if (near) {
             eachObject { o ->
+                val color = colorOf(o, me, myAlliance, rules) ?: return@eachObject
                 labels.tile = o.x to o.y
                 val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
-                val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - 27f * max(1f, z * 0.8f)
-                when (o.kind) {
-                    MapObjectKind.ZOMBIE -> labels.hexShape(batch, x, y, threats.of(o.level, rules).color(), Labels.DARK_RED)
-                    MapObjectKind.FIELD -> {
-                        val mine = objectOwner(o)?.let { relationOf(it.playerId, it.allianceId, me, myAlliance).color() }
-                        labels.plate(batch, x, y, 58f * z, 27f * z, mine ?: Labels.FAINT)
-                        o.resType?.let { labels.icon(batch, SpriteMap.resource(it), x - 12f * z, y, 25f) }
-                    }
-                    else -> {}
-                }
+                val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - plateBelow(o.kind)
+                labels.flat(batch, x, y, when (o.kind) { MapObjectKind.NEST -> 78f; MapObjectKind.FIELD -> 50f; else -> 38f }, color)
+                if (o.kind == MapObjectKind.FIELD) o.resType?.let { labels.icon(batch, SpriteMap.resource(it), x - 12f * z, y, 19f) }
             }
             eachObject { o ->
-                labels.tile = o.x to o.y
-                val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
-                val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - 27f * max(1f, z * 0.8f)
-                when (o.kind) {
-                    MapObjectKind.ZOMBIE -> labels.level(batch, x, y, o.level)
-                    MapObjectKind.FIELD -> labels.text(batch, x + 13f * z, y, o.level.toString(), 18f, FIELD)
-                    else -> {}
+                if (o.kind == MapObjectKind.ZOMBIE || o.kind == MapObjectKind.NEST || o.kind == MapObjectKind.FIELD) {
+                    val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
+                    val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f) - plateBelow(o.kind)
+                    labels.flatText(batch, if (o.kind == MapObjectKind.FIELD) x + 10f * z else x, y, if (o.kind == MapObjectKind.NEST) tr("map.nestLabel", o.level) else o.level.toString())
                 }
             }
+            WorldPlace.entries.forEach { p -> if (visible(p.x, p.y)) {
+                labels.tile = p.x to p.y
+                labels.pill(batch, Iso.screenX(p.x + 0.5f, p.y + 0.5f), Iso.screenY(p.x + 0.5f, p.y + 0.5f) - 92f - 6f * z, p.title, Labels.FAINT, 14f)
+            } }
         }
         eachObject { o ->
             labels.tile = o.x to o.y
             val x = Iso.screenX(o.x + 0.5f, o.y + 0.5f)
             val y = Iso.screenY(o.x + 0.5f, o.y + 0.5f)
             when (o.kind) {
-                MapObjectKind.NEST -> if (near) labels.pill(batch, x, y - 38f, tr("map.nestLabel", o.level), ENEMY, 17f)
                 MapObjectKind.OUTPOST -> {
                     val site = rules.outpostSite(o.site) ?: return@eachObject
                     val color = outpostRelation(o.allianceId, myAlliance).color()
-                    labels.name(batch, x, y - 56f - 6f * z, (o.allianceTag?.let { "[$it] " } ?: "") + site.name, if (o.allianceId == null) rules.outpostThreat(site, o.hordes) else null, color)
+                    labels.name(batch, x, y - 100f - 6f * z, (o.allianceTag?.let { "[$it] " } ?: "") + site.name, if (o.allianceId == null) rules.outpostThreat(site, o.hordes) else null, color)
                 }
                 MapObjectKind.BASE -> {
                     val color = relationOf(o.playerId, o.allianceId, me, myAlliance).color()
@@ -555,6 +652,9 @@ class MapRenderer(private val assets: Assets) : Disposable {
         }
         labels.tile = null
     }
+
+    /** Distance of the plate below the middle of the tile. It touches the front of the ring and grows with the text. */
+    private fun plateBelow(kind: MapObjectKind) = (if (kind == MapObjectKind.NEST) 27f else 19f) + 5f * labels.scale
 
     /** March that works on a field. */
     private fun objectOwner(o: MapObjectDto): MarchDto? = o.occupiedByMarchId?.let { map?.marches?.get(it) }
@@ -569,7 +669,9 @@ class MapRenderer(private val assets: Assets) : Disposable {
         const val BORDER = 8
         const val SIZE = 116
 
-        /** Units per ground tile: 928 pixels at half resolution. */
+        /** Top left corner of the landscape in units, and units per ground tile: 928 pixels at half resolution. */
+        const val LEFT = -SIZE * Iso.TILE_W / 2
+        const val TOP = 2 * BORDER * Iso.TILE_H / 2
         const val CHUNK = 1856f
         const val DETAIL_UNTIL = 1.7f
         const val SMALL_LABELS_UNTIL = 1.75f
@@ -577,19 +679,31 @@ class MapRenderer(private val assets: Assets) : Disposable {
 
         val DAY = Color(0.94f, 0.925f, 0.886f, 1f)
         val NIGHT = Color(0.33f, 0.37f, 0.525f, 1f)
-        val FIELD = Color(1f, 0.89f, 0.68f, 1f)
+        val FREE_FIELD = Color(0.75f, 0.77f, 0.79f, 1f)
         val SWORD_RED = Color(0.76f, 0.25f, 0.17f, 1f)
         val SWORD_LINE = Color(1f, 0.89f, 0.69f, 1f)
 
-        /** Kinds in `scatter.bin`, the order is given by `Scatter` in the tools. `null` is a fire. */
-        val KINDS = listOf(
-            DecoSprite.PINE.def, DecoSprite.TREE.def, DecoSprite.BUSH.def, DecoSprite.ROCK.def, DecoSprite.DEAD_TREE.def, DecoSprite.WRECK.def,
-            BuildingSprite.RUIN_0.def, BuildingSprite.RUIN_1.def, BuildingSprite.RUIN_2.def, BuildingSprite.RUIN_3.def, null,
-        )
+        /** Everything `scatter.bin` can name, by the region in the atlas. */
+        val LANDSCAPE: Map<String, SpriteDef> = (DecoSprite.entries.map { it.def } + CitySprite.entries.map { it.def }).associateBy { it.region }
 
-        /** Bushes and rocks of [KINDS], left out when the camera is farther away than [SMALL_UNTIL]. */
-        val SMALL = 2..3
+        /** How far the largest pictures reach from the middle of their tile, in units. A house is drawn with the tile behind its own middle. */
+        private val LARGE = LANDSCAPE.values + OutpostSprite.entries.flatMap { listOf(it.ruin, it.held) } + PlaceSprite.entries.map { it.def }
+        val REACH_UP = LARGE.maxOf { (it.height - it.anchorY) / it.scale }
+        val REACH_DOWN = LARGE.maxOf { it.anchorY / it.scale } + Iso.TILE_H / 2
+        val REACH_SIDE = LARGE.maxOf { max(it.anchorX, it.width - it.anchorX) / it.scale } + Iso.TILE_W / 2
+
+        /** Bushes, rocks and cars are left out when the camera is farther away. */
         const val SMALL_UNTIL = 2f
+
+        /** Car parks lie at most this many tiles from the middle of their outpost. */
+        const val YARD_REACH = 6
+
+        /** Size of the rings around groups, fields and nests, 1 = the ring in the atlas. */
+        const val RING = 0.56f
+        const val NEST_RING = 0.8f
+
+        /** Half the width of the disc in units when it fills a ring of size 1. */
+        const val DISC_HALF = 84f
 
         val TROOP = listOf(0f to 0f, -0.24f to 0.2f, 0.22f to -0.18f, -0.05f to 0.36f)
         val ATTACKERS = listOf(0.55f to 0.1f, 0.3f to 0.45f, 0.62f to 0.5f)

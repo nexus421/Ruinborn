@@ -7,6 +7,7 @@ import bayern.kickner.ruinborn.shared.dto.HealRequest
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
+import bayern.kickner.ruinborn.shared.dto.UpgradeRequest
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.DailyTask
@@ -125,21 +126,47 @@ fun Ctx.train(pid: Long, req: TrainRequest): Res<Unit> {
     settle(pid)
     val unit = req.building.trains ?: return fail(ErrorCode.VALIDATION, "Dieses Gebäude bildet keine Truppen aus.")
     ensure(req.type == null || req.type == unit, ErrorCode.VALIDATION) { "Dieses Gebäude bildet ${unit.name} aus." }?.let { return it }
-    val level = buildings(pid).levelOf(req.building)
-    ensure(level >= 1, ErrorCode.REQUIREMENT_NOT_MET) { "Das Gebäude ist noch nicht gebaut." }?.let { return it }
-    ensure(req.tier in 1..balance.tiers.maxTier, ErrorCode.VALIDATION) { "Ungültige Truppenstufe." }?.let { return it }
-    val needed = rules.tierUnlockLevel(req.tier)
-    ensure(level >= needed, ErrorCode.REQUIREMENT_NOT_MET) { "Stufe T${req.tier} erfordert Gebäudestufe $needed." }?.let { return it }
-    val max = rules.orderSize(req.building, level)
-    ensure(req.count in 1..max, ErrorCode.VALIDATION) { "Anzahl 1 bis $max." }?.let { return it }
-    ensure(timers(pid).none { it.kind == TimerKind.TRAIN && it.target == req.building.name }, ErrorCode.QUEUE_FULL) {
-        "In diesem Gebäude läuft bereits eine Ausbildung."
-    }?.let { return it }
+    orderProblem(pid, req.building, req.tier, req.count)?.let { return it }
     val cost = rules.trainCost(unit, req.tier, req.count)
     pay(pid, cost).orReturn { return it }
     val duration = rules.trainTimeMs(unit, req.tier, req.count, speedBonus(pid, BonusKind.TRAIN_SPEED))
     insertTimer(pid, TimerKind.TRAIN, req.building.name, TimerPayload(unitType = unit, tier = req.tier, count = req.count), cost, now, duration)
     // The daily task "drill" counts when the order starts.
+    addDaily(pid, DailyTask.DRILL, req.count.toLong())
+    dirty(pid)
+    return OK
+}
+
+/** What training and upgrading have in common: the building, the new tier, the size of the order and a free queue. */
+private fun Ctx.orderProblem(pid: Long, building: BuildingType, tier: Int, count: Int): ResultFailure? {
+    val level = buildings(pid).levelOf(building)
+    ensure(level >= 1, ErrorCode.REQUIREMENT_NOT_MET) { "Das Gebäude ist noch nicht gebaut." }?.let { return it }
+    ensure(tier in 1..balance.tiers.maxTier, ErrorCode.VALIDATION) { "Ungültige Truppenstufe." }?.let { return it }
+    val needed = rules.tierUnlockLevel(tier)
+    ensure(level >= needed, ErrorCode.REQUIREMENT_NOT_MET) { "Stufe T$tier erfordert Gebäudestufe $needed." }?.let { return it }
+    val max = rules.orderSize(building, level)
+    ensure(count in 1..max, ErrorCode.VALIDATION) { "Anzahl 1 bis $max." }?.let { return it }
+    return ensure(timers(pid).none { it.kind == TimerKind.TRAIN && it.target == building.name }, ErrorCode.QUEUE_FULL) {
+        "In diesem Gebäude läuft bereits eine Ausbildung."
+    }
+}
+
+/**
+ * Turns units at home into a higher tier for the difference in costs and time (E-129). Until then they are away and do not defend.
+ * The order runs in the queue of the training building, cancelling brings the units back in their old tier.
+ */
+fun Ctx.upgrade(pid: Long, req: UpgradeRequest): Res<Unit> {
+    settle(pid)
+    val unit = req.building.trains ?: return fail(ErrorCode.VALIDATION, "Dieses Gebäude bildet keine Truppen aus.")
+    orderProblem(pid, req.building, req.tier, req.count)?.let { return it }
+    ensure(req.fromTier in 1 until req.tier, ErrorCode.VALIDATION) { "Aufwerten geht nur auf eine höhere Stufe." }?.let { return it }
+    val home = homeTroops(pid).firstOrNull { it.type == unit && it.tier == req.fromTier }?.count ?: 0
+    ensure(req.count <= home, ErrorCode.NOT_ENOUGH_TROOPS) { "Nicht genug Truppen zu Hause." }?.let { return it }
+    val cost = rules.upgradeCost(unit, req.fromTier, req.tier, req.count)
+    pay(pid, cost).orReturn { return it }
+    changeTroops(pid, unit, req.fromTier, -req.count, 0)
+    val duration = rules.upgradeTimeMs(unit, req.fromTier, req.tier, req.count, speedBonus(pid, BonusKind.TRAIN_SPEED))
+    insertTimer(pid, TimerKind.TRAIN, req.building.name, TimerPayload(unitType = unit, tier = req.tier, fromTier = req.fromTier, count = req.count), cost, now, duration)
     addDaily(pid, DailyTask.DRILL, req.count.toLong())
     dirty(pid)
     return OK
@@ -156,9 +183,9 @@ fun Ctx.heal(pid: Long, req: HealRequest): Res<Unit> {
         ensure(u.count <= w, ErrorCode.NOT_ENOUGH_TROOPS) { "So viele Verwundete gibt es nicht." }?.let { return it }
     }
     ensure(timers(pid).none { it.kind == TimerKind.HEAL }, ErrorCode.QUEUE_FULL) { "Es läuft bereits eine Heilung." }?.let { return it }
-    val cost = rules.healCost(units)
+    val cost = rules.healCost(units, playerBonuses(pid)[BonusKind.HEAL_COST])
     pay(pid, cost).orReturn { return it }
-    val duration = rules.healTimeMs(units, speedBonus(pid, BonusKind.HEAL_SPEED))
+    val duration = rules.healTimeMs(units, buildings(pid).levelOf(BuildingType.HOSPITAL), speedBonus(pid, BonusKind.HEAL_SPEED))
     insertTimer(pid, TimerKind.HEAL, "HOSPITAL", TimerPayload(units = units), cost, now, duration)
     dirty(pid)
     return OK
@@ -173,12 +200,13 @@ fun Ctx.ownTimer(pid: Long, timerId: Long): Res<TimerRow> {
     return ok(t!!)
 }
 
-/** Cancelling refunds 50 % of the costs. */
+/** Cancelling refunds 50 % of the costs. Units of an upgrade return in their old tier. */
 fun Ctx.cancelTimer(pid: Long, timerId: Long): Res<Unit> {
     val t = ownTimer(pid, timerId).orReturn { return it }
     val share = balance.timers.cancelRefundShare
     deleteTimer(t.id)
     endHelpRequest(t)
+    t.payload.fromTier?.let { changeTroops(pid, t.payload.unitType!!, it, t.payload.count!!, 0) }
     credit(pid, Cost(floorSafe(t.cost.food * share), floorSafe(t.cost.wood * share), floorSafe(t.cost.steel * share)))
     dirty(pid)
     return OK

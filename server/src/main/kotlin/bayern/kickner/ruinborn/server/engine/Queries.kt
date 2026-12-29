@@ -4,8 +4,10 @@ import bayern.kickner.ruinborn.server.db.AccountT
 import bayern.kickner.ruinborn.server.db.AllianceGiftT
 import bayern.kickner.ruinborn.server.db.AllianceMemberT
 import bayern.kickner.ruinborn.server.db.AllianceRequestT
+import bayern.kickner.ruinborn.server.db.AllianceStatT
 import bayern.kickner.ruinborn.server.db.AllianceT
 import bayern.kickner.ruinborn.server.db.ChatMessageT
+import bayern.kickner.ruinborn.server.db.PlayerStatT
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.db.ReportT
 import bayern.kickner.ruinborn.shared.ApiJson
@@ -23,6 +25,7 @@ import bayern.kickner.ruinborn.shared.dto.RankingEntryDto
 import bayern.kickner.ruinborn.shared.dto.ReportDto
 import bayern.kickner.ruinborn.shared.model.AllianceRank
 import bayern.kickner.ruinborn.shared.model.ErrorCode
+import bayern.kickner.ruinborn.shared.model.Stat
 import kotnexlib.ResultOf2
 import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
@@ -45,7 +48,7 @@ fun Ctx.chatHistory(pid: Long, apiChannel: String, before: Long?, limit: Int): R
     return ok(rows.map { chatDto(it, names, frames) }.reversed())
 }
 
-private fun storedReport(text: String): StoredReport = ApiJson.decodeFromString(StoredReport.serializer(), text)
+fun storedReport(text: String): StoredReport = ApiJson.decodeFromString(StoredReport.serializer(), text)
 
 fun reportList(pid: Long, before: Long?, limit: Int): List<ReportDto> =
     ReportT.selectAll()
@@ -136,27 +139,37 @@ fun Ctx.giftList(pid: Long): List<GiftDto> =
 
 // ---------------------------------------------------------------- Rankings and profile
 
+/** See [RankingDto.kind]. Who has nothing yet only stands in the rankings by power and by beaten zombies. */
 fun Ctx.ranking(viewer: Long, kind: String): Res<RankingDto> {
-    val topN = balance.rankings.topN
-    val tags = AllianceT.selectAll().associate { it[AllianceT.id] to it[AllianceT.tag] }
-    val memberOf = AllianceMemberT.selectAll().associate { it[AllianceMemberT.playerId] to it[AllianceMemberT.allianceId] }
-    val players = PlayerT.selectAll().associate { it[PlayerT.id] to it }
-    val names = AccountT.selectAll().associate { it[AccountT.id] to it[AccountT.username] }
-    data class E(val id: Long, val name: String, val value: Long, val tag: String?, val frame: bayern.kickner.ruinborn.shared.model.Cosmetic?)
-    val entries: List<E> = when (kind) {
-        "player-power" -> players.keys.map { E(it, names[it] ?: "?", powerOf(it), memberOf[it]?.let(tags::get), players[it]!![PlayerT.frame]) }
-        "zombies" -> players.keys.map { E(it, names[it] ?: "?", players[it]!![PlayerT.zombiesDefeated], memberOf[it]?.let(tags::get), players[it]!![PlayerT.frame]) }
-        "alliance-power" -> AllianceT.selectAll().map { a ->
-            val id = a[AllianceT.id]
-            E(id, a[AllianceT.name], allianceMembers(id).sumOf { powerOf(it.playerId) }, a[AllianceT.tag], null)
+    val week = kind.endsWith(WEEK)
+    val name = kind.removeSuffix(WEEK)
+    val forAlliances = name.startsWith(ALLIANCE)
+    val stat = Stat.entries.firstOrNull { it.name.lowercase() == name.removePrefix(ALLIANCE) }
+    val members = AllianceMemberT.selectAll().associate { it[AllianceMemberT.playerId] to it[AllianceMemberT.allianceId] }
+    val values: Map<Long, Long> = when {
+        kind == "player-power" -> allPlayerIds().associateWith { powerOf(it) }
+        kind == "alliance-power" -> AllianceT.selectAll().map { it[AllianceT.id] }.associateWith { id -> allianceMembers(id).sumOf { powerOf(it.playerId) } }
+        stat == null || forAlliances && stat.forAlliances.not() -> return fail(ErrorCode.NOT_FOUND, "Unbekannte Rangliste.")
+        forAlliances -> stats(AllianceStatT, stat, week)
+        stat == Stat.SUPPORT -> {
+            val own = members[viewer] ?: return fail(ErrorCode.NOT_IN_ALLIANCE, "Diese Rangliste gibt es nur in einer Allianz.")
+            stats(PlayerStatT, stat, week).filterKeys { members[it] == own }
         }
-        else -> return fail(ErrorCode.NOT_FOUND, "Unbekannte Rangliste.")
+        else -> stats(PlayerStatT, stat, week)
     }
-    val sorted = entries.sortedWith(compareByDescending<E> { it.value }.thenBy { it.name.lowercase() })
-    val ranked = sorted.mapIndexed { i, e -> RankingEntryDto(i + 1, e.id, e.name, e.value, e.tag, e.frame) }
-    val ownId = if (kind == "alliance-power") allianceIdOf(viewer) else viewer
-    return ok(RankingDto(kind, ranked.take(topN), ranked.firstOrNull { it.id == ownId }))
+    val alliances = AllianceT.selectAll().associateBy { it[AllianceT.id] }
+    val frames = PlayerT.selectAll().associate { it[PlayerT.id] to it[PlayerT.frame] }
+    val names = AccountT.selectAll().associate { it[AccountT.id] to it[AccountT.username] }
+    val ranked = values.map { (id, value) ->
+        if (forAlliances) RankingEntryDto(0, id, alliances.getValue(id)[AllianceT.name], value, alliances.getValue(id)[AllianceT.tag])
+        else RankingEntryDto(0, id, names[id] ?: "?", value, members[id]?.let { alliances.getValue(it)[AllianceT.tag] }, frames[id])
+    }.sortedWith(compareByDescending<RankingEntryDto> { it.value }.thenBy { it.name.lowercase() }).mapIndexed { i, e -> e.copy(rank = i + 1) }
+    val ownId = if (forAlliances) members[viewer] else viewer
+    return ok(RankingDto(kind, ranked.take(balance.rankings.topN), ranked.firstOrNull { it.id == ownId }))
 }
+
+private const val WEEK = "-week"
+private const val ALLIANCE = "alliance-"
 
 fun Ctx.profile(id: Long): Res<PlayerProfileDto> {
     val p = playerOrNull(id) ?: return fail(ErrorCode.NOT_FOUND, "Spieler nicht gefunden.")
@@ -167,7 +180,7 @@ fun Ctx.profile(id: Long): Res<PlayerProfileDto> {
     return ok(
         PlayerProfileDto(
             id, acc.username, aid, a?.get(AllianceT.tag), a?.get(AllianceT.name), powerOf(id), hqOf(id), p.skin, p.frame,
-            p.zombiesDefeated, base?.let { Pos(it.x, it.y) }, acc.createdAt,
+            p.zombiesDefeated, base?.let { Pos(it.x, it.y) }, acc.createdAt, publicStats(p),
         ),
     )
 }

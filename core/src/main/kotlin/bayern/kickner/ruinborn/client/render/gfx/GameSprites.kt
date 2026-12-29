@@ -31,7 +31,8 @@ object Iso {
 }
 
 /**
- * Access to all sprites from the atlases `game` (everything on the map) and `ui` (icons and shapes).
+ * Access to all sprites from the atlases `world` (whatever stands still on the map), `game` (everything that moves) and `ui` (icons and
+ * shapes). The first atlas that has a sprite is taken, so the map gets as much as possible from a single picture.
  * Animations are built and cached on first access. They are stateless and can be shared by
  * any number of units (each unit only keeps its own stateTime).
  */

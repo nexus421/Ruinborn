@@ -1,0 +1,1469 @@
+
+world.png
+size: 2048, 2048
+format: RGBA8888
+filter: MipMapLinearNearest, Linear
+repeat: none
+building/field_food-1
+  rotate: false
+  xy: 1232, 353
+  size: 185, 103
+  orig: 212, 105
+  offset: 26, 1
+  index: 0
+building/field_food-2
+  rotate: false
+  xy: 288, 1066
+  size: 210, 122
+  orig: 212, 124
+  offset: 1, 1
+  index: 0
+building/field_food-3
+  rotate: false
+  xy: 191, 701
+  size: 244, 124
+  orig: 280, 126
+  offset: 1, 1
+  index: 0
+building/field_steel-1
+  rotate: false
+  xy: 1717, 1217
+  size: 169, 94
+  orig: 180, 96
+  offset: 10, 1
+  index: 0
+building/field_steel-2
+  rotate: false
+  xy: 1890, 1215
+  size: 115, 96
+  orig: 128, 98
+  offset: 12, 1
+  index: 0
+building/field_steel-3
+  rotate: false
+  xy: 566, 472
+  size: 188, 138
+  orig: 196, 140
+  offset: 1, 1
+  index: 0
+building/field_wood-1
+  rotate: false
+  xy: 1128, 186
+  size: 153, 163
+  orig: 202, 165
+  offset: 1, 1
+  index: 0
+building/field_wood-2
+  rotate: false
+  xy: 1232, 460
+  size: 222, 169
+  orig: 246, 171
+  offset: 23, 1
+  index: 0
+building/field_wood-3
+  rotate: false
+  xy: 566, 614
+  size: 196, 172
+  orig: 202, 174
+  offset: 1, 1
+  index: 0
+building/mapbase-1
+  rotate: false
+  xy: 1717, 1315
+  size: 239, 139
+  orig: 242, 141
+  offset: 2, 1
+  index: 0
+building/mapbase-2
+  rotate: false
+  xy: 571, 1366
+  size: 280, 179
+  orig: 282, 181
+  offset: 1, 1
+  index: 0
+building/mapbase-3
+  rotate: false
+  xy: 781, 785
+  size: 280, 187
+  orig: 282, 189
+  offset: 1, 1
+  index: 0
+building/mapbase-4
+  rotate: false
+  xy: 312, 39
+  size: 280, 201
+  orig: 282, 203
+  offset: 1, 1
+  index: 0
+building/mapbase-5
+  rotate: false
+  xy: 4, 4
+  size: 280, 215
+  orig: 282, 217
+  offset: 1, 1
+  index: 0
+building/mapbase-6
+  rotate: false
+  xy: 191, 829
+  size: 280, 228
+  orig: 282, 230
+  offset: 1, 1
+  index: 0
+building/mapbase-7
+  rotate: false
+  xy: 855, 1380
+  size: 280, 232
+  orig: 282, 234
+  offset: 1, 1
+  index: 0
+building/mapbase-8
+  rotate: false
+  xy: 4, 1061
+  size: 280, 272
+  orig: 282, 274
+  offset: 1, 1
+  index: 0
+building/nest-1
+  rotate: false
+  xy: 1717, 1116
+  size: 156, 97
+  orig: 160, 99
+  offset: 3, 1
+  index: 0
+building/nest-1
+  rotate: false
+  xy: 1717, 1116
+  size: 156, 97
+  orig: 160, 99
+  offset: 3, 1
+  index: 2
+building/nest-1
+  rotate: false
+  xy: 1877, 1114
+  size: 156, 97
+  orig: 160, 99
+  offset: 3, 1
+  index: 1
+building/nest-1
+  rotate: false
+  xy: 1458, 407
+  size: 156, 97
+  orig: 160, 99
+  offset: 3, 1
+  index: 3
+city/building-site
+  rotate: false
+  xy: 278, 470
+  size: 284, 227
+  orig: 284, 227
+  offset: 0, 0
+  index: 0
+city/bus-x
+  rotate: false
+  xy: 1139, 1395
+  size: 93, 79
+  orig: 93, 79
+  offset: 0, 0
+  index: 0
+city/bus-y
+  rotate: false
+  xy: 1092, 379
+  size: 107, 71
+  orig: 107, 71
+  offset: 0, 0
+  index: 0
+city/car-x-1
+  rotate: false
+  xy: 1243, 988
+  size: 51, 36
+  orig: 51, 36
+  offset: 0, 0
+  index: 0
+city/car-x-2
+  rotate: false
+  xy: 1798, 885
+  size: 49, 35
+  orig: 49, 35
+  offset: 0, 0
+  index: 0
+city/car-x-3
+  rotate: false
+  xy: 1347, 1417
+  size: 47, 37
+  orig: 47, 37
+  offset: 0, 0
+  index: 0
+city/car-x-4
+  rotate: false
+  xy: 1938, 69
+  size: 49, 36
+  orig: 49, 36
+  offset: 0, 0
+  index: 0
+city/car-x-5
+  rotate: false
+  xy: 1991, 33
+  size: 47, 35
+  orig: 47, 35
+  offset: 0, 0
+  index: 0
+city/car-x-6
+  rotate: false
+  xy: 1824, 40
+  size: 49, 36
+  orig: 49, 36
+  offset: 0, 0
+  index: 0
+city/car-x-7
+  rotate: false
+  xy: 1943, 765
+  size: 48, 37
+  orig: 48, 37
+  offset: 0, 0
+  index: 0
+city/car-x-8
+  rotate: false
+  xy: 1877, 39
+  size: 49, 35
+  orig: 49, 35
+  offset: 0, 0
+  index: 0
+city/car-y-1
+  rotate: false
+  xy: 1992, 644
+  size: 47, 37
+  orig: 47, 37
+  offset: 0, 0
+  index: 0
+city/car-y-2
+  rotate: false
+  xy: 1930, 29
+  size: 49, 36
+  orig: 49, 36
+  offset: 0, 0
+  index: 0
+city/car-y-3
+  rotate: false
+  xy: 1298, 988
+  size: 51, 36
+  orig: 51, 36
+  offset: 0, 0
+  index: 0
+city/car-y-4
+  rotate: false
+  xy: 802, 1575
+  size: 49, 37
+  orig: 49, 37
+  offset: 0, 0
+  index: 0
+city/car-y-5
+  rotate: false
+  xy: 1820, 805
+  size: 50, 36
+  orig: 50, 36
+  offset: 0, 0
+  index: 0
+city/car-y-6
+  rotate: false
+  xy: 1863, 479
+  size: 49, 37
+  orig: 49, 37
+  offset: 0, 0
+  index: 0
+city/car-y-7
+  rotate: false
+  xy: 1961, 806
+  size: 49, 36
+  orig: 49, 36
+  offset: 0, 0
+  index: 0
+city/car-y-8
+  rotate: false
+  xy: 1943, 724
+  size: 48, 37
+  orig: 48, 37
+  offset: 0, 0
+  index: 0
+city/church
+  rotate: false
+  xy: 596, 35
+  size: 252, 208
+  orig: 252, 208
+  offset: 0, 0
+  index: 0
+city/city-tree
+  rotate: false
+  xy: 1920, 931
+  size: 66, 75
+  orig: 66, 75
+  offset: 0, 0
+  index: 0
+city/cottage-1
+  rotate: false
+  xy: 1568, 184
+  size: 125, 104
+  orig: 125, 104
+  offset: 0, 0
+  index: 0
+city/cottage-2
+  rotate: false
+  xy: 1429, 177
+  size: 135, 114
+  orig: 135, 114
+  offset: 0, 0
+  index: 0
+city/cottage-3
+  rotate: false
+  xy: 1571, 1195
+  size: 142, 113
+  orig: 142, 113
+  offset: 0, 0
+  index: 0
+city/cottage-4
+  rotate: false
+  xy: 1429, 295
+  size: 147, 108
+  orig: 147, 108
+  offset: 0, 0
+  index: 0
+city/cottage-5
+  rotate: false
+  xy: 1580, 292
+  size: 135, 111
+  orig: 135, 111
+  offset: 0, 0
+  index: 0
+city/debris-1
+  rotate: false
+  xy: 571, 1549
+  size: 227, 213
+  orig: 227, 213
+  offset: 0, 0
+  index: 0
+city/debris-2
+  rotate: false
+  xy: 1765, 1854
+  size: 279, 190
+  orig: 279, 190
+  offset: 0, 0
+  index: 0
+city/debris-3
+  rotate: false
+  xy: 852, 16
+  size: 251, 129
+  orig: 251, 129
+  offset: 0, 0
+  index: 0
+city/debris-4
+  rotate: false
+  xy: 1445, 1312
+  size: 268, 153
+  orig: 268, 153
+  offset: 0, 0
+  index: 0
+city/debris-5
+  rotate: false
+  xy: 580, 247
+  size: 234, 221
+  orig: 234, 221
+  offset: 0, 0
+  index: 0
+city/factory-1
+  rotate: false
+  xy: 1765, 1654
+  size: 274, 196
+  orig: 274, 196
+  offset: 0, 0
+  index: 0
+city/factory-2
+  rotate: false
+  xy: 766, 583
+  size: 274, 198
+  orig: 274, 198
+  offset: 0, 0
+  index: 0
+city/gas-station
+  rotate: false
+  xy: 1197, 633
+  size: 235, 168
+  orig: 235, 168
+  offset: 0, 0
+  index: 0
+city/left-x-1
+  rotate: false
+  xy: 1128, 149
+  size: 51, 33
+  orig: 51, 33
+  offset: 0, 0
+  index: 0
+city/left-x-2
+  rotate: false
+  xy: 1354, 1002
+  size: 51, 35
+  orig: 51, 35
+  offset: 0, 0
+  index: 0
+city/left-x-3
+  rotate: false
+  xy: 1768, 29
+  size: 49, 37
+  orig: 49, 37
+  offset: 0, 0
+  index: 0
+city/left-x-4
+  rotate: false
+  xy: 1571, 516
+  size: 43, 37
+  orig: 43, 37
+  offset: 0, 0
+  index: 0
+city/left-x-5
+  rotate: false
+  xy: 1769, 70
+  size: 51, 34
+  orig: 51, 34
+  offset: 0, 0
+  index: 0
+city/left-x-6
+  rotate: false
+  xy: 1831, 327
+  size: 51, 36
+  orig: 51, 36
+  offset: 0, 0
+  index: 0
+city/left-x-7
+  rotate: false
+  xy: 1995, 685
+  size: 48, 37
+  orig: 48, 37
+  offset: 0, 0
+  index: 0
+city/left-y-1
+  rotate: false
+  xy: 1943, 684
+  size: 38, 36
+  orig: 38, 36
+  offset: 0, 0
+  index: 0
+city/left-y-2
+  rotate: false
+  xy: 1719, 63
+  size: 45, 37
+  orig: 45, 37
+  offset: 0, 0
+  index: 0
+city/left-y-3
+  rotate: false
+  xy: 1995, 766
+  size: 49, 36
+  orig: 49, 36
+  offset: 0, 0
+  index: 0
+city/left-y-4
+  rotate: false
+  xy: 1409, 1002
+  size: 51, 35
+  orig: 51, 35
+  offset: 0, 0
+  index: 0
+city/left-y-5
+  rotate: false
+  xy: 1044, 592
+  size: 39, 36
+  orig: 39, 36
+  offset: 0, 0
+  index: 0
+city/left-y-6
+  rotate: false
+  xy: 1719, 22
+  size: 45, 37
+  orig: 45, 37
+  offset: 0, 0
+  index: 0
+city/left-y-7
+  rotate: false
+  xy: 1995, 726
+  size: 49, 36
+  orig: 49, 36
+  offset: 0, 0
+  index: 0
+city/office-tower-1
+  rotate: false
+  xy: 523, 1766
+  size: 281, 278
+  orig: 281, 278
+  offset: 0, 0
+  index: 0
+city/office-tower-2
+  rotate: false
+  xy: 4, 1337
+  size: 297, 311
+  orig: 297, 311
+  offset: 0, 0
+  index: 0
+city/old-town-1
+  rotate: false
+  xy: 808, 1822
+  size: 315, 222
+  orig: 315, 222
+  offset: 0, 0
+  index: 0
+city/old-town-2
+  rotate: false
+  xy: 1446, 1833
+  size: 315, 211
+  orig: 315, 211
+  offset: 0, 0
+  index: 0
+city/old-town-3
+  rotate: false
+  xy: 1127, 1832
+  size: 315, 212
+  orig: 315, 212
+  offset: 0, 0
+  index: 0
+city/old-town-4
+  rotate: false
+  xy: 808, 1616
+  size: 315, 202
+  orig: 315, 202
+  offset: 0, 0
+  index: 0
+city/parking-garage
+  rotate: false
+  xy: 1127, 1622
+  size: 296, 206
+  orig: 296, 206
+  offset: 0, 0
+  index: 0
+city/slab-block-1
+  rotate: false
+  xy: 4, 223
+  size: 304, 233
+  orig: 304, 233
+  offset: 0, 0
+  index: 0
+city/slab-block-2
+  rotate: false
+  xy: 873, 1165
+  size: 281, 211
+  orig: 281, 211
+  offset: 0, 0
+  index: 0
+city/stadium
+  rotate: false
+  xy: 4, 1652
+  size: 515, 392
+  orig: 515, 392
+  offset: 0, 0
+  index: 0
+city/supermarket-1
+  rotate: false
+  xy: 1446, 1651
+  size: 303, 178
+  orig: 303, 178
+  offset: 0, 0
+  index: 0
+city/supermarket-2
+  rotate: false
+  xy: 1427, 1469
+  size: 303, 178
+  orig: 303, 178
+  offset: 0, 0
+  index: 0
+city/terraces-1
+  rotate: false
+  xy: 567, 1174
+  size: 302, 188
+  orig: 302, 188
+  offset: 0, 0
+  index: 0
+city/terraces-2
+  rotate: false
+  xy: 502, 982
+  size: 302, 188
+  orig: 302, 188
+  offset: 0, 0
+  index: 0
+city/terraces-3
+  rotate: false
+  xy: 475, 790
+  size: 302, 188
+  orig: 302, 188
+  offset: 0, 0
+  index: 0
+city/terraces-4
+  rotate: false
+  xy: 808, 976
+  size: 302, 185
+  orig: 302, 185
+  offset: 0, 0
+  index: 0
+city/tv-tower
+  rotate: false
+  xy: 4, 701
+  size: 183, 356
+  orig: 183, 356
+  offset: 0, 0
+  index: 0
+deco/bush
+  rotate: false
+  xy: 1991, 72
+  size: 46, 38
+  orig: 52, 40
+  offset: 1, 1
+  index: 0
+deco/dead_tree
+  rotate: false
+  xy: 1362, 1185
+  size: 32, 70
+  orig: 40, 72
+  offset: 1, 1
+  index: 0
+deco/flag
+  rotate: false
+  xy: 1719, 292
+  size: 52, 48
+  orig: 52, 51
+  offset: 0, 0
+  index: 0
+deco/flag
+  rotate: false
+  xy: 1775, 292
+  size: 52, 48
+  orig: 52, 51
+  offset: 0, 0
+  index: 3
+deco/flag
+  rotate: false
+  xy: 1764, 452
+  size: 46, 51
+  orig: 52, 51
+  offset: 0, 0
+  index: 1
+deco/flag
+  rotate: false
+  xy: 1814, 452
+  size: 45, 51
+  orig: 52, 51
+  offset: 0, 0
+  index: 2
+deco/pine
+  rotate: false
+  xy: 758, 480
+  size: 56, 99
+  orig: 58, 101
+  offset: 1, 1
+  index: 0
+deco/rock
+  rotate: false
+  xy: 1741, 865
+  size: 52, 42
+  orig: 54, 44
+  offset: 1, 1
+  index: 0
+deco/tree
+  rotate: false
+  xy: 1236, 1165
+  size: 53, 88
+  orig: 56, 90
+  offset: 2, 1
+  index: 0
+deco/trophy
+  rotate: false
+  xy: 1158, 1165
+  size: 74, 88
+  orig: 76, 90
+  offset: 1, 1
+  index: 0
+deco/wreck
+  rotate: false
+  xy: 1565, 661
+  size: 82, 61
+  orig: 84, 63
+  offset: 1, 1
+  index: 0
+fortress/castle
+  rotate: false
+  xy: 818, 358
+  size: 270, 221
+  orig: 270, 221
+  offset: 0, 0
+  index: 0
+fortress/citadel
+  rotate: false
+  xy: 1197, 805
+  size: 244, 174
+  orig: 244, 174
+  offset: 0, 0
+  index: 0
+fortress/fusion-fortress
+  rotate: false
+  xy: 852, 149
+  size: 272, 205
+  orig: 272, 205
+  offset: 0, 0
+  index: 0
+fortress/mine
+  rotate: false
+  xy: 305, 1381
+  size: 262, 267
+  orig: 262, 267
+  offset: 0, 0
+  index: 0
+fortress/power-plant
+  rotate: false
+  xy: 4, 460
+  size: 270, 237
+  orig: 270, 237
+  offset: 0, 0
+  index: 0
+fortress/research-center
+  rotate: false
+  xy: 305, 1192
+  size: 258, 185
+  orig: 258, 185
+  offset: 0, 0
+  index: 0
+fortress/rocket-base
+  rotate: false
+  xy: 312, 244
+  size: 264, 222
+  orig: 264, 222
+  offset: 0, 0
+  index: 0
+fortress/tin
+  rotate: false
+  xy: 1753, 1458
+  size: 274, 192
+  orig: 274, 192
+  offset: 0, 0
+  index: 0
+unit/armored/idle_ne
+  rotate: false
+  xy: 1853, 1010
+  size: 70, 100
+  orig: 100, 114
+  offset: 28, 2
+  index: 0
+unit/armored/idle_ne
+  rotate: false
+  xy: 1611, 853
+  size: 69, 100
+  orig: 100, 114
+  offset: 28, 2
+  index: 1
+unit/armored/idle_nw
+  rotate: false
+  xy: 1540, 830
+  size: 67, 102
+  orig: 100, 114
+  offset: 5, 2
+  index: 0
+unit/armored/idle_nw
+  rotate: false
+  xy: 1565, 726
+  size: 69, 100
+  orig: 100, 114
+  offset: 3, 2
+  index: 1
+unit/armored/idle_se
+  rotate: false
+  xy: 1651, 649
+  size: 67, 97
+  orig: 100, 114
+  offset: 28, 2
+  index: 0
+unit/armored/idle_se
+  rotate: false
+  xy: 1691, 445
+  size: 69, 98
+  orig: 100, 114
+  offset: 28, 1
+  index: 1
+unit/armored/idle_sw
+  rotate: false
+  xy: 1644, 547
+  size: 70, 98
+  orig: 100, 114
+  offset: 2, 2
+  index: 0
+unit/armored/idle_sw
+  rotate: false
+  xy: 1769, 192
+  size: 69, 96
+  orig: 100, 114
+  offset: 3, 2
+  index: 1
+unit/basher/idle_ne
+  rotate: false
+  xy: 1107, 4
+  size: 90, 141
+  orig: 158, 162
+  offset: 49, 1
+  index: 1
+unit/basher/idle_ne
+  rotate: false
+  xy: 1485, 33
+  size: 91, 140
+  orig: 158, 162
+  offset: 49, 1
+  index: 0
+unit/basher/idle_nw
+  rotate: false
+  xy: 1465, 1053
+  size: 104, 121
+  orig: 158, 162
+  offset: 5, 1
+  index: 0
+unit/basher/idle_nw
+  rotate: false
+  xy: 1573, 1073
+  size: 108, 118
+  orig: 158, 162
+  offset: 1, 1
+  index: 1
+unit/basher/idle_se
+  rotate: false
+  xy: 1573, 957
+  size: 108, 112
+  orig: 158, 162
+  offset: 49, 1
+  index: 1
+unit/basher/idle_se
+  rotate: false
+  xy: 1465, 936
+  size: 104, 113
+  orig: 158, 162
+  offset: 49, 1
+  index: 0
+unit/basher/idle_sw
+  rotate: false
+  xy: 1445, 820
+  size: 91, 112
+  orig: 158, 162
+  offset: 18, 1
+  index: 0
+unit/basher/idle_sw
+  rotate: false
+  xy: 1685, 1003
+  size: 90, 109
+  orig: 158, 162
+  offset: 19, 1
+  index: 1
+unit/biter/idle_ne
+  rotate: false
+  xy: 500, 702
+  size: 59, 84
+  orig: 86, 101
+  offset: 25, 3
+  index: 0
+unit/biter/idle_ne
+  rotate: false
+  xy: 1760, 594
+  size: 58, 83
+  orig: 86, 101
+  offset: 25, 3
+  index: 1
+unit/biter/idle_nw
+  rotate: false
+  xy: 439, 701
+  size: 57, 85
+  orig: 86, 101
+  offset: 4, 3
+  index: 0
+unit/biter/idle_nw
+  rotate: false
+  xy: 1757, 777
+  size: 59, 84
+  orig: 86, 101
+  offset: 2, 2
+  index: 1
+unit/biter/idle_se
+  rotate: false
+  xy: 1776, 689
+  size: 59, 84
+  orig: 86, 101
+  offset: 25, 1
+  index: 1
+unit/biter/idle_se
+  rotate: false
+  xy: 1764, 507
+  size: 57, 83
+  orig: 86, 101
+  offset: 25, 2
+  index: 0
+unit/biter/idle_sw
+  rotate: false
+  xy: 1284, 1395
+  size: 59, 82
+  orig: 86, 101
+  offset: 2, 3
+  index: 0
+unit/biter/idle_sw
+  rotate: false
+  xy: 1791, 367
+  size: 58, 81
+  orig: 86, 101
+  offset: 3, 2
+  index: 1
+unit/brute/idle_ne
+  rotate: false
+  xy: 1779, 1011
+  size: 70, 101
+  orig: 96, 105
+  offset: 25, 1
+  index: 0
+unit/brute/idle_ne
+  rotate: false
+  xy: 1697, 187
+  size: 68, 101
+  orig: 96, 105
+  offset: 25, 1
+  index: 1
+unit/brute/idle_nw
+  rotate: false
+  xy: 1960, 1351
+  size: 67, 103
+  orig: 96, 105
+  offset: 4, 1
+  index: 0
+unit/brute/idle_nw
+  rotate: false
+  xy: 1571, 557
+  size: 69, 100
+  orig: 96, 105
+  offset: 2, 1
+  index: 1
+unit/brute/idle_se
+  rotate: false
+  xy: 1638, 750
+  size: 67, 99
+  orig: 96, 105
+  offset: 25, 1
+  index: 0
+unit/brute/idle_se
+  rotate: false
+  xy: 1618, 444
+  size: 69, 99
+  orig: 96, 105
+  offset: 25, 1
+  index: 1
+unit/brute/idle_sw
+  rotate: false
+  xy: 1927, 1010
+  size: 70, 100
+  orig: 96, 105
+  offset: 1, 1
+  index: 0
+unit/brute/idle_sw
+  rotate: false
+  xy: 1719, 344
+  size: 68, 97
+  orig: 96, 105
+  offset: 3, 1
+  index: 1
+unit/mutant/idle_ne
+  rotate: false
+  xy: 1139, 1478
+  size: 115, 134
+  orig: 168, 173
+  offset: 47, 1
+  index: 0
+unit/mutant/idle_ne
+  rotate: false
+  xy: 1158, 1257
+  size: 117, 134
+  orig: 168, 173
+  offset: 44, 1
+  index: 1
+unit/mutant/idle_nw
+  rotate: false
+  xy: 1458, 508
+  size: 109, 136
+  orig: 168, 173
+  offset: 15, 1
+  index: 0
+unit/mutant/idle_nw
+  rotate: false
+  xy: 1243, 1028
+  size: 107, 133
+  orig: 168, 173
+  offset: 14, 1
+  index: 1
+unit/mutant/idle_se
+  rotate: false
+  xy: 1258, 1481
+  size: 109, 131
+  orig: 168, 173
+  offset: 44, 1
+  index: 0
+unit/mutant/idle_se
+  rotate: false
+  xy: 1354, 1041
+  size: 107, 131
+  orig: 168, 173
+  offset: 47, 1
+  index: 1
+unit/mutant/idle_sw
+  rotate: false
+  xy: 1279, 1259
+  size: 115, 132
+  orig: 168, 173
+  offset: 6, 1
+  index: 0
+unit/mutant/idle_sw
+  rotate: false
+  xy: 1445, 1178
+  size: 117, 130
+  orig: 168, 173
+  offset: 7, 1
+  index: 1
+unit/nightmare/idle_ne
+  rotate: false
+  xy: 1092, 454
+  size: 136, 174
+  orig: 196, 201
+  offset: 54, 1
+  index: 0
+unit/nightmare/idle_ne
+  rotate: false
+  xy: 1285, 177
+  size: 140, 172
+  orig: 196, 201
+  offset: 50, 1
+  index: 1
+unit/nightmare/idle_nw
+  rotate: false
+  xy: 1065, 791
+  size: 128, 181
+  orig: 196, 201
+  offset: 18, 1
+  index: 0
+unit/nightmare/idle_nw
+  rotate: false
+  xy: 1114, 983
+  size: 125, 178
+  orig: 196, 201
+  offset: 17, 1
+  index: 1
+unit/nightmare/idle_se
+  rotate: false
+  xy: 1065, 632
+  size: 128, 155
+  orig: 196, 201
+  offset: 50, 1
+  index: 0
+unit/nightmare/idle_se
+  rotate: false
+  xy: 1436, 648
+  size: 125, 153
+  orig: 196, 201
+  offset: 54, 1
+  index: 1
+unit/nightmare/idle_sw
+  rotate: false
+  xy: 1201, 12
+  size: 136, 161
+  orig: 196, 201
+  offset: 6, 1
+  index: 0
+unit/nightmare/idle_sw
+  rotate: false
+  xy: 1341, 16
+  size: 140, 157
+  orig: 196, 201
+  offset: 6, 1
+  index: 1
+unit/soldier/walk_ne
+  rotate: false
+  xy: 1236, 1395
+  size: 44, 79
+  orig: 104, 89
+  offset: 31, 1
+  index: 0
+unit/soldier/walk_ne
+  rotate: false
+  xy: 1853, 367
+  size: 40, 81
+  orig: 104, 89
+  offset: 35, 1
+  index: 1
+unit/soldier/walk_ne
+  rotate: false
+  xy: 1853, 367
+  size: 40, 81
+  orig: 104, 89
+  offset: 35, 1
+  index: 3
+unit/soldier/walk_ne
+  rotate: false
+  xy: 1892, 160
+  size: 40, 79
+  orig: 104, 89
+  offset: 35, 1
+  index: 2
+unit/soldier/walk_nw
+  rotate: false
+  xy: 1398, 1373
+  size: 43, 81
+  orig: 104, 89
+  offset: 27, 1
+  index: 1
+unit/soldier/walk_nw
+  rotate: false
+  xy: 1398, 1373
+  size: 43, 81
+  orig: 104, 89
+  offset: 27, 1
+  index: 3
+unit/soldier/walk_nw
+  rotate: false
+  xy: 1398, 1290
+  size: 43, 79
+  orig: 104, 89
+  offset: 27, 1
+  index: 0
+unit/soldier/walk_nw
+  rotate: false
+  xy: 1842, 160
+  size: 46, 79
+  orig: 104, 89
+  offset: 27, 1
+  index: 2
+unit/soldier/walk_se
+  rotate: false
+  xy: 1842, 243
+  size: 42, 80
+  orig: 104, 89
+  offset: 35, 1
+  index: 1
+unit/soldier/walk_se
+  rotate: false
+  xy: 1842, 243
+  size: 42, 80
+  orig: 104, 89
+  offset: 35, 1
+  index: 3
+unit/soldier/walk_se
+  rotate: false
+  xy: 1893, 78
+  size: 41, 78
+  orig: 104, 89
+  offset: 35, 1
+  index: 0
+unit/soldier/walk_se
+  rotate: false
+  xy: 1912, 845
+  size: 45, 78
+  orig: 104, 89
+  offset: 31, 1
+  index: 2
+unit/soldier/walk_sw
+  rotate: false
+  xy: 1888, 243
+  size: 41, 80
+  orig: 104, 89
+  offset: 29, 1
+  index: 1
+unit/soldier/walk_sw
+  rotate: false
+  xy: 1888, 243
+  size: 41, 80
+  orig: 104, 89
+  offset: 29, 1
+  index: 3
+unit/soldier/walk_sw
+  rotate: false
+  xy: 1895, 684
+  size: 44, 78
+  orig: 104, 89
+  offset: 29, 1
+  index: 0
+unit/soldier/walk_sw
+  rotate: false
+  xy: 1985, 192
+  size: 41, 78
+  orig: 104, 89
+  offset: 29, 1
+  index: 2
+unit/worker/walk_ne
+  rotate: false
+  xy: 2009, 1266
+  size: 35, 81
+  orig: 84, 100
+  offset: 25, 1
+  index: 1
+unit/worker/walk_ne
+  rotate: false
+  xy: 2009, 1266
+  size: 35, 81
+  orig: 84, 100
+  offset: 25, 1
+  index: 3
+unit/worker/walk_ne
+  rotate: false
+  xy: 1398, 1207
+  size: 43, 79
+  orig: 84, 100
+  offset: 21, 1
+  index: 0
+unit/worker/walk_ne
+  rotate: false
+  xy: 1719, 104
+  size: 46, 79
+  orig: 84, 100
+  offset: 20, 1
+  index: 2
+unit/worker/walk_nw
+  rotate: false
+  xy: 1293, 1176
+  size: 65, 79
+  orig: 84, 100
+  offset: 1, 1
+  index: 0
+unit/worker/walk_nw
+  rotate: false
+  xy: 1990, 925
+  size: 54, 81
+  orig: 84, 100
+  offset: 6, 1
+  index: 1
+unit/worker/walk_nw
+  rotate: false
+  xy: 1990, 925
+  size: 54, 81
+  orig: 84, 100
+  offset: 6, 1
+  index: 3
+unit/worker/walk_nw
+  rotate: false
+  xy: 1936, 521
+  size: 50, 79
+  orig: 84, 100
+  offset: 13, 1
+  index: 2
+unit/worker/walk_se
+  rotate: false
+  xy: 1851, 927
+  size: 65, 79
+  orig: 84, 100
+  offset: 18, 1
+  index: 0
+unit/worker/walk_se
+  rotate: false
+  xy: 1822, 604
+  size: 54, 81
+  orig: 84, 100
+  offset: 24, 1
+  index: 1
+unit/worker/walk_se
+  rotate: false
+  xy: 1822, 604
+  size: 54, 81
+  orig: 84, 100
+  offset: 24, 1
+  index: 3
+unit/worker/walk_se
+  rotate: false
+  xy: 1937, 438
+  size: 50, 79
+  orig: 84, 100
+  offset: 21, 1
+  index: 2
+unit/worker/walk_sw
+  rotate: false
+  xy: 2001, 1031
+  size: 43, 79
+  orig: 84, 100
+  offset: 20, 1
+  index: 0
+unit/worker/walk_sw
+  rotate: false
+  xy: 1897, 394
+  size: 36, 81
+  orig: 84, 100
+  offset: 24, 1
+  index: 1
+unit/worker/walk_sw
+  rotate: false
+  xy: 1897, 394
+  size: 36, 81
+  orig: 84, 100
+  offset: 24, 1
+  index: 3
+unit/worker/walk_sw
+  rotate: false
+  xy: 1933, 274
+  size: 46, 79
+  orig: 84, 100
+  offset: 18, 1
+  index: 2
+unit/worker/work_ne
+  rotate: false
+  xy: 523, 1664
+  size: 44, 98
+  orig: 84, 100
+  offset: 25, 1
+  index: 1
+unit/worker/work_ne
+  rotate: false
+  xy: 1684, 865
+  size: 53, 88
+  orig: 84, 100
+  offset: 15, 1
+  index: 0
+unit/worker/work_ne
+  rotate: false
+  xy: 1709, 773
+  size: 44, 88
+  orig: 84, 100
+  offset: 25, 1
+  index: 3
+unit/worker/work_ne
+  rotate: false
+  xy: 1888, 520
+  size: 44, 80
+  orig: 84, 100
+  offset: 25, 1
+  index: 2
+unit/worker/work_nw
+  rotate: false
+  xy: 1722, 681
+  size: 50, 88
+  orig: 84, 100
+  offset: 10, 1
+  index: 1
+unit/worker/work_nw
+  rotate: false
+  xy: 1825, 520
+  size: 59, 80
+  orig: 84, 100
+  offset: 1, 1
+  index: 2
+unit/worker/work_nw
+  rotate: false
+  xy: 1769, 108
+  size: 58, 80
+  orig: 84, 100
+  offset: 2, 1
+  index: 3
+unit/worker/work_nw
+  rotate: false
+  xy: 1983, 274
+  size: 39, 79
+  orig: 84, 100
+  offset: 21, 1
+  index: 0
+unit/worker/work_se
+  rotate: false
+  xy: 1718, 547
+  size: 38, 98
+  orig: 84, 100
+  offset: 25, 1
+  index: 0
+unit/worker/work_se
+  rotate: false
+  xy: 1798, 924
+  size: 49, 83
+  orig: 84, 100
+  offset: 25, 1
+  index: 1
+unit/worker/work_se
+  rotate: false
+  xy: 1831, 80
+  size: 58, 76
+  orig: 84, 100
+  offset: 25, 1
+  index: 2
+unit/worker/work_se
+  rotate: false
+  xy: 1851, 845
+  size: 57, 78
+  orig: 84, 100
+  offset: 25, 1
+  index: 3
+unit/worker/work_sw
+  rotate: false
+  xy: 1741, 911
+  size: 53, 88
+  orig: 84, 100
+  offset: 16, 1
+  index: 0
+unit/worker/work_sw
+  rotate: false
+  xy: 1935, 604
+  size: 45, 76
+  orig: 84, 100
+  offset: 15, 1
+  index: 2
+unit/worker/work_sw
+  rotate: false
+  xy: 1936, 191
+  size: 45, 79
+  orig: 84, 100
+  offset: 15, 1
+  index: 1
+unit/worker/work_sw
+  rotate: false
+  xy: 1938, 109
+  size: 45, 78
+  orig: 84, 100
+  offset: 15, 1
+  index: 3
+unit/zombie/idle_ne
+  rotate: false
+  xy: 1371, 1536
+  size: 52, 76
+  orig: 74, 88
+  offset: 20, 1
+  index: 0
+unit/zombie/idle_ne
+  rotate: false
+  xy: 1880, 604
+  size: 51, 76
+  orig: 74, 88
+  offset: 20, 1
+  index: 1
+unit/zombie/idle_nw
+  rotate: false
+  xy: 1961, 846
+  size: 53, 75
+  orig: 74, 88
+  offset: 2, 1
+  index: 1
+unit/zombie/idle_nw
+  rotate: false
+  xy: 1937, 357
+  size: 51, 77
+  orig: 74, 88
+  offset: 4, 1
+  index: 0
+unit/zombie/idle_se
+  rotate: false
+  xy: 1371, 1458
+  size: 52, 74
+  orig: 74, 88
+  offset: 20, 1
+  index: 1
+unit/zombie/idle_se
+  rotate: false
+  xy: 1987, 114
+  size: 50, 74
+  orig: 74, 88
+  offset: 20, 1
+  index: 0
+unit/zombie/idle_sw
+  rotate: false
+  xy: 1874, 766
+  size: 53, 75
+  orig: 74, 88
+  offset: 2, 1
+  index: 0
+unit/zombie/idle_sw
+  rotate: false
+  xy: 1839, 689
+  size: 52, 73
+  orig: 74, 88
+  offset: 3, 1
+  index: 1

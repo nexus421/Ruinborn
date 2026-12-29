@@ -11,7 +11,9 @@ import bayern.kickner.ruinborn.server.engine.joinAlliance
 import bayern.kickner.ruinborn.server.engine.mapObjectAt
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.openReport
+import bayern.kickner.ruinborn.server.engine.recall
 import bayern.kickner.ruinborn.server.engine.reportList
+import bayern.kickner.ruinborn.server.engine.setBuilding
 import bayern.kickner.ruinborn.server.engine.startMarch
 import bayern.kickner.ruinborn.server.engine.useItem
 import bayern.kickner.ruinborn.shared.dto.AllianceCreateRequest
@@ -20,6 +22,7 @@ import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.MarchRequest
 import bayern.kickner.ruinborn.shared.dto.SystemReport
+import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.ItemId
@@ -27,6 +30,7 @@ import bayern.kickner.ruinborn.shared.model.JoinMode
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
+import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.ReportKind
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.TroopCount
@@ -299,8 +303,9 @@ class FieldFightTest {
     }
 
     /** The deliberate attack stays as it is: take the cargo and go home. */
+    /** A deliberate attack does the same as a gathering march that finds somebody (E-127). */
     @Test
-    fun anAttackStillGoesHomeAfterwards() {
+    fun theWinnerOfAnAttackGathersOnToo() {
         val b = player("bert", 20)
         val a = player("anna", 30)
         val f = field(b)
@@ -308,8 +313,85 @@ class FieldFightTest {
         arrive(b)
         gather(a, f, 1_500, kind = MarchKind.ATTACK)
         arrive(a)
+        val m = march(a)
+        val taken = (battle(a).payload as BattleReport).loot.food
+        assertTrue(taken > 0)
+        assertEquals(listOf(MarchState.GATHERING, MarchKind.GATHER, taken), listOf(m.state, m.kind, m.cargo!!.food))
+        assertEquals(m.id, w.exec { ok(mapObjectAt(f.first, f.second)!!.occupiedBy) })
+        until(m.gatherEndAt!!)
+        assertEquals(MarchState.RETURNING to load(march(a)), march(a).let { it.state to it.cargo!!.food })
+    }
+
+    /** Whoever lacks the machines for a big field may drive others away from it, but not gather there (E-49). */
+    @Test
+    fun withoutTheMachinesTheWinnerTakesTheCargoHome() {
+        val b = player("bert", 20, hq = 30, troops = 500)
+        val a = player("anna", 30, hq = 29)
+        w.run { setBuilding(b, Plot.R1, BuildingType.FARM, 30) }
+        val f = w.placeObject(b, MapObjectKind.FIELD, 5, dx = 1, res = Resource.FOOD, amount = 100_000)
+        gather(b, f, 300)
+        arrive(b)
+        w.advance(60_000)
+        assertRefused(ErrorCode.REQUIREMENT_NOT_MET, tryGather(a, f, 1_500))
+        gather(a, f, 1_500, kind = MarchKind.ATTACK)
+        arrive(a)
         assertEquals(MarchState.RETURNING, march(a).state)
         assertTrue(march(a).cargo!!.food > 0)
         assertEquals(null, w.exec { ok(mapObjectAt(f.first, f.second)!!.occupiedBy) })
+    }
+
+    @Test
+    fun anAttackOnAFieldThatBecameFreeGathersThere() {
+        val b = player("bert", 20)
+        val a = player("anna", 30)
+        val f = field(b)
+        gather(b, f, 300)
+        arrive(b)
+        gather(a, f, 500, kind = MarchKind.ATTACK)
+        val back = march(b).id
+        w.exec { recall(b, back) }
+        arrive(a)
+        assertEquals(MarchState.GATHERING to MarchKind.GATHER, march(a).let { it.state to it.kind })
+        assertTrue(reports(a, ReportKind.BATTLE).isEmpty() && reports(a, ReportKind.SYSTEM).isEmpty(), "weder Kampf noch Umkehr")
+        until(march(a).gatherEndAt!!)
+        assertEquals(load(march(a)), march(a).cargo!!.food)
+    }
+
+    /** A field that is gone, or one where an ally gathers now, is still no target for an attack. */
+    @Test
+    fun anAttackTurnsBackWhereItMayNotGather() {
+        val b = player("bert", 20)
+        val a = player("anna", 30)
+        val c = player("carl", 23)
+        alliance(a, c)
+        val f = field(b)
+        gather(b, f, 300)
+        arrive(b)
+        gather(a, f, 500, kind = MarchKind.ATTACK)
+        val back = march(b).id
+        w.exec { recall(b, back) }
+        gather(c, f, 100)
+        arrive(c)
+        arrive(a)
+        assertEquals(MarchState.RETURNING, march(a).state)
+        assertEquals(MarchState.GATHERING, march(c).state)
+        assertEquals("Ziel nicht verfügbar", reports(a, ReportKind.SYSTEM).first().title)
+    }
+
+    /** Shields protect the base. Whoever gathers can always be attacked, and the shield stays (concept section 8). */
+    @Test
+    fun aShieldDoesNotProtectWhoeverGathers() {
+        val b = player("bert", 20)
+        val a = player("anna", 30)
+        val f = field(b)
+        gather(b, f, 300)
+        arrive(b)
+        val shield = w.clock.now() + 8 * 3_600_000L
+        w.run { PlayerT.update({ PlayerT.id eq b }) { it[shieldUntil] = shield } }
+        assertRefused(ErrorCode.TARGET_SHIELDED, tryGather(a, w.state(b).base.let { it.x to it.y }, 100, kind = MarchKind.ATTACK))
+        gather(a, f, 1_500, kind = MarchKind.ATTACK)
+        arrive(a)
+        assertTrue((battle(a).payload as BattleReport).won)
+        assertEquals(shield, w.state(b).shieldUntil, "der Angriff kostet den Angegriffenen keinen Schild")
     }
 }

@@ -185,7 +185,7 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
                 levelGapProblem(listOf(pid), g!!.playerId, leader = pid)?.let { return it }
                 pvp = true
             }
-            MapObjectKind.BOSS -> {}
+            MapObjectKind.BOSS -> bossProblem(pid)?.let { return it }
             MapObjectKind.NEST -> return fail(ErrorCode.TARGET_INVALID, "Zombie-Nester sind nur per Sammelangriff angreifbar.")
             MapObjectKind.OUTPOST -> outpostOf(target.id)?.let { outpostAttackProblem(pid, it) }?.let { return it }
         }
@@ -432,16 +432,17 @@ fun Ctx.onMarchArrive(marchId: Long, rallyId: Long?) {
         MarchKind.ATTACK -> target != null && when (target.kind) {
             MapObjectKind.ZOMBIE -> battleZombie(m, target)
             MapObjectKind.BASE -> validPlayerTarget(m.playerId, target) && battleBase(listOf(m), target, MarchKind.ATTACK)
-            MapObjectKind.FIELD -> gathererAllowed(m.playerId, target) && battleGatherer(m, target)
+            MapObjectKind.FIELD -> if (target.occupiedBy == null) gatherHere(m, target) else gathererAllowed(m.playerId, target) && battleGatherer(m, target)
             MapObjectKind.OUTPOST -> attackOutpost(m, target)
-            MapObjectKind.BOSS -> battleBoss(listOf(m), target, MarchKind.ATTACK)
+            MapObjectKind.BOSS -> bossProblem(m.playerId) == null && battleBoss(listOf(m), target, MarchKind.ATTACK)
             MapObjectKind.NEST -> false
         }
         MarchKind.REINFORCE -> target != null && station(m, target)
         MarchKind.GARRISON -> target != null && stationGarrison(m, target)
         MarchKind.RALLY -> false
     }
-    if (done.not()) targetUnavailable(m, noGathering?.value?.message)
+    val noBoss = if (target?.kind == MapObjectKind.BOSS) bossProblem(m.playerId) else null
+    if (done.not()) targetUnavailable(m, (noGathering ?: noBoss)?.value?.message)
 }
 
 fun Ctx.validPlayerTarget(attacker: Long, target: MapObjectRow): Boolean {
@@ -505,6 +506,13 @@ private fun producerName(r: Resource): String = when (r) {
     Resource.FOOD -> "eine Farm"
     Resource.WOOD -> "ein Sägewerk"
     Resource.STEEL -> "ein Stahlwerk"
+}
+
+/** Gathers at a free field if the march may and still has room, also if it came to attack (E-127). `false` if it has to go home. */
+fun Ctx.gatherHere(m: MarchRow, field: MapObjectRow): Boolean {
+    if (meetsFieldRequirement(m.playerId, field).not() || gatherRoom(m) <= 0) return false
+    MarchT.update({ MarchT.id eq m.id }) { it[kind] = MarchKind.GATHER }
+    return startGathering(m, field)
 }
 
 /** Starts gathering, at a free field or after a fight for it. */
@@ -582,6 +590,7 @@ private fun Ctx.scout(m: MarchRow, target: MapObjectRow): Boolean {
 fun Ctx.relocate(pid: Long, x: Int, y: Int): Res<Unit> {
     ensure(rules.inBounds(x, y), ErrorCode.VALIDATION) { "Das Feld liegt außerhalb der Karte." }?.let { return it }
     ensure(mapObjectAt(x, y) == null, ErrorCode.TARGET_INVALID) { "Das Feld ist nicht frei." }?.let { return it }
+    baseProblem(x, y)?.let { return it }
     val zone = rules.zoneOf(x, y)
     val need = balance.relocation.minHqByZone.getValue(zone)
     ensure(hqOf(pid) >= need, ErrorCode.REQUIREMENT_NOT_MET) { "Zone $zone erfordert HQ $need." }?.let { return it }

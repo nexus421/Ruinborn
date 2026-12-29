@@ -68,7 +68,7 @@ class ApiAccessTest {
 
     /** One body that satisfies every request type, the server ignores the fields it does not know. */
     private val body = """{"username":"neu","password":"geheim123","inviteCode":"code","rulesAccepted":true,"oldPassword":"geheim123",
-        "newPassword":"geheim456","plot":"HQ","tech":"CONSTRUCTION","building":"BARRACKS","tier":1,"count":1,"units":[],"item":"SPEED_1M",
+        "newPassword":"geheim456","plot":"HQ","tech":"CONSTRUCTION","building":"BARRACKS","fromTier":1,"tier":1,"count":1,"units":[],"item":"SPEED_1M",
         "resource":"FOOD","kind":"SCOUT","x":1,"y":1,"troops":[],"waitMinutes":5,"heroId":"RHEA","name":"Name","tag":"TAG",
         "joinMode":"OPEN","description":"","text":"Hallo"}"""
 

@@ -3,6 +3,7 @@ package bayern.kickner.ruinborn.client.render
 import bayern.kickner.ruinborn.client.Assets
 import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
+import bayern.kickner.ruinborn.client.render.gfx.FortressSprite
 import bayern.kickner.ruinborn.client.render.gfx.FxSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
@@ -40,7 +41,8 @@ class BaseLook(
     val now: Long,
     /** 0 = day, 1 = night. */
     val night: Float,
-    skin: Cosmetic? = null,
+    /** The design of the base, `null` for the standard one. */
+    val skin: Cosmetic? = null,
     val badges: LevelBadges = LevelBadges.NUMBER,
     /** Fog and people, off in the saver mode. */
     val lively: Boolean = true,
@@ -49,14 +51,12 @@ class BaseLook(
     val battle: Boolean = false,
     /** An attack on this base is on its way. */
     val alarm: Boolean = false,
-) {
-    /** Color of the wall and the HQ, given by the skin. */
-    val tint: Color = SpriteMap.skinTint(skin)
-}
+)
 
 /**
  * Draws the base (concept section 12, E-72): a painted ground per stage, wall and decoration from `assets/base/stage-<n>.json`, the
- * buildings in their current look, people, light and level badges. The base changes its look with the HQ level, from a camp to a bastion.
+ * buildings in their current look, people, light and level badges. The base changes its look with the HQ level, from a camp to a bastion. A
+ * fortress replaces wall, towers, gate and headquarters and looks the same at every level (E-137).
  */
 class BaseRenderer(private val assets: Assets) : Disposable {
     private val sprites = assets.sprites
@@ -88,8 +88,46 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     private inner class Stage(val number: Int) {
         val data: BaseStage = json.decodeFromString(BaseStage.serializer(), Gdx.files.internal("base/stage-$number.json").readString("UTF-8"))
         val fixed: List<Item> = data.sprites.map(::item).sortedBy { it.depth }
+        val withoutWall: List<Item> = data.sprites.filterNot { it.wall }.map(::item).sortedBy { it.depth }
         val people: List<Person> = data.people.map { Person(it) }
         val fires: List<Item> = data.fires.map { Fire(it) }
+    }
+
+    /** Walls, towers and gate of the design that is worn. Loaded when somebody first puts it on, only one at a time. */
+    private inner class Fortress(val look: FortressSprite) {
+        val atlas = TextureAtlas(Gdx.files.internal("building/${look.key}.atlas"))
+        private val plan = json.decodeFromString(FortressPlan.serializer(), Gdx.files.internal("base/fortress.json").readString("UTF-8")).sprites
+        val pieces: List<Item> = plan.map { s ->
+            val region = checkNotNull(atlas.findRegion(s.region, s.index)) { "${look.key}: ${s.region} ${s.index} fehlt" }
+            val x = Iso.screenX(s.x, s.y)
+            val y = Iso.screenY(s.x, s.y)
+            object : Item(s.depth, x, y, maxOf(region.originalWidth, region.originalHeight) / look.hq.scale) {
+                override fun draw(batch: Batch, look: BaseLook) = batch.drawCentered(region, x, y, 1f / this@Fortress.look.hq.scale)
+            }
+        }
+        val towers = plan.filter { it.region == "tower" }
+        private var mixedWith: Stage? = null
+        private var mixed: List<Item> = emptyList()
+
+        /** Everything that stands still, from back to front. */
+        fun with(stage: Stage): List<Item> {
+            if (mixedWith !== stage) {
+                mixedWith = stage
+                mixed = (stage.withoutWall + pieces).sortedBy { it.depth }
+            }
+            return mixed
+        }
+    }
+
+    private var fortress: Fortress? = null
+
+    private fun fortress(skin: Cosmetic?): Fortress? {
+        val wanted = SpriteMap.fortress(skin)
+        if (fortress?.look != wanted) {
+            fortress?.atlas?.dispose()
+            fortress = wanted?.let { Fortress(it) }
+        }
+        return fortress
     }
 
     private fun item(s: StageSprite): Item {
@@ -110,11 +148,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
             else -> {
                 val region = checkNotNull(atlas.findRegion(name, s.index)) { "base.atlas: $name ${s.index} fehlt" }
                 object : Item(s.depth, x, y, maxOf(region.originalWidth, region.originalHeight) * s.scale / SHAPE_PX) {
-                    override fun draw(batch: Batch, look: BaseLook) {
-                        if (s.wall) batch.color = look.tint
-                        batch.drawCentered(region, x, y, s.scale / SHAPE_PX)
-                        if (s.wall) batch.color = Color.WHITE
-                    }
+                    override fun draw(batch: Batch, look: BaseLook) = batch.drawCentered(region, x, y, s.scale / SHAPE_PX)
                 }
             }
         }
@@ -126,6 +160,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
 
     private inner class Person(private val p: StagePerson) : Item(p.depth, Iso.screenX(p.path[0], p.path[1]), Iso.screenY(p.path[0], p.path[1]) + p.z, PERSON_REACH) {
         val unit = UnitSprite.entries.first { it.key == p.unit }
+        val onWall = p.wall
         val walker = Walker(p)
         val stands = p.path.size == 2
         private val outside = unit == UnitSprite.ZOMBIE
@@ -164,9 +199,13 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         private val scaffold = if (s.place.size > 2) BaseSprite.SCAFFOLD_LARGE.def else BaseSprite.SCAFFOLD.def
 
         override fun draw(batch: Batch, look: BaseLook) {
-            if (s.type == BuildingType.HQ) batch.color = look.tint
-            strip(batch, def, x, y, look.time)
-            batch.color = Color.WHITE
+            val worn = SpriteMap.fortress(look.skin)?.takeIf { s.type == BuildingType.HQ && s.level > 0 }
+            strip(batch, worn?.hq ?: def, x, y, look.time)
+            if (worn != null) {
+                batch.color = FLAG
+                batch.drawAt(sprites, DecoSprite.FLAG.def, x + worn.flagX, y + worn.flagY, look.time, FLAG_SIZE)
+                batch.color = Color.WHITE
+            }
             if (s.level > 0 && s.timer != null) strip(batch, scaffold, x, y, look.time)
         }
     }
@@ -187,8 +226,15 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     /** Before the batch of the scene starts: paints the light. */
     fun prepare(batch: Batch, cam: OrthographicCamera, look: BaseLook) {
         val st = stage ?: return
+        val worn = fortress(look.skin)
         light.prepare(batch, cam, look.night, DAY, NIGHT) {
+            if (worn != null) {
+                if (worn.look.lamp > 0) worn.towers.forEach { t -> light.spot(batch, Glow.LAMP, Iso.screenX(t.x, t.y), Iso.screenY(t.x, t.y) + worn.look.lamp * LIGHT_ON_GROUND, TOWER_LIGHT) }
+                // Behind the windows of the gate somebody is always awake.
+                listOf(layout.gate.from, layout.gate.to).forEach { x -> light.spot(batch, Glow.WINDOW, Iso.screenX(x, layout.gate.y), Iso.screenY(x, layout.gate.y) + GATE_LIGHT_UP, GATE_LIGHT) }
+            }
             st.data.lights.forEach { l ->
+                if (worn != null && l.wall) return@forEach
                 val kind = when (l.kind) {
                     "fire" -> Glow.FIRE
                     "window" -> Glow.WINDOW
@@ -211,6 +257,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     fun render(batch: Batch, cam: OrthographicCamera, look: BaseLook) {
         val st = stage ?: return
         val c = content ?: return
+        val worn = fortress(look.skin)
         ground(batch, cam, st)
         look.selected?.let { sel -> c.spots.firstOrNull { it.plot == sel }?.let { mark(batch, it.place, SELECTED) } }
         c.spots.forEach { s -> if (s.level == 0 && s.timer == null && s.lockedUntilHq == 0) mark(batch, s.place, EMPTY) }
@@ -219,13 +266,13 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         moving += buildings
         moving += st.fires
         st.people.forEach { p ->
-            if (look.lively.not() && p.stands.not()) return@forEach
+            if (look.lively.not() && p.stands.not() || worn != null && p.onWall) return@forEach
             p.update(look.time)
             moving += p
         }
         moving.sortBy { it.depth }
         var i = 0
-        st.fixed.forEach { f ->
+        (worn?.with(st) ?: st.fixed).forEach { f ->
             while (i < moving.size && moving[i].depth < f.depth) draw(moving[i++], batch, cam, look)
             draw(f, batch, cam, look)
         }
@@ -235,7 +282,8 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         light.apply(batch, cam)
         if (look.lively) fog(batch, look)
         light.halos(batch) {
-            st.data.lamps.forEach { l -> light.halo(batch, Iso.screenX(l.x, l.y) + l.dx, Iso.screenY(l.x, l.y) + l.z, 18f) }
+            st.data.lamps.forEach { l -> if (worn == null || l.wall.not()) light.halo(batch, Iso.screenX(l.x, l.y) + l.dx, Iso.screenY(l.x, l.y) + l.z, 18f) }
+            worn?.takeIf { it.look.lamp > 0 }?.towers?.forEach { t -> light.halo(batch, Iso.screenX(t.x, t.y), Iso.screenY(t.x, t.y) + worn.look.lamp, 24f) }
             st.data.fires.forEach { f -> light.halo(batch, Iso.screenX(f.x, f.y), Iso.screenY(f.x, f.y) + f.z, 34f) }
         }
         warn(batch, c, look)
@@ -395,7 +443,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         val wy = Iso.worldY(sx, sy)
         c.spots.firstOrNull { it.type != BuildingType.WALL && it.place.contains(wx, wy) }?.let { return it.plot }
         c.spots.filter { it.type != BuildingType.WALL && it.level > 0 }.sortedByDescending { Iso.depth(it.place.cx, it.place.cy) }.firstOrNull { s ->
-            val def = SpriteMap.building(s.type!!).at(s.level)
+            val def = fortress?.look?.hq?.takeIf { s.type == BuildingType.HQ } ?: SpriteMap.building(s.type!!).at(s.level)
             val up = sy - Iso.screenY(s.place.cx, s.place.cy)
             up > 0 && up < (def.height - def.anchorY) / def.scale * 0.85f && abs(sx - Iso.screenX(s.place.cx, s.place.cy)) < def.width / def.scale * 0.3f
         }?.let { return it.plot }
@@ -410,6 +458,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     override fun dispose() {
         light.dispose()
         atlas.dispose()
+        fortress?.atlas?.dispose()
     }
 
     companion object {
@@ -438,6 +487,13 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         /** The biggest building with scaffold and the jeep reach this far from their middle. */
         const val BUILDING_REACH = 420f
         const val PERSON_REACH = 90f
+
+        /** Shine of the lamp on a tower of a fortress and of the windows at its gate, and the flag above the headquarters. */
+        const val TOWER_LIGHT = 230f
+        const val GATE_LIGHT = 190f
+        const val GATE_LIGHT_UP = 24f
+        const val FLAG_SIZE = 1.45f
+        private val FLAG = Color(0.17f, 0.42f, 0.71f, 1f)
 
         /** The shape `disc` as a small lamp. */
         const val LAMP_SIZE = 0.09f

@@ -7,6 +7,7 @@ import bayern.kickner.ruinborn.shared.dto.SystemReport
 import bayern.kickner.ruinborn.shared.model.AllianceTech
 import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.ErrorCode
+import bayern.kickner.ruinborn.shared.model.Stat
 import org.jetbrains.exposed.v1.core.Column
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -49,11 +50,11 @@ fun Ctx.addBadges(pid: Long, amount: Long) {
 fun Ctx.addCombatBadges(pid: Long, amount: Long) = addCappedBadges(pid, amount, balance.badges.combatPerDay, PlayerT.combatBadges)
 
 /** Badges for alliance help. Without the cap, starting, helping and cancelling the same order gave as many as anybody wanted (E-101). */
-fun Ctx.addHelpBadges(pid: Long, amount: Long) = addCappedBadges(pid, amount, balance.badges.helpPerDay, PlayerT.helpBadges)
+fun Ctx.addHelpBadges(pid: Long, amount: Long) = addStat(pid, Stat.SUPPORT, addCappedBadges(pid, amount, balance.badges.helpPerDay, PlayerT.helpBadges))
 
-/** [column] counts what the player got on `badge_day`. */
-private fun Ctx.addCappedBadges(pid: Long, amount: Long, limit: Long, column: Column<Long>) {
-    val row = PlayerT.selectAll().where { PlayerT.id eq pid }.firstOrNull() ?: return
+/** [column] counts what the player got on `badge_day`. Returns the badges the limit left over. */
+private fun Ctx.addCappedBadges(pid: Long, amount: Long, limit: Long, column: Column<Long>): Long {
+    val row = PlayerT.selectAll().where { PlayerT.id eq pid }.firstOrNull() ?: return 0
     val today = dayKey()
     val newDay = row[PlayerT.badgeDay] != today
     if (newDay) PlayerT.update({ PlayerT.id eq pid }) {
@@ -63,9 +64,10 @@ private fun Ctx.addCappedBadges(pid: Long, amount: Long, limit: Long, column: Co
     }
     val used = if (newDay) 0L else row[column]
     val granted = minOf(amount, limit - used).coerceAtLeast(0)
-    if (granted <= 0) return
+    if (granted <= 0) return 0
     PlayerT.update({ PlayerT.id eq pid }) { it[column] = used + granted }
     addBadges(pid, granted)
+    return granted
 }
 
 fun Ctx.allianceTechDtos(allianceId: Long): List<AllianceTechDto> = techState(allianceId).map { (tech, s) ->
@@ -98,6 +100,7 @@ fun Ctx.donate(pid: Long, tech: AllianceTech): Res<Unit> {
         it[donations] = balance.allianceTech.donationsPerDay - left + 1
     }
     addBadges(pid, balance.badges.perDonation)
+    addStat(pid, Stat.SUPPORT, balance.badges.perDonation)
     // Without other members there is nobody to help (E-95).
     addDaily(pid, DailyTask.COMRADE, 1)
     if (level >= c.maxLevel) {

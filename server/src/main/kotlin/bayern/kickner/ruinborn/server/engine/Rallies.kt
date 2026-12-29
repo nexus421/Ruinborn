@@ -218,11 +218,15 @@ fun Ctx.onRallyLaunch(rallyId: Long) {
 fun Ctx.onRallyArrive(rallyId: Long) {
     val r = rallyRow(rallyId) ?: return
     if (r.state != RallyState.MARCHING) return
-    val marches = rallyMarches(rallyId).filter { it.state == MarchState.OUTBOUND }
+    val arrived = rallyMarches(rallyId).filter { it.state == MarchState.OUTBOUND }
     setRallyState(rallyId, RallyState.DONE)
-    if (marches.isEmpty()) return
-    marches.forEach { settle(it.playerId) }
-    val target = mapObject(r.targetId)?.takeIf { it.x == marches.first().toX && it.y == marches.first().toY }
+    if (arrived.isEmpty()) return
+    arrived.forEach { settle(it.playerId) }
+    val target = mapObject(r.targetId)?.takeIf { it.x == arrived.first().toX && it.y == arrived.first().toY }
+    // Whoever has left the alliance on the way turns back, the others fight the boss without them (E-128).
+    val (alone, marches) = arrived.partition { target?.kind == MapObjectKind.BOSS && bossProblem(it.playerId) != null }
+    alone.forEach { targetUnavailable(it, bossProblem(it.playerId)?.value?.message) }
+    if (marches.isEmpty()) return notifyAlliance(r.allianceId)
     val obsolete = target?.let { outpostOf(it.id) }?.let { outpostRallyObsolete(r, marches, it) }
     val valid = when (target?.kind) {
         MapObjectKind.NEST, MapObjectKind.BOSS -> true

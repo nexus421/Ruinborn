@@ -49,7 +49,7 @@ data class OutpostRow(val site: Int, val objectId: Long, val allianceId: Long?, 
 private fun ResultRow.toOutpost() =
     OutpostRow(this[OutpostT.site], this[OutpostT.objectId], this[OutpostT.allianceId], this[OutpostT.heldSince], this[OutpostT.hordes])
 
-private fun allOutposts(): List<OutpostRow> = OutpostT.selectAll().orderBy(OutpostT.site).map { it.toOutpost() }
+fun allOutposts(): List<OutpostRow> = OutpostT.selectAll().orderBy(OutpostT.site).map { it.toOutpost() }
 
 /** All outposts that exist in the balance file. */
 fun Ctx.outposts(): List<OutpostRow> = balance.outposts.sites.map { it.id }.toSet().let { known -> allOutposts().filter { it.site in known } }
@@ -69,7 +69,10 @@ private fun Ctx.outpostLock(o: OutpostRow, allianceId: Long): Long? =
 
 // ---------------------------------------------------------------- Placing
 
-/** Puts missing outposts on the map, on the free tile closest to their planned position. */
+/**
+ * Puts missing outposts on the map, on their planned tile. Whoever settled there meanwhile moves aside (E-134). Only if another outpost stands
+ * there, because an admin changed the sites, the new one takes the closest place beside its yard.
+ */
 fun Ctx.placeOutposts() {
     val rows = allOutposts()
     val sites = balance.outposts.sites
@@ -81,15 +84,14 @@ fun Ctx.placeOutposts() {
     }
     val missing = sites.filter { s -> rows.none { it.site == s.id } }
     if (missing.isEmpty()) return
-    val occupied = MapObjectT.selectAll().map { it[MapObjectT.x] to it[MapObjectT.y] }.toHashSet()
-    val tiles = (0 until balance.map.width).flatMap { x -> (0 until balance.map.height).map { y -> x to y } }
     missing.forEach { s ->
-        val (x, y) = tiles.filter { it !in occupied }.minByOrNull { (tx, ty) -> rules.distance(tx, ty, s.x, s.y) } ?: return
+        val spot = outpostSpot(s.x to s.y) ?: return@forEach
+        clearYard(spot)
         val id = MapObjectT.insert {
             it[kind] = MapObjectKind.OUTPOST
-            it[MapObjectT.x] = x
-            it[MapObjectT.y] = y
-            it[zone] = rules.zoneOf(x, y)
+            it[x] = spot.first
+            it[y] = spot.second
+            it[zone] = rules.zoneOf(spot.first, spot.second)
             it[level] = s.level
             it[resType] = null
             it[amount] = 0
@@ -103,7 +105,6 @@ fun Ctx.placeOutposts() {
             it[heldSince] = 0
             it[hordes] = 0
         }
-        occupied += x to y
         changedObjects += id
     }
 }

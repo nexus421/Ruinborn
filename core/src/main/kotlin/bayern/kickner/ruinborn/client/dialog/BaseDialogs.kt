@@ -108,18 +108,19 @@ class HospitalDialog(game: RuinbornGame) : GameDialog(game, tr("hospital.title")
         // What has been healed meanwhile must not stay chosen, there is no slider for it any more.
         selection.keys.retainAll(wounded.map { it.type to it.tier }.toSet())
         fun units() = selection.filterValues { it > 0 }.map { (k, v) -> TroopCount(k.first, k.second, v) }
+        fun time(u: List<TroopCount>) = rules.healTimeMs(u, p.levelOf(BuildingType.HOSPITAL), p.speedBonus(rules, BonusKind.HEAL_SPEED))
         val costs = Table()
         val heal = ui.mainButton("") {
             val u = units()
-            val time = rules.healTimeMs(u, p.speedBonus(rules, BonusKind.HEAL_SPEED))
+            val time = time(u)
             if (u.isNotEmpty()) game.confirmLong(stage, time) { game.client.command({ heal(HealRequest(u)) }) }
         }
         fun update() {
             val u = units()
             costs.clearChildren()
-            costs.add(ui.cost(rules.healCost(u), p.stock())).left().expandX()
+            costs.add(ui.cost(rules.healCost(u, p.bonuses(rules)[BonusKind.HEAL_COST]), p.stock())).left().expandX()
             heal.isDisabled = running != null || u.isEmpty()
-            heal.setText(if (u.isEmpty()) tr("hospital.none") else tr("common.withTime", tr("hospital.heal", Fmt.num(u.sumOf { it.count })), Fmt.duration(rules.healTimeMs(u, p.speedBonus(rules, BonusKind.HEAL_SPEED)))))
+            heal.setText(if (u.isEmpty()) tr("hospital.none") else tr("common.withTime", tr("hospital.heal", Fmt.num(u.sumOf { it.count })), Fmt.duration(time(u))))
         }
         wounded.forEach { t ->
             val key = t.type to t.tier
@@ -406,7 +407,8 @@ class TimerActionDialog(game: RuinbornGame, private val timerId: Long) : GameDia
             else content.add(ui.button(tr("timer.requestHelp"), "secondary") { game.client.command({ requestHelp(t.id) }) }).row()
         }
         content.add(ui.button(tr("timer.cancel"), "danger") {
-            ConfirmDialog(game, tr("timer.cancel"), tr("timer.cancelConfirm", Fmt.percent(rules.balance.timers.cancelRefundShare)), danger = true) { game.client.command({ cancelTimer(t.id) }) { close() } }.show(stage)
+            val back = Fmt.percent(rules.balance.timers.cancelRefundShare)
+            ConfirmDialog(game, tr("timer.cancel"), t.fromTier?.let { tr("timer.cancelUpgrade", back, it) } ?: tr("timer.cancelConfirm", back), danger = true) { game.client.command({ cancelTimer(t.id) }) { close() } }.show(stage)
         }).padTop(12f).row()
     }
 }

@@ -67,7 +67,8 @@
   "POST /api/timers/{id}/cancel",
   "POST /api/timers/{id}/help",
   "POST /api/timers/{id}/speedup",
-  "POST /api/train"
+  "POST /api/train",
+  "POST /api/upgrade"
  ],
  "classes": {
   "AchievementDto": {
@@ -172,6 +173,27 @@
    "heroXp": "Long =",
    "stacks": "List<StackReport>",
    "reinforcement": "Boolean ="
+  },
+  "BossDto": {
+   "startsAt": "Long",
+   "endsAt": "Long",
+   "x": "Int",
+   "y": "Int",
+   "objectId": "Long? =",
+   "unitsLeft": "Int =",
+   "unitsAtStart": "Int =",
+   "atk": "Double =",
+   "def": "Double =",
+   "hp": "Double =",
+   "power": "Long =",
+   "rewardLevel": "Int ="
+  },
+  "BossResult": {
+   "share": "Double",
+   "unitsLeft": "Int",
+   "unitsAtStart": "Int",
+   "lastHit": "Boolean =",
+   "trophy": "Boolean ="
   },
   "BuildRequest": {
    "plot": "Plot",
@@ -340,7 +362,8 @@
    "offline": "Boolean =",
    "hq": "Int =",
    "site": "Int =",
-   "hordes": "Int ="
+   "hordes": "Int =",
+   "trophy": "Boolean ="
   },
   "MapSnapshot": {
    "width": "Int",
@@ -424,7 +447,8 @@
    "frame": "Cosmetic",
    "zombiesDefeated": "Long",
    "base": "Pos? =",
-   "createdAt": "Long ="
+   "createdAt": "Long =",
+   "stats": "List<StatDto> ="
   },
   "PlayerState": {
    "serverTime": "Long",
@@ -465,6 +489,8 @@
    "devMode": "Boolean =",
    "gameSpeed": "Double =",
    "allianceBonuses": "Map<BonusKind, Double> =",
+   "trophyBonuses": "Map<BonusKind, Double> =",
+   "boss": "BossDto? =",
    "relocationLockedUntil": "Long =",
    "newHqGifts": "List<Int> =",
    "openChatReports": "Int =",
@@ -558,7 +584,8 @@
    "targetName": "String? =",
    "attackerLuck": "Double =",
    "defenderLuck": "Double =",
-   "firstWin": "List<ItemCount> ="
+   "firstWin": "List<ItemCount> =",
+   "boss": "BossResult? ="
   },
   "ReportPayload/gather": {
    "at": "Long",
@@ -648,7 +675,13 @@
    "before": "Int",
    "wounded": "Int",
    "dead": "Int",
-   "survived": "Int"
+   "survived": "Int",
+   "light": "Int ="
+  },
+  "StatDto": {
+   "stat": "Stat",
+   "total": "Long",
+   "week": "Long"
   },
   "StoredReport": {
    "title": "String",
@@ -672,7 +705,8 @@
    "tier": "Int? =",
    "count": "Int? =",
    "units": "List<TroopCount> =",
-   "cost": "balance.Cost ="
+   "cost": "balance.Cost =",
+   "fromTier": "Int? ="
   },
   "TimerPayload": {
    "plot": "Plot? =",
@@ -681,6 +715,7 @@
    "tech": "Tech? =",
    "unitType": "UnitType? =",
    "tier": "Int? =",
+   "fromTier": "Int? =",
    "count": "Int? =",
    "units": "List<TroopCount> =",
    "helpRequested": "Boolean ="
@@ -704,6 +739,12 @@
    "tier": "Int",
    "home": "Int",
    "wounded": "Int"
+  },
+  "UpgradeRequest": {
+   "building": "BuildingType",
+   "fromTier": "Int",
+   "tier": "Int",
+   "count": "Int"
   },
   "VersionInfo": {
    "minClientVersion": "Int",
@@ -807,6 +848,7 @@
    "nests": "balance.NestsBalance",
    "fields": "balance.FieldsBalance",
    "spawn": "balance.SpawnBalance",
+   "boss": "balance.BossBalance",
    "relocation": "balance.RelocationBalance",
    "marches": "balance.MarchesBalance",
    "combat": "balance.CombatBalance",
@@ -828,6 +870,21 @@
    "badges": "balance.BadgesBalance",
    "shop": "List<balance.ShopOffer>",
    "outposts": "balance.OutpostsBalance"
+  },
+  "balance.BossBalance": {
+   "daysPerWeek": "Int",
+   "fromHour": "Int",
+   "toHour": "Int",
+   "durationMin": "Int",
+   "zone": "Int",
+   "activeDays": "Double",
+   "minShare": "Double",
+   "maxShare": "Double",
+   "lootGroups": "Double",
+   "speedupMinutes": "Long",
+   "lastHit": "List<balance.ItemCount>",
+   "trophy": "Map<BonusKind, Double>",
+   "trophyMinShare": "Double"
   },
   "balance.BuildingBalance": {
    "baseCost": "List<Long>",
@@ -873,6 +930,7 @@
    "counterMultiplier": "Double",
    "defenseConstant": "Double",
    "luck": "Double",
+   "fullWoundsFrom": "Double",
    "rating": "balance.RatingBalance",
    "counters": "Map<UnitType, UnitType>",
    "hospitalOrder": "List<UnitType>"
@@ -940,7 +998,8 @@
   },
   "balance.HospitalBalance": {
    "healCostShare": "Double",
-   "healTimeShare": "Double"
+   "healSecPerUnit": "Double",
+   "healSpeedPerLevel": "Double"
   },
   "balance.HqGiftStep": {
    "maxHq": "Int",
@@ -1101,9 +1160,9 @@
   },
   "balance.SpawnBalance": {
    "intervalSec": "Long",
-   "maxAttempts": "Int",
    "nightlyMoveShare": "Double",
    "nestEveryHours": "Int",
+   "remnantShare": "Double",
    "zones": "List<balance.ZoneSpawn>"
   },
   "balance.SpawnRange": {
@@ -1149,10 +1208,17 @@
    "cost": "List<Long>",
    "trainSec": "Double"
   },
+  "balance.ZombieLateBalance": {
+   "from": "Int",
+   "countGrowth": "Double",
+   "statGrowth": "Double",
+   "rewardGrowth": "Double",
+   "xpGrowth": "Double"
+  },
   "balance.ZombiesBalance": {
    "minLevel": "Int",
    "maxLevel": "Int",
-   "late": "balance.MonsterLateBalance",
+   "late": "balance.ZombieLateBalance",
    "countBase": "Double",
    "countGrowth": "Double",
    "atkBase": "Double",
@@ -1209,7 +1275,8 @@
    "HQ_90",
    "ZOMBIE_50",
    "HQ_100",
-   "OUTPOST"
+   "OUTPOST",
+   "BOSS_1"
   ],
   "AchievementKind": [
    "HQ_LEVEL",
@@ -1223,7 +1290,8 @@
    "RALLY_FIGHT",
    "DEFENSE_WIN",
    "NEST_LEVEL",
-   "OUTPOST_TAKEN"
+   "OUTPOST_TAKEN",
+   "BOSS_WINS"
   ],
   "AllianceRank": [
    "LEADER",
@@ -1246,6 +1314,7 @@
    "RESEARCH_SPEED",
    "TRAIN_SPEED",
    "HEAL_SPEED",
+   "HEAL_COST",
    "HOSPITAL_CAP",
    "GATHER_SPEED",
    "LOAD",
@@ -1294,7 +1363,8 @@
    "FRAME_STORM",
    "FRAME_SLAYER",
    "FRAME_WARLORD",
-   "FRAME_DOOM"
+   "FRAME_DOOM",
+   "FRAME_COLOSSUS"
   ],
   "DailyTask": [
    "ZOMBIE_HUNT",
@@ -1394,7 +1464,8 @@
    "ZOMBIE",
    "NEST",
    "FIELD",
-   "OUTPOST"
+   "OUTPOST",
+   "BOSS"
   ],
   "MarchKind": [
    "ATTACK",
@@ -1460,6 +1531,13 @@
    "PLAYER",
    "ADMIN"
   ],
+  "Stat": [
+   "KILLS",
+   "PLUNDER",
+   "BOSSES",
+   "ZOMBIES",
+   "SUPPORT"
+  ],
   "Tech": [
    "AGRICULTURE",
    "WOODWORKING",
@@ -1511,21 +1589,21 @@
     "resources": [
      {
       "resource": "FOOD",
-      "amount": 45700,
+      "amount": 45814,
       "capacity": 46085,
       "protectedAmount": 11521,
       "perHour": 732
      },
      {
       "resource": "WOOD",
-      "amount": 44847,
+      "amount": 44924,
       "capacity": 46085,
       "protectedAmount": 11521,
       "perHour": 0
      },
      {
       "resource": "STEEL",
-      "amount": 48324,
+      "amount": 48342,
       "capacity": 46085,
       "protectedAmount": 11521,
       "perHour": 0
@@ -1731,8 +1809,8 @@
      {
       "type": "INFANTRY",
       "tier": 3,
-      "home": 308,
-      "wounded": 642
+      "home": 310,
+      "wounded": 640
      }
     ],
     "heroes": [
@@ -1797,6 +1875,10 @@
     ],
     "items": [
      {
+      "item": "SPEED_1M",
+      "count": 1
+     },
+     {
       "item": "SPEED_5M",
       "count": 8
      },
@@ -1844,7 +1926,7 @@
       "troopCount": 50,
       "heroId": "VIKTOR",
       "playerName": "anna",
-      "targetId": 998,
+      "targetId": 863,
       "troops": [
        {
         "type": "INFANTRY",
@@ -2098,7 +2180,7 @@
      {
       "id": "ZOMBIE_30",
       "progress": 1,
-      "target": 30,
+      "target": 25,
       "completed": false,
       "claimed": false
      },
@@ -2126,7 +2208,7 @@
      {
       "id": "ZOMBIE_40",
       "progress": 1,
-      "target": 40,
+      "target": 28,
       "completed": false,
       "claimed": false
      },
@@ -2154,7 +2236,7 @@
      {
       "id": "ZOMBIE_50",
       "progress": 1,
-      "target": 50,
+      "target": 30,
       "completed": false,
       "claimed": false
      },
@@ -2167,6 +2249,13 @@
      },
      {
       "id": "OUTPOST",
+      "progress": 0,
+      "target": 1,
+      "completed": false,
+      "claimed": false
+     },
+     {
+      "id": "BOSS_1",
       "progress": 0,
       "target": 1,
       "completed": false,
@@ -2184,7 +2273,7 @@
     "maxZombieLevel": 1,
     "zombiesDefeated": 1,
     "unreadReports": 4,
-    "power": 45923,
+    "power": 46087,
     "incoming": [],
     "openAllianceHelps": 0,
     "openGifts": 1,
@@ -2203,6 +2292,7 @@
     "devMode": true,
     "gameSpeed": 1.0,
     "allianceBonuses": {},
+    "trophyBonuses": {},
     "relocationLockedUntil": 1790852796000,
     "newHqGifts": [
      2,
@@ -2235,7 +2325,8 @@
       "offline": false,
       "hq": 0,
       "site": 1,
-      "hordes": 0
+      "hordes": 0,
+      "trophy": false
      },
      {
       "id": 2,
@@ -2247,86 +2338,93 @@
       "offline": false,
       "hq": 0,
       "site": 2,
-      "hordes": 0
+      "hordes": 0,
+      "trophy": false
      },
      {
       "id": 10,
-      "kind": "ZOMBIE",
-      "x": 55,
-      "y": 16,
+      "kind": "FIELD",
+      "x": 45,
+      "y": 36,
+      "level": 4,
+      "resType": "WOOD",
+      "amount": 240000,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0,
+      "trophy": false
+     },
+     {
+      "id": 11,
+      "kind": "FIELD",
+      "x": 59,
+      "y": 57,
+      "level": 8,
+      "resType": "WOOD",
+      "amount": 3840000,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0,
+      "trophy": false
+     },
+     {
+      "id": 40,
+      "kind": "NEST",
+      "x": 50,
+      "y": 45,
       "level": 7,
       "shielded": false,
       "offline": false,
       "hq": 0,
       "site": 0,
-      "hordes": 0
+      "hordes": 0,
+      "trophy": false
      },
      {
-      "id": 11,
-      "kind": "ZOMBIE",
-      "x": 94,
-      "y": 71,
-      "level": 3,
-      "shielded": false,
-      "offline": false,
-      "hq": 0,
-      "site": 0,
-      "hordes": 0
-     },
-     {
-      "id": 310,
-      "kind": "FIELD",
-      "x": 93,
-      "y": 52,
-      "level": 2,
-      "resType": "STEEL",
-      "amount": 30000,
-      "shielded": false,
-      "offline": false,
-      "hq": 0,
-      "site": 0,
-      "hordes": 0
-     },
-     {
-      "id": 311,
-      "kind": "FIELD",
-      "x": 6,
-      "y": 79,
-      "level": 1,
-      "resType": "WOOD",
-      "amount": 30000,
-      "shielded": false,
-      "offline": false,
-      "hq": 0,
-      "site": 0,
-      "hordes": 0
-     },
-     {
-      "id": 660,
+      "id": 41,
       "kind": "NEST",
-      "x": 76,
+      "x": 45,
       "y": 48,
-      "level": 2,
+      "level": 6,
       "shielded": false,
       "offline": false,
       "hq": 0,
       "site": 0,
-      "hordes": 0
+      "hordes": 0,
+      "trophy": false
      },
      {
-      "id": 661,
-      "kind": "NEST",
-      "x": 35,
-      "y": 35,
-      "level": 1,
+      "id": 48,
+      "kind": "ZOMBIE",
+      "x": 48,
+      "y": 43,
+      "level": 20,
       "shielded": false,
       "offline": false,
       "hq": 0,
       "site": 0,
-      "hordes": 0
+      "hordes": 0,
+      "trophy": false
      },
      {
-      "id": 991,
+      "id": 49,
+      "kind": "ZOMBIE",
+      "x": 57,
+      "y": 50,
+      "level": 30,
+      "shielded": false,
+      "offline": false,
+      "hq": 0,
+      "site": 0,
+      "hordes": 0,
+      "trophy": false
+     },
+     {
+      "id": 855,
       "kind": "BASE",
       "x": 30,
       "y": 40,
@@ -2340,10 +2438,11 @@
       "offline": false,
       "hq": 10,
       "site": 0,
-      "hordes": 0
+      "hordes": 0,
+      "trophy": false
      },
      {
-      "id": 992,
+      "id": 856,
       "kind": "BASE",
       "x": 34,
       "y": 40,
@@ -2357,7 +2456,8 @@
       "offline": false,
       "hq": 10,
       "site": 0,
-      "hordes": 0
+      "hordes": 0,
+      "trophy": false
      }
     ],
     "marches": [
@@ -2377,7 +2477,7 @@
       "playerName": "anna",
       "allianceId": 1,
       "allianceTag": "ERS",
-      "targetId": 998,
+      "targetId": 863,
       "troops": [
        {
         "type": "INFANTRY",
@@ -2433,7 +2533,8 @@
          "before": 600,
          "wounded": 600,
          "dead": 0,
-         "survived": 0
+         "survived": 0,
+         "light": 0
         }
        ],
        "reinforcement": false
@@ -2451,17 +2552,19 @@
          "type": "INFANTRY",
          "tier": 1,
          "before": 200,
-         "wounded": 41,
+         "wounded": 43,
          "dead": 0,
-         "survived": 159
+         "survived": 157,
+         "light": 0
         },
         {
          "type": "INFANTRY",
          "tier": 3,
          "before": 1000,
-         "wounded": 174,
+         "wounded": 183,
          "dead": 0,
-         "survived": 826
+         "survived": 817,
+         "light": 0
         }
        ],
        "reinforcement": false
@@ -2480,8 +2583,8 @@
      },
      "againstGatherer": false,
      "lucky": false,
-     "attackerLuck": 0.9736923771353558,
-     "defenderLuck": 1.004111633418075,
+     "attackerLuck": 0.9717074027178652,
+     "defenderLuck": 0.9521566077305121,
      "firstWin": []
     }
    }
@@ -2588,9 +2691,10 @@
          "type": "INFANTRY",
          "tier": 3,
          "before": 100,
-         "wounded": 2,
+         "wounded": 0,
          "dead": 0,
-         "survived": 98
+         "survived": 100,
+         "light": 2
         }
        ],
        "reinforcement": false
@@ -2607,7 +2711,8 @@
          "before": 60,
          "wounded": 0,
          "dead": 60,
-         "survived": 0
+         "survived": 0,
+         "light": 0
         }
        ],
        "reinforcement": false
@@ -2618,7 +2723,12 @@
       "wood": 0,
       "steel": 0
      },
-     "drops": [],
+     "drops": [
+      {
+       "item": "SPEED_1M",
+       "count": 1
+      }
+     ],
      "rewards": {
       "food": 400,
       "wood": 400,
@@ -2626,8 +2736,8 @@
      },
      "againstGatherer": false,
      "lucky": false,
-     "attackerLuck": 1.0207879026932745,
-     "defenderLuck": 1.0084128842523203,
+     "attackerLuck": 1.0312763256529824,
+     "defenderLuck": 1.0428389122229196,
      "firstWin": [
       {
        "item": "SPEED_15M",
@@ -2649,7 +2759,7 @@
      "name": "Die Ersten",
      "tag": "ERS",
      "members": 2,
-     "power": 140343,
+     "power": 140507,
      "joinMode": "REQUEST",
      "leaderName": "anna",
      "requested": false,
@@ -2662,7 +2772,7 @@
       "playerId": 1,
       "name": "anna",
       "rank": "LEADER",
-      "power": 45923,
+      "power": 46087,
       "hqLevel": 10,
       "lastLoginAt": 1790848800000,
       "frame": "FRAME_DEFAULT"
@@ -2776,7 +2886,7 @@
     "allianceId": 1,
     "leaderId": 1,
     "leaderName": "anna",
-    "targetId": 999,
+    "targetId": 864,
     "targetKind": "NEST",
     "targetName": "Zombie-Nest",
     "targetLevel": 1,
@@ -2803,7 +2913,7 @@
     "name": "Die Ersten",
     "tag": "ERS",
     "members": 2,
-    "power": 140343,
+    "power": 140507,
     "joinMode": "REQUEST",
     "leaderName": "anna",
     "requested": false,
@@ -2834,14 +2944,14 @@
       "rank": 3,
       "id": 3,
       "name": "carl",
-      "value": 80853,
+      "value": 80052,
       "frame": "FRAME_DEFAULT"
      },
      {
       "rank": 4,
       "id": 1,
       "name": "anna",
-      "value": 45923,
+      "value": 46087,
       "allianceTag": "ERS",
       "frame": "FRAME_DEFAULT"
      }
@@ -2850,7 +2960,7 @@
      "rank": 4,
      "id": 1,
      "name": "anna",
-     "value": 45923,
+     "value": 46087,
      "allianceTag": "ERS",
      "frame": "FRAME_DEFAULT"
     }
@@ -2864,7 +2974,7 @@
     "allianceId": 1,
     "allianceTag": "ERS",
     "allianceName": "Die Ersten",
-    "power": 45923,
+    "power": 46087,
     "hqLevel": 10,
     "skin": "SKIN_DEFAULT",
     "frame": "FRAME_DEFAULT",
@@ -2873,7 +2983,29 @@
      "x": 30,
      "y": 40
     },
-    "createdAt": 1790848800000
+    "createdAt": 1790848800000,
+    "stats": [
+     {
+      "stat": "KILLS",
+      "total": 226,
+      "week": 226
+     },
+     {
+      "stat": "PLUNDER",
+      "total": 0,
+      "week": 0
+     },
+     {
+      "stat": "BOSSES",
+      "total": 0,
+      "week": 0
+     },
+     {
+      "stat": "ZOMBIES",
+      "total": 1,
+      "week": 1
+     }
+    ]
    }
   },
   {
@@ -3021,7 +3153,7 @@
       "name": "anna",
       "role": "PLAYER",
       "hqLevel": 10,
-      "power": 45923,
+      "power": 46087,
       "allianceTag": "ERS",
       "createdAt": 1790848800000,
       "lastActiveAt": 1790848800000,
@@ -3045,7 +3177,7 @@
       "name": "carl",
       "role": "PLAYER",
       "hqLevel": 10,
-      "power": 80853,
+      "power": 80052,
       "createdAt": 1790848800000,
       "lastActiveAt": 1790848800000,
       "bannedUntil": 0,

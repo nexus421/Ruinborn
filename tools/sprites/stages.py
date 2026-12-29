@@ -679,38 +679,6 @@ def mapbase(s, f=0, n=1):
         sc.sphere(t(0.97), t(0.97), 229, 5, (255, 240, 180), n=10, rings=5, emissive=True)
     return sc
 
-def ruin(k):
-    """City ruins for the center of the world map."""
-
-    def b(s, f=0, n=1):
-        r = random.Random(k * 7 + 1)
-        sc = Scene()
-        plate(sc, 2, P['concrete'])
-        col = [(122, 118, 112), (134, 112, 98), (106, 112, 118), (128, 122, 108)][k % 4]
-        H = (150, 96, 200, 62)[k % 4]
-        W = 1.55 if k % 4 != 2 else 1.2
-        m = 5
-        a = (2 - W) / 2
-        st = W / m
-        for i in range(m):
-            for j in range(m):
-                edge = i in (0, m - 1) or j in (0, m - 1)
-                h = H * (1 - 0.55 * ((i * 0.6 + j * 0.4) / m)) * r.uniform(0.55, 1.1) if edge else H * 0.3 * r.uniform(0.3, 1)
-                sc.box(t(a + i * st), t(a + j * st), 3, t(a + (i + 1) * st), t(a + (j + 1) * st), 3 + h, col, top=shade(col, 0.8), part=2)
-                for z in range(14, int(h) - 8, 22):
-                    if i == m - 1 and r.random() < 0.75:
-                        sc.decal_x(t(a + (i + 1) * st), t(a + (j + 0.25) * st), t(a + (j + 0.75) * st), z, z + 12, (44, 46, 54))
-                    if j == m - 1 and r.random() < 0.75:
-                        sc.decal_y(t(a + (j + 1) * st), t(a + (i + 0.25) * st), t(a + (i + 0.75) * st), z, z + 12, (44, 46, 54))
-        for _ in range(9):
-            x, y, q = (r.uniform(0.05, 1.85), r.uniform(0.05, 1.85), r.uniform(0.05, 0.14))
-            sc.box(t(x), t(y), 3, t(x + q), t(y + q), 3 + r.uniform(4, 13), shade(col, r.uniform(0.7, 1.05)))
-        for _ in range(4):
-            x, y = (r.uniform(a, a + W), r.uniform(a, a + W))
-            sc.beam((t(x), t(y), H * 0.3), (t(x) + r.uniform(-6, 6), t(y) + r.uniform(-6, 6), H * 0.3 + 26), 1.5, 1.5, P['rust'])
-        return sc
-    return b
-
 def home(s, f=0, n=1):
     sc = Scene()
     plate(sc, 1, P['concrete'])

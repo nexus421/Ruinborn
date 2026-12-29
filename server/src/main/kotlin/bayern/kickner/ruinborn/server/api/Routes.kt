@@ -81,6 +81,7 @@ import bayern.kickner.ruinborn.server.engine.sendHome
 import bayern.kickner.ruinborn.server.engine.speedup
 import bayern.kickner.ruinborn.server.engine.startMarch
 import bayern.kickner.ruinborn.server.engine.train
+import bayern.kickner.ruinborn.server.engine.upgrade
 import bayern.kickner.ruinborn.server.engine.useItem
 import bayern.kickner.ruinborn.server.respondError
 import bayern.kickner.ruinborn.shared.ApiJson
@@ -128,6 +129,7 @@ import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
 import bayern.kickner.ruinborn.shared.dto.TokenResponse
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
+import bayern.kickner.ruinborn.shared.dto.UpgradeRequest
 import bayern.kickner.ruinborn.shared.dto.VersionInfo
 import bayern.kickner.ruinborn.shared.model.AchievementId
 import bayern.kickner.ruinborn.shared.model.DailyTask
@@ -378,6 +380,7 @@ fun Application.apiRoutes(app: App) {
         post("/api/demolish") { val req = call.receive<DemolishRequest>(); stateCmd { demolish(it.accountId, req.plot) } }
         post("/api/research") { val req = call.receive<ResearchRequest>(); stateCmd { research(it.accountId, req.tech) } }
         post("/api/train") { val req = call.receive<TrainRequest>(); stateCmd { train(it.accountId, req) } }
+        post("/api/upgrade") { val req = call.receive<UpgradeRequest>(); stateCmd { upgrade(it.accountId, req) } }
         post("/api/heal") { val req = call.receive<HealRequest>(); stateCmd { heal(it.accountId, req) } }
         post("/api/timers/{id}/speedup") {
             val id = call.longParam("id") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Auftrag.")

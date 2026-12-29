@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.client.dialog
 
 import bayern.kickner.ruinborn.client.RuinbornGame
+import bayern.kickner.ruinborn.client.net.ApiClient
 import bayern.kickner.ruinborn.client.net.ApiResult
 import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.ui.Fmt
@@ -16,6 +17,7 @@ import bayern.kickner.ruinborn.shared.dto.DemolishRequest
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.TimerDto
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
+import bayern.kickner.ruinborn.shared.dto.UpgradeRequest
 import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Plot
@@ -139,7 +141,9 @@ class BuildingDialog(game: RuinbornGame, private val plot: Plot) : GameDialog(ga
         info.add(ui.label(if (level == 1) type.label() else tr("build.upgradeTo", level), "bold", wrap = true)).growX().row()
         if (level > 1) info.add(ui.label(tr("build.now", effectText(rules, type, level - 1, bonuses)), "muted", wrap = true)).growX().row()
         info.add(ui.label(if (level > 1) tr("build.then", effectText(rules, type, level, bonuses)) else effectText(rules, type, level, bonuses), "small", wrap = true)).growX().row()
-        val look = if (type == BuildingType.WALL) null else SpriteMap.building(type).looks.firstOrNull { it.level >= level && it.level > 1 }?.level
+        // A fortress looks the same at every level (E-137).
+        val fixedLook = type == BuildingType.WALL || type == BuildingType.HQ && SpriteMap.fortress(p.cosmetics.skin) != null
+        val look = if (fixedLook) null else SpriteMap.building(type).looks.firstOrNull { it.level >= level && it.level > 1 }?.level
         if (look != null) info.add(ui.label(if (look == level) tr("build.newLook") else tr("build.nextLook", look), "muted", wrap = true)).growX().row()
         head.add(info).growX()
         card.add(head).growX().row()
@@ -217,8 +221,10 @@ fun GameDialog.counterCards(rules: Rules, type: UnitType): Table {
     return t
 }
 
-class TrainDialog(game: RuinbornGame, private val building: BuildingType) : GameDialog(game, building.label()) {
+/** Trains troops, or turns old ones into better ones (E-129). Both use the only queue of the building. */
+class TrainDialog(game: RuinbornGame, private val building: BuildingType, private var upgrading: Boolean = false) : GameDialog(game, building.label()) {
     private var tier = 0
+    private var fromTier = 0
     private var count = 0
 
     override fun build() {
@@ -237,56 +243,98 @@ class TrainDialog(game: RuinbornGame, private val building: BuildingType) : Game
         tier = tier.coerceIn(1, maxTier)
         val running = p.timers.firstOrNull { it.kind == TimerKind.TRAIN && it.target == building.name }
         if (running != null) content.add(timerCard(running)).row()
+        // The first tier has nothing it could be made from.
+        if (maxTier > 1) content.add(ui.segments(listOf(false to tr("train.tab"), true to tr("upgrade.tab")), upgrading) { upgrading = it; tier = 0; count = 0; refresh() }).row()
+        if (upgrading && maxTier > 1) upgrade(p, rules, unit, maxTier, running != null) else train(p, rules, unit, maxTier, running != null)
+    }
 
-        val tiers = Table()
-        val group = ButtonGroup<Button>().apply { setMaxCheckCount(1); setMinCheckCount(1) }
-        val all = rules.balance.tiers.maxTier
-        for (t in 1..all) {
-            val open = t <= maxTier
-            val b = Button(ui.skin, "choice")
-            b.pad(6f, 4f, 8f, 4f)
-            b.add(ui.label("T$t", "bold").apply { if (open.not()) color = Palette.muted }).row()
-            if (open.not()) b.add(ui.label(tr("train.from", rules.tierUnlockLevel(t)), "muted")).padTop(-6f)
-            b.isDisabled = open.not()
-            group.add(b)
-            b.isChecked = t == tier
-            b.onChange { if (isChecked && t != tier) { tier = t; count = 0; refresh() } }
-            tiers.add(b).growX().uniformX().height(88f).pad(4f)
-            if (t % TIERS_PER_ROW == 0) tiers.row()
-        }
-        content.add(tiers).row()
+    private fun train(p: PlayerState, rules: Rules, unit: UnitType, maxTier: Int, busy: Boolean) {
+        content.add(tiers(1..rules.balance.tiers.maxTier, tier, { if (it > maxTier) tr("train.from", rules.tierUnlockLevel(it)) else null }, { it <= maxTier }) { tier = it }).row()
         content.add(unitBars(rules, unit, tier)).row()
         content.add(counterCards(rules, unit)).row()
+        val bonus = p.speedBonus(rules, BonusKind.TRAIN_SPEED)
+        // The button gives the order it was made for, also if the dialog has been rebuilt while the player was asked.
+        val tier = tier
+        order(
+            p, rules.orderSize(building, p.levelOf(building)), p.home(unit, tier), busy, null, { rules.trainCost(unit, tier, it) }, { rules.trainTimeMs(unit, tier, it, bonus) },
+            { n, time -> tr("common.withTime", tr("train.start", Fmt.num(n)), time) },
+        ) { train(TrainRequest(building, tier, it)) }
+    }
 
-        val orderSize = rules.orderSize(building, level)
-        val price = rules.unitStats(unit, tier).cost
-        val affordable = Resource.entries.minOf { r -> if (price[r] <= 0) Long.MAX_VALUE else (p.stock()[r] ?: 0) / price[r] }.coerceAtMost(orderSize.toLong()).toInt()
+    /** From any lower tier at home to any open one above it. Only the difference between both costs something. */
+    private fun upgrade(p: PlayerState, rules: Rules, unit: UnitType, maxTier: Int, busy: Boolean) {
+        val lower = 1 until maxTier
+        if (lower.none { p.home(unit, it) > 0 }) return hint(tr("upgrade.none"))
+        if (fromTier !in lower || p.home(unit, fromTier) == 0) fromTier = lower.first { p.home(unit, it) > 0 }
+        tier = tier.coerceIn(fromTier + 1, maxTier)
+        content.add(tiers(lower, fromTier, { tr("upgrade.home", Fmt.num(p.home(unit, it))) }, { p.home(unit, it) > 0 }, tr("upgrade.from")) { fromTier = it }).row()
+        content.add(tiers(fromTier + 1..maxTier, tier, { null }, { true }, tr("upgrade.to")) { tier = it }).row()
+        val from = fromTier
+        val to = tier
+        val home = p.home(unit, from)
+        val bonus = p.speedBonus(rules, BonusKind.TRAIN_SPEED)
+        order(
+            p, minOf(rules.orderSize(building, p.levelOf(building)), home), home, busy, tr("upgrade.hint", from, to), { rules.upgradeCost(unit, from, to, it) },
+            { rules.upgradeTimeMs(unit, from, to, it, bonus) }, { n, time -> tr("upgrade.start", Fmt.num(n), to, time) },
+        ) { upgrade(UpgradeRequest(building, from, to, it)) }
+    }
+
+    private fun PlayerState.home(unit: UnitType, tier: Int) = troops.filter { it.type == unit && it.tier == tier }.sumOf { it.home }
+
+    /** Choice of a tier. [note] stands below its name, only [open] ones can be chosen. */
+    private fun tiers(all: IntRange, chosen: Int, note: (Int) -> String?, open: (Int) -> Boolean, title: String? = null, choose: (Int) -> Unit): Table {
+        val table = Table()
+        if (title != null) table.add(ui.label(title, "accent")).colspan(TIERS_PER_ROW).left().padBottom(6f).row()
+        val group = ButtonGroup<Button>().apply { setMaxCheckCount(1); setMinCheckCount(1) }
+        all.forEachIndexed { i, t ->
+            val b = Button(ui.skin, "choice")
+            b.pad(6f, 4f, 8f, 4f)
+            b.add(ui.label("T$t", "bold").apply { if (open(t).not()) color = Palette.muted }).row()
+            note(t)?.let { b.add(ui.label(it, "muted")).padTop(-6f) }
+            b.isDisabled = open(t).not()
+            group.add(b)
+            b.isChecked = t == chosen
+            b.onChange { if (isChecked && t != chosen) { choose(t); count = 0; refresh() } }
+            table.add(b).growX().uniformX().height(88f).pad(4f)
+            if ((i + 1) % TIERS_PER_ROW == 0) table.row()
+        }
+        return table
+    }
+
+    /** Number, costs and the button with its [text] from number and time. [most] fit into one order, [home] are there already. */
+    private fun order(
+        p: PlayerState, most: Int, home: Int, busy: Boolean, note: String?, cost: (Int) -> Cost, time: (Int) -> Long, text: (Int, String) -> String,
+        command: suspend ApiClient.(Int) -> ApiResult<PlayerState>,
+    ) {
+        val price = cost(1)
+        val affordable = Resource.entries.minOf { r -> if (price[r] <= 0) Long.MAX_VALUE else (p.stock()[r] ?: 0) / price[r] }.coerceAtMost(most.toLong()).toInt()
         if (count == 0) count = affordable
-        count = count.coerceIn(1, orderSize)
-        val home = p.troops.filter { it.type == unit && it.tier == tier }.sumOf { it.home }
+        count = count.coerceIn(1, most)
         val head = Table()
         val countLabel = ui.label("", "bold")
         head.add(countLabel).growX()
         head.add(ui.label(tr("train.home", Fmt.num(home)), "muted"))
         val costs = Table()
         val send = ui.mainButton("") {
-            game.confirmLong(stage, rules.trainTimeMs(unit, tier, count, p.speedBonus(rules, BonusKind.TRAIN_SPEED))) {
-                game.client.command({ train(TrainRequest(building, tier, count)) }) { if (it is ApiResult.Ok) { count = 0; refresh() } }
+            val n = count
+            game.confirmLong(stage, time(n)) {
+                game.client.command({ command(n) }) { if (it is ApiResult.Ok) { count = 0; refresh() } }
             }
         }
         fun update() {
-            countLabel.setText(tr("train.count", Fmt.num(count), Fmt.num(orderSize)))
+            countLabel.setText(tr("train.count", Fmt.num(count), Fmt.num(most)))
             costs.clearChildren()
-            costs.add(ui.cost(rules.trainCost(unit, tier, count), p.stock())).left().expandX()
-            send.setText(tr("common.withTime", tr("train.start", Fmt.num(count)), Fmt.duration(rules.trainTimeMs(unit, tier, count, p.speedBonus(rules, BonusKind.TRAIN_SPEED)))))
+            costs.add(ui.cost(cost(count), p.stock())).left().expandX()
+            send.setText(text(count, Fmt.duration(time(count))))
         }
-        val stepper = ui.Stepper(1, orderSize, count) { count = it; update() }
+        val stepper = ui.Stepper(1, most, count) { count = it; update() }
         content.add(head).row()
         content.add(stepper).row()
         content.add(costs).row()
         update()
-        if (running != null) hint(tr("train.busy"))
-        send.isDisabled = running != null
+        note?.let { hint(it) }
+        if (busy) hint(tr("train.busy"))
+        send.isDisabled = busy
         val buttons = Table()
         buttons.add(ui.button(tr("train.max"), "secondary") { stepper.value = affordable.coerceAtLeast(1) }).growY().padRight(12f)
         buttons.add(send).growX()

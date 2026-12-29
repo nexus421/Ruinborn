@@ -19,6 +19,7 @@ import bayern.kickner.ruinborn.server.engine.mapObjectAt
 import bayern.kickner.ruinborn.server.engine.ok
 import bayern.kickner.ruinborn.server.engine.openReport
 import bayern.kickner.ruinborn.server.engine.placeBase
+import bayern.kickner.ruinborn.server.engine.recall
 import bayern.kickner.ruinborn.server.engine.register
 import bayern.kickner.ruinborn.server.engine.reportList
 import bayern.kickner.ruinborn.server.engine.startMarch
@@ -314,13 +315,14 @@ class BattleFlowTest {
         val r = battle(a).payload as BattleReport
         assertEquals("Sieg gegen Sammelmarsch von bert" to "Sammelmarsch angegriffen von anna", battle(a).title to battle(b).title)
         assertTrue(r.won && r.of(a).lost > 0)
-        val back = w.state(a).marches.single()
-        assertEquals(MarchState.RETURNING to r.of(a).left, back.state to back.units)
-        assertTrue(back.cargo!!.food > 0)
+        val stays = w.state(a).marches.single()
+        assertEquals(MarchState.GATHERING to r.of(a).left, stays.state to stays.units)
+        assertTrue(stays.cargo!!.food > 0)
         assertTrue(xp(a) != before)
         assertEquals(MarchState.RETURNING to 0L, w.state(b).marches.single().let { it.state to it.cargo!!.total })
         assertEquals(r.of(b).left, w.state(b).marches.single().units)
-        assertEquals(30_000 - back.cargo!!.food, w.exec { ok(mapObjectAt(field.first, field.second)!!.amount) })
+        assertEquals(30_000 - stays.cargo!!.food, w.exec { ok(mapObjectAt(field.first, field.second)!!.amount) })
+        w.exec { recall(a, stays.id) }
         w.advance(MS_PER_HOUR)
         assertEquals(r.of(a).left, home(a))
         assertEquals(r.of(b).left, home(b))

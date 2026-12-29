@@ -35,7 +35,7 @@ server cannot be reached or the login fails, stop and report it. Do not search f
 
 If your base is more than 15 tiles away from the nearest other player and you have a `RELOCATE` item, move once with
 `relocate X Y` to a free tile 5 to 10 tiles away from that player. Below HQ 8 only the outer zone is allowed, more than
-32 tiles away from the centre of the map at 50/50. If a tile is taken, try the next one, five times at most. Do not move again later.
+32 tiles away from the centre of the map at 50/50. If a tile is taken or the server refuses it (roads, special places), try the next one, five times at most. Do not move again later.
 
 ## Chat
 

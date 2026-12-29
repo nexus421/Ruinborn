@@ -1,14 +1,13 @@
 package bayern.kickner.ruinborn.client.render
 
 import bayern.kickner.ruinborn.client.Assets
-import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
+import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.g2d.Batch
 import com.badlogic.gdx.scenes.scene2d.ui.Widget
 
-/** The headquarters as it looks at a level, as a picture inside a dialog. */
-class BasePicture(private val assets: Assets, level: Int) : Widget() {
-    private val def = BaseSprite.HQ.at(level)
+/** The headquarters as a picture inside a dialog: [def] of `BaseSprite.HQ` or of the fortress that is worn. */
+class BasePicture(private val assets: Assets, val def: SpriteDef) : Widget() {
     private val glow = assets.sprites.shape("glow").keyFrames[0]
 
     override fun getPrefHeight() = 320f

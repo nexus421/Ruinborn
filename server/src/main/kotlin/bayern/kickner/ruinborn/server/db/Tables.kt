@@ -17,6 +17,7 @@ import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.ReportKind
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.Role
+import bayern.kickner.ruinborn.shared.model.Stat
 import bayern.kickner.ruinborn.shared.model.Tech
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.UnitType
@@ -270,6 +271,20 @@ object BossTrophyT : Table("boss_trophy") {
     val playerId = long("player_id")
     override val primaryKey = PrimaryKey(playerId)
 }
+
+/** Numbers for the rankings: [total] and what came in the week [week]. */
+abstract class StatTable(name: String, owner: String) : Table(name) {
+    val ownerId = long(owner)
+    val stat = enumerationByName("stat", ENUM_LEN, Stat::class)
+    val total = long("total")
+    val week = text("week")
+    val inWeek = long("in_week")
+    override val primaryKey = PrimaryKey(ownerId, stat)
+}
+
+object PlayerStatT : StatTable("player_stat", "player_id")
+
+object AllianceStatT : StatTable("alliance_stat", "alliance_id")
 
 object OutpostLockT : Table("outpost_lock") {
     val site = integer("site")

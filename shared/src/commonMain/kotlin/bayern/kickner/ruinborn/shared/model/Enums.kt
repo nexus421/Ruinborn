@@ -77,7 +77,7 @@ enum class HeroId { RHEA, VIKTOR, KAYA, BROCK, NOVA, HERMES, ZEUS }
 @Serializable
 enum class BonusKind {
     PROD_FOOD, PROD_WOOD, PROD_STEEL, STORAGE,
-    BUILD_SPEED, RESEARCH_SPEED, TRAIN_SPEED, HEAL_SPEED, HOSPITAL_CAP,
+    BUILD_SPEED, RESEARCH_SPEED, TRAIN_SPEED, HEAL_SPEED, HEAL_COST, HOSPITAL_CAP,
     GATHER_SPEED, LOAD, MARCH_SPEED, MARCH_SIZE,
     INFANTRY_ATK, INFANTRY_DEF, VEHICLE_ATK, VEHICLE_DEF, SHOOTER_ATK, SHOOTER_DEF,
     ZOMBIE_ATK,
@@ -143,6 +143,21 @@ enum class AchievementId {
 enum class AchievementKind {
     HQ_LEVEL, ZOMBIE_WINS, ZOMBIE_LEVEL, GATHER_HOME, RESEARCH_DONE, UNITS_TRAINED, ALLIANCE_JOINED,
     SCOUT_PLAYER, RALLY_FIGHT, DEFENSE_WIN, NEST_LEVEL, OUTPOST_TAKEN, BOSS_WINS,
+}
+
+/** What the rankings and the profile count (E-130). [forAlliances]: there is also a ranking of the alliances. */
+@Serializable
+enum class Stat(val forAlliances: Boolean = false) {
+    /** Units of other players that dropped out of a fight, wounded or dead. */
+    KILLS(true),
+    /** Resources taken from other players. */
+    PLUNDER,
+    /** Bosses whose last hit was one's own. */
+    BOSSES(true),
+    /** Beaten zombie groups. */
+    ZOMBIES,
+    /** Badges for help and donations, only visible inside the own alliance. */
+    SUPPORT,
 }
 
 /** Cosmetics without game stats: base skins and profile frames. */

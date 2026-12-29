@@ -121,11 +121,13 @@ private data class Answer(val type: String, val content: JsonElement)
 @OptIn(ExperimentalSerializationApi::class)
 class CompatibilityTest {
     /** Intended breaks: the finding without its explanation (e.g. `0.2.0 PlayerState.power`) and the reason. */
-    private val intended: Map<String, String> = listOf("0.2.0", "0.3.0", "0.4.0").flatMap { v ->
+    private val intended: Map<String, String> = listOf("0.2.0", "0.3.0").flatMap { v ->
         listOf(
             "balance.ZombiesBalance.late" to "Zombies wachsen ab Stufe 20 um einen Faktor (E-122)",
             "AchievementId.BOSS_1" to "Boss (E-124)", "AchievementKind.BOSS_WINS" to "Boss (E-124)", "Cosmetic.FRAME_COLOSSUS" to "Boss (E-124)", "MapObjectKind.BOSS" to "Boss (E-124)",
-        ).map { (what, why) -> "$v $what" to "$why, Apps vor 0.5.0 müssen aktualisieren" }
+            "balance.HospitalBalance.healTimeShare" to "Heilen dauert je Einheit gleich lang (E-125)", "BonusKind.HEAL_COST" to "Feldmedizin senkt die Kosten (E-125)",
+            "balance.SpawnBalance.maxAttempts" to "der Spawn-Job geht alle Felder durch (E-133)",
+        ).map { (what, why) -> "$v $what" to "$why, Apps vor 0.4.0 müssen aktualisieren" }
     }.toMap()
 
     /** Apps skip events they do not know and show a general message for an unknown error. */

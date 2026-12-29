@@ -10,6 +10,7 @@ import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.MarchT
 import bayern.kickner.ruinborn.server.db.PlayerT
 import bayern.kickner.ruinborn.server.db.ResearchT
+import bayern.kickner.ruinborn.server.db.ServerMetaT
 import bayern.kickner.ruinborn.server.db.TimerT
 import bayern.kickner.ruinborn.server.db.TroopT
 import bayern.kickner.ruinborn.shared.ApiJson
@@ -31,8 +32,8 @@ import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.model.normalized
 import bayern.kickner.ruinborn.shared.rules.Stock
-import kotlinx.serialization.builtins.ListSerializer
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.ListSerializer
 import org.jetbrains.exposed.v1.core.ResultRow
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
@@ -119,6 +120,16 @@ fun ResultRow.toPlayer() = PlayerRow(
     this[PlayerT.lastAttackAt], this[PlayerT.hqGiftSeen], this[PlayerT.emergencyRecallAt],
 )
 
+/** A value the server remembers about itself, e.g. whether something that happens only once has happened. */
+fun metaValue(key: String): String? = ServerMetaT.selectAll().where { ServerMetaT.key eq key }.firstOrNull()?.get(ServerMetaT.value)
+
+fun setMeta(key: String, value: String) {
+    ServerMetaT.upsert {
+        it[ServerMetaT.key] = key
+        it[ServerMetaT.value] = value
+    }
+}
+
 fun playerOrNull(id: Long): PlayerRow? = PlayerT.selectAll().where { PlayerT.id eq id }.firstOrNull()?.toPlayer()
 fun player(id: Long): PlayerRow = playerOrNull(id) ?: error("Spieler $id fehlt")
 fun allPlayerIds(): List<Long> = PlayerT.selectAll().map { it[PlayerT.id] }
@@ -199,6 +210,10 @@ fun changeTroops(pid: Long, type: UnitType, tier: Int, homeDelta: Int, woundedDe
 }
 
 fun homeTroops(pid: Long): List<TroopCount> = troops(pid).filter { it.home > 0 }.map { TroopCount(it.type, it.tier, it.home) }
+
+/** Units that are being upgraded, in the tier they had before. They are away, but they still belong to the player (E-129). */
+fun upgrading(pid: Long): List<TroopCount> = timers(pid).mapNotNull { t -> t.payload.fromTier?.let { TroopCount(t.payload.unitType!!, it, t.payload.count!!) } }
+
 fun woundedTotal(pid: Long): Long = troops(pid).sumOf { it.wounded.toLong() }
 
 // ---------------------------------------------------------------- Heroes
@@ -263,6 +278,8 @@ data class TimerPayload(
     val tech: Tech? = null,
     val unitType: UnitType? = null,
     val tier: Int? = null,
+    /** Only for upgrades: the tier the units had before and get back if the order is cancelled (E-129). */
+    val fromTier: Int? = null,
     val count: Int? = null,
     val units: List<TroopCount> = emptyList(),
     val helpRequested: Boolean = false,

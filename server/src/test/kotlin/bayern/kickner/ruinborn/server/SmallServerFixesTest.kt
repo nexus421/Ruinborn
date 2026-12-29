@@ -215,4 +215,26 @@ class SmallServerFixesTest {
         assertFalse(w.exec { ok(isProtected(anna)) })
         assertEquals(listOf(false), seen)
     }
+
+    /** Found by `RandomPlayTest` with the seed 10: the number at "Allianz" kept counting a request that was gone. */
+    @Test
+    fun whoeverJoinsElsewhereNoLongerWaitsHere() {
+        val (anna, bert, carl) = listOf("anna", "bert", "carl").map { w.register(it) }
+        val (first, second) = listOf(anna to "FLK", bert to "WLF").map { (leader, tag) ->
+            w.setFixedLevels(leader, 5)
+            w.exec { createAlliance(leader, AllianceCreateRequest("Allianz $tag", tag, JoinMode.OPEN)) }
+        }
+        w.exec { allianceSettings(anna, AllianceSettingsRequest(JoinMode.REQUEST, "")) }
+        w.exec { joinAlliance(carl, first) }
+        assertEquals(1, w.state(anna).openRequests)
+        val told = mutableListOf<Long>()
+        w.app.game.notifier = object : Notifier {
+            override fun send(playerId: Long, event: WsEvent) { if (event is WsEvent.StateChanged) told += playerId }
+            override fun broadcast(event: WsEvent) = Unit
+            override fun endSessions(playerId: Long, reason: String) = Unit
+        }
+        w.exec { joinAlliance(carl, second) }
+        assertEquals(0, w.state(anna).openRequests)
+        assertEquals(setOf(anna, bert, carl), told.toSet(), "Annas App zeigt sonst weiter eine offene Anfrage")
+    }
 }

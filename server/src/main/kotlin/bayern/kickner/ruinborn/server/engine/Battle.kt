@@ -17,6 +17,7 @@ import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.normalized
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.MonsterStats
+import bayern.kickner.ruinborn.shared.rules.floorSafe
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.update
 
@@ -39,7 +40,9 @@ class Fighter(
 ) {
     val stacks = mutableListOf<Pair<Int, TroopCount?>>()
     var heroXp: Long = 0
+    /** Per stack: units for the hospital or the graveyard. Whoever is only lightly wounded stands in [light] and not here (E-126). */
     val losses = mutableMapOf<Int, Int>()
+    val light = mutableMapOf<Int, Int>()
     var wounded: List<TroopCount> = emptyList()
     var dead: List<TroopCount> = emptyList()
     var survivors: List<TroopCount> = troops
@@ -84,6 +87,7 @@ fun Ctx.fight(setup: BattleSetup): BattleOutcome {
 
     // Losses per owner go to the hospital together, starting with the highest tier.
     all.filter { it.playerId != null }.groupBy { it.playerId!! }.forEach { (pid, fighters) ->
+        if (setup.vsMonsters) spareLightlyWounded(fighters)
         val lossList = fighters.flatMap { f -> f.stacks.mapNotNull { (id, t) -> t?.let { TroopCount(it.type, it.tier, f.losses[id] ?: 0) } } }
         val free = (hospitalCapacityOf(pid) - woundedTotal(pid)).coerceAtLeast(0)
         val cas = splitCasualties(lossList, free, balance.combat.hospitalOrder)
@@ -111,7 +115,23 @@ fun Ctx.fight(setup: BattleSetup): BattleOutcome {
         }
         dirty(pid)
     }
+    if (setup.vsMonsters.not()) {
+        countKills(setup.attackers, setup.defenders)
+        countKills(setup.defenders, setup.attackers)
+    }
     return BattleOutcome(result, setup.attackers, setup.defenders, attackerLuck, defenderLuck)
+}
+
+/** Against zombies a clearly superior player keeps most of the fallen: all fighters of one owner count together (E-126). */
+private fun Ctx.spareLightlyWounded(fighters: List<Fighter>) {
+    val share = rules.hospitalShare(fighters.sumOf { it.losses.values.sum() }, fighters.sumOf { f -> f.troops.sumOf { it.count } })
+    fighters.forEach { f ->
+        f.losses.entries.forEach { e ->
+            val hospital = floorSafe(e.value * share).toInt()
+            f.light[e.key] = e.value - hospital
+            e.setValue(hospital)
+        }
+    }
 }
 
 /**
@@ -153,7 +173,7 @@ fun Fighter.toReport(): BattleParticipant = BattleParticipant(
             StackReport(null, monsterLevel, monster!!.count, 0, lost, monster.count - lost)
         } else {
             val w = wounded.firstOrNull { it.type == t.type && it.tier == t.tier }?.count ?: 0
-            StackReport(t.type, t.tier, t.count, w, lost - w, t.count - lost)
+            StackReport(t.type, t.tier, t.count, w, lost - w, t.count - lost, light[id] ?: 0)
         }
     },
 )

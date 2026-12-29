@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.tools.scenery
 
 import java.awt.Color
 import java.awt.GradientPaint
+import java.awt.LinearGradientPaint
 import java.awt.geom.Arc2D
 import java.awt.geom.Path2D
 import java.awt.image.BufferedImage
@@ -33,6 +34,11 @@ fun baseShapes(): Map<String, BufferedImage> = buildMap {
         val name = "wall-${stage.wallName(kind)}-${if (alongX) "x" else "y"}_$i"
         if (name !in this) put(name, sprite { wall(kind, stage.fort, alongX, i, Random(name.hashCode())) })
     }
+    // Pieces that start at the side of a tower instead of in the middle of it.
+    for (stage in Stage.entries.filter { it.tower >= 3 }) for (kind in stage.walls) for (alongX in listOf(true, false)) {
+        val name = "wall-${stage.wallName(kind)}-${if (alongX) "x" else "y"}-start_0"
+        put(name, sprite { wall(kind, stage.fort, alongX, 0, Random(name.hashCode()), stage.towerSide - 0.5) })
+    }
     put("tower-concrete_0", sprite { concreteTower() })
     put("tower-concrete-front_0", sprite { concreteTowerFront() })
     put("post-logs_0", sprite { box(-0.16, -0.16, 0.0, 0.16, 0.16, 52.0, rgb(120, 88, 58)) })
@@ -41,7 +47,7 @@ fun baseShapes(): Map<String, BufferedImage> = buildMap {
     put("gate_0", sprite { box(-1.55, -0.14, 62.0, 1.55, 0.14, 78.0, rgb(96, 100, 108)) })
     Stage.entries.forEach { s ->
         val f = s.fort ?: return@forEach
-        put("tower-fort${s.number}_0", sprite { fortTower(f) })
+        for (i in 0..3) put("tower-fort${s.number}_$i", sprite { fortTower(f, left = i and 1 > 0, right = i and 2 > 0) })
         put("post-fort${s.number}_0", sprite { gatePost(f.wall, f.cap, f.height + 34) })
     }
     put("tent_0", sprite { tent(rgb(112, 126, 72)) })
@@ -57,8 +63,7 @@ fun baseShapes(): Map<String, BufferedImage> = buildMap {
     put("line_0", sprite { clothesLine() })
 }
 
-private fun Paint.wall(kind: WallKind, fort: Fort?, x: Boolean, i: Int, r: Random) {
-    val lo = -0.5
+private fun Paint.wall(kind: WallKind, fort: Fort?, x: Boolean, i: Int, r: Random, lo: Double = -0.5) {
     val hi = 0.5
     fun bx(a: Double, b: Double, z0: Double, z1: Double, c: Color, top: Color = c, t: Double = 0.15) =
         if (x) box(a, -t, z0, b, t, z1, c, top) else box(-t, a, z0, t, b, z1, c, top)
@@ -102,9 +107,9 @@ private fun Paint.wall(kind: WallKind, fort: Fort?, x: Boolean, i: Int, r: Rando
             bx(lo, hi, 0.0, 46.0, c)
             bx(lo, hi, 46.0, 51.0, rgb(172, 168, 158), t = 0.18)
             if (i % 2 == 1) buttress(0.15, 0.25, 42.0, rgb(130, 126, 118))
-            for (m in listOf(0.33, 0.67)) stroke(line(face(lo + m, 3.0, 0.15), face(lo + m, 44.0, 0.15)), rgb(40, 38, 40, 0.45), 1.0)
-            if (i % 3 == 0) face(lo + 0.5, 20.0, 0.15).let { fill(oval(it.x, it.y, 10.0, 8.0), rgb(70, 64, 54, 0.35)) }
-            wire(x, 57.0, 0.16, 6.0, rgb(167, 172, 178), 1.1)
+            for (m in listOf(-0.17, 0.17).filter { it > lo + 0.1 }) stroke(line(face(m, 3.0, 0.15), face(m, 44.0, 0.15)), rgb(40, 38, 40, 0.45), 1.0)
+            if (i % 3 == 0 && lo < 0) face(lo + 0.5, 20.0, 0.15).let { fill(oval(it.x, it.y, 10.0, 8.0), rgb(70, 64, 54, 0.35)) }
+            wire(x, 57.0, 0.16, 6.0, rgb(167, 172, 178), 1.1, lo + 0.04)
         }
 
         WallKind.FORT -> {
@@ -114,7 +119,7 @@ private fun Paint.wall(kind: WallKind, fort: Fort?, x: Boolean, i: Int, r: Rando
             bx(lo, hi, 0.0, h, c, t = 0.2)
             bx(lo, hi, h, h + 6, f.cap, t = 0.25)
             f.trim?.let { quad(listOf(face(lo, h - 9, 0.2), face(hi, h - 9, 0.2), face(hi, h - 3, 0.2), face(lo, h - 3, 0.2)), it, 1.0) }
-            for (m in listOf(0.12, 0.62)) bx(lo + m, lo + m + 0.26, h + 6, h + 15, c, f.cap, 0.22)
+            for (m in listOf(-0.38, 0.12).filter { it > lo }) bx(m, m + 0.26, h + 6, h + 15, c, f.cap, 0.22)
             for (z in listOf(h * 0.33, h * 0.66)) stroke(line(face(lo, z, 0.2), face(hi, z, 0.2)), rgb(20, 20, 26, 0.4), 1.0)
             if (i % 2 == 1) buttress(0.2, 0.3, h - 12, c.times(0.94))
             if (i % 4 == 2) quad(listOf(face(lo + 0.4, h * 0.52, 0.2), face(lo + 0.6, h * 0.52, 0.2), face(lo + 0.6, h * 0.72, 0.2), face(lo + 0.4, h * 0.72, 0.2)), WINDOW, 1.0)
@@ -123,8 +128,8 @@ private fun Paint.wall(kind: WallKind, fort: Fort?, x: Boolean, i: Int, r: Rando
 }
 
 /** Barbed wire on top of a wall segment. */
-private fun Paint.wire(x: Boolean, z: Double, step: Double, r: Double, c: Color, width: Double) {
-    var a = -0.5
+private fun Paint.wire(x: Boolean, z: Double, step: Double, r: Double, c: Color, width: Double, from: Double = -0.5) {
+    var a = from
     while (a < 0.5) {
         val p = if (x) iso(a, 0.0, z) else iso(0.0, a, z)
         stroke(oval(p.x, p.y, 4.0, r), c, width)
@@ -143,8 +148,8 @@ private fun Paint.gatePost(c: Color, cap: Color, h: Double) {
 private fun Paint.concreteTower() {
     val w = 0.52
     box(-w, -w, 0.0, w, w, 84.0, rgb(146, 142, 132))
-    quad(listOf(iso(w, -0.14, 56.0), iso(w, 0.14, 56.0), iso(w, 0.14, 64.0), iso(w, -0.14, 64.0)), rgb(45, 48, 54), 1.0)
-    quad(listOf(iso(-0.14, w, 56.0), iso(0.14, w, 56.0), iso(0.14, w, 64.0), iso(-0.14, w, 64.0)), rgb(45, 48, 54), 1.0)
+    quad(listOf(iso(w, -0.14, 68.0), iso(w, 0.14, 68.0), iso(w, 0.14, 76.0), iso(w, -0.14, 76.0)), rgb(45, 48, 54), 1.0)
+    quad(listOf(iso(-0.14, w, 68.0), iso(0.14, w, 68.0), iso(0.14, w, 76.0), iso(-0.14, w, 76.0)), rgb(45, 48, 54), 1.0)
     box(-w - 0.1, -w - 0.1, 84.0, w + 0.1, w + 0.1, 90.0, rgb(120, 116, 108))
 }
 
@@ -157,13 +162,15 @@ private fun Paint.concreteTowerFront() {
     box(w, -w - 0.1, 90.0, w + 0.1, w + 0.1, 97.0, c)
 }
 
-private fun Paint.fortTower(f: Fort) {
+/** Where a wall leaves the tower on its [left] or [right] side there is no window behind it. */
+private fun Paint.fortTower(f: Fort, left: Boolean, right: Boolean) {
     val w = 0.6
     val h = f.tower
     box(-w, -w, 0.0, w, w, h, f.wall)
     for (z in listOf(h * 0.42, h * 0.72)) for (o in listOf(-0.3, 0.22)) {
-        quad(listOf(iso(w, o, z), iso(w, o + 0.16, z), iso(w, o + 0.16, z + 14), iso(w, o, z + 14)), WINDOW, 1.0)
-        quad(listOf(iso(o, w, z), iso(o + 0.16, w, z), iso(o + 0.16, w, z + 14), iso(o, w, z + 14)), rgb(238, 192, 106), 1.0)
+        val hidden = z < f.height + 15
+        if ((hidden && right).not()) quad(listOf(iso(w, o, z), iso(w, o + 0.16, z), iso(w, o + 0.16, z + 14), iso(w, o, z + 14)), WINDOW, 1.0)
+        if ((hidden && left).not()) quad(listOf(iso(o, w, z), iso(o + 0.16, w, z), iso(o + 0.16, w, z + 14), iso(o, w, z + 14)), rgb(238, 192, 106), 1.0)
     }
     box(-w - 0.12, -w - 0.12, h, w + 0.12, w + 0.12, h + 8, f.eaves)
     box(-w - 0.04, -w - 0.04, h + 8, w + 0.04, w + 0.04, h + 13, f.roof)
@@ -248,25 +255,48 @@ private fun Paint.sandbags() {
     }
 }
 
+/** Water tank on a platform. The legs stand under the platform and carry it, so nothing hangs in the air. */
 private fun Paint.waterTank() {
-    for ((u, v) in listOf(-0.3 to -0.3, 0.3 to -0.3, -0.3 to 0.3, 0.3 to 0.3)) box(u - 0.04, v - 0.04, 0.0, u + 0.04, v + 0.04, 58.0, rgb(116, 84, 56))
-    val y = -58.0
+    val wood = rgb(116, 84, 56)
+    val dark = rgb(92, 66, 44)
+    val q = 0.215
+    val h = 50.0
+    fun leg(x: Double, y: Double, c: Color) = box(x - 0.035, y - 0.035, 0.0, x + 0.035, y + 0.035, h, c)
+    fun brace(a: P, b: P, c: Color) {
+        stroke(line(a, b), OUTLINE, 5.2)
+        stroke(line(a, b), c, 2.6)
+    }
+    leg(-q, -q, dark)
+    brace(iso(-q, -q, 8.0), iso(q, -q, h - 6), dark)
+    brace(iso(-q, -q, 8.0), iso(-q, q, h - 6), dark)
+    leg(q, -q, wood)
+    leg(-q, q, wood)
+    for ((c, x, y) in listOf(Triple(wood, -q, q), Triple(dark, q, -q))) {
+        brace(iso(x, y, 7.0), iso(q, q, h - 7), c)
+        brace(iso(q, q, 7.0), iso(x, y, h - 7), c)
+    }
+    leg(q, q, wood)
+    box(-0.29, -0.29, h, 0.29, 0.29, h + 5, wood, rgb(150, 112, 74))
+    val r = 24.4
+    val z0 = h + 5
+    val z1 = z0 + 38
     val body = Path2D.Double().apply {
-        append(Arc2D.Double(-26.0, y - 13, 52.0, 26.0, 0.0, -180.0, Arc2D.OPEN), false)
-        lineTo(-26.0, y - 36)
-        lineTo(26.0, y - 36)
+        append(Arc2D.Double(-r, -z0 - r / 2, 2 * r, r, 0.0, -180.0, Arc2D.OPEN), false)
+        append(Arc2D.Double(-r, -z1 - r / 2, 2 * r, r, 180.0, 180.0, Arc2D.OPEN), true)
         closePath()
     }
-    g.paint = GradientPaint(-26f, 0f, rgb(169, 176, 181), 26f, 0f, rgb(107, 113, 120))
+    g.paint = LinearGradientPaint(-r.toFloat(), 0f, r.toFloat(), 0f, floatArrayOf(0f, 0.35f, 1f), arrayOf(rgb(150, 157, 163), rgb(178, 185, 190), rgb(98, 104, 112)))
     g.fill(body)
     stroke(body, OUTLINE, 1.6)
+    for (z in listOf(z0 + 12, z0 + 25)) stroke(Arc2D.Double(-r, -z - r / 2, 2 * r, r, 0.0, -180.0, Arc2D.OPEN), rgb(20, 18, 24, 0.43), 1.6)
+    val e = r + 3.5
     val roof = Path2D.Double().apply {
-        moveTo(-29.0, y - 36)
-        quadTo(0.0, y - 24, 29.0, y - 36)
-        lineTo(0.0, y - 58)
+        append(Arc2D.Double(-e, -z1 - e / 2, 2 * e, e, 0.0, -180.0, Arc2D.OPEN), false)
+        lineTo(0.0, -z1 - 24)
         closePath()
     }
-    fill(roof, rgb(127, 74, 54))
+    g.paint = GradientPaint(-e.toFloat(), 0f, rgb(146, 86, 62), e.toFloat(), 0f, rgb(96, 55, 41))
+    g.fill(roof)
     stroke(roof, OUTLINE, 1.6)
 }
 

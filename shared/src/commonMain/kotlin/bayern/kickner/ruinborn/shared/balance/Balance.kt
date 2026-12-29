@@ -211,8 +211,12 @@ data class TiersBalance(
 
 @Serializable
 data class HospitalBalance(
+    /** Healing costs this share of the training costs, research lowers it further (`HEAL_COST`). */
     val healCostShare: Double,
-    val healTimeShare: Double,
+    /** Every unit takes this long, whatever its tier (E-125). */
+    val healSecPerUnit: Double,
+    /** Every hospital level above the first adds this much healing speed. */
+    val healSpeedPerLevel: Double,
 )
 
 @Serializable
@@ -329,7 +333,6 @@ data class FieldsBalance(
 @Serializable
 data class SpawnBalance(
     val intervalSec: Long,
-    val maxAttempts: Int,
     /** Share of zombies, nests and fields that move to another tile of their zone at the daily reset (E-50). */
     val nightlyMoveShare: Double,
     /** New nests come every so many hours, counted from midnight in the time zone of the server (E-108). Must divide a day evenly. */
@@ -407,6 +410,8 @@ data class CombatBalance(
     val defenseConstant: Double,
     /** Each side rolls a damage factor between 1 − luck and 1 + luck once per battle (E-63). */
     val luck: Double,
+    /** Against zombies: from this share of losses on all of them need the hospital, below it proportionally fewer (E-126). */
+    val fullWoundsFrom: Double,
     val rating: RatingBalance,
     /** Who counters whom: key beats value. */
     val counters: Map<UnitType, UnitType>,
@@ -419,7 +424,7 @@ data class CombatBalance(
 data class RatingBalance(
     /** Hopeless if not even this share of the zombies falls. */
     val hopelessKillShare: Double,
-    /** Superior if at most this share of the own troops is lost with bad luck. */
+    /** Superior if at most this share of the own troops ends up in the hospital with bad luck. */
     val superiorLossShare: Double,
 )
 

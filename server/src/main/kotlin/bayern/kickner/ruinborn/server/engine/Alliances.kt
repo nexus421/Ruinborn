@@ -59,10 +59,12 @@ private fun Ctx.addMember(pid: Long, allianceId: Long, rank: AllianceRank) {
         it[AllianceMemberT.rank] = rank
         it[joinedAt] = now
     }
+    // Whoever else was asked no longer has to answer.
+    val asked = AllianceRequestT.selectAll().where { AllianceRequestT.playerId eq pid }.map { it[AllianceRequestT.allianceId] }
     AllianceRequestT.deleteWhere { AllianceRequestT.playerId eq pid }
     achievementEvent(pid, AchievementKind.ALLIANCE_JOINED)
     refreshOnMap(pid)
-    notifyAlliance(allianceId)
+    (asked + allianceId).distinct().forEach { notifyAlliance(it) }
 }
 
 private fun Ctx.checkCanJoin(pid: Long): ResultFailure? {
@@ -171,6 +173,7 @@ internal fun Ctx.leaveEffects(pid: Long, allianceId: Long) {
     }
     AllianceGiftT.deleteWhere { (playerId eq pid) and (claimed eq false) }
     AllianceMemberT.deleteWhere { playerId eq pid }
+    forgetSupport(pid)
     PlayerT.update({ PlayerT.id eq pid }) { it[allianceBlockUntil] = now + rules.hoursMs(balance.alliance.joinBlockHours) }
     refreshOnMap(pid)
     notify(pid, WsEvent.AllianceChanged)

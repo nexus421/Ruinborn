@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.client.ui
 
 import bayern.kickner.ruinborn.client.Assets
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
+import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import bayern.kickner.ruinborn.shared.balance.Cost
 import bayern.kickner.ruinborn.shared.model.Resource
 import com.badlogic.gdx.graphics.Color
@@ -24,6 +25,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.TextButton
 import com.badlogic.gdx.scenes.scene2d.ui.TextField
 import com.badlogic.gdx.scenes.scene2d.ui.Widget
 import com.badlogic.gdx.scenes.scene2d.utils.Drawable
+import com.badlogic.gdx.scenes.scene2d.utils.TextureRegionDrawable
 import com.badlogic.gdx.utils.Align
 import com.badlogic.gdx.utils.Scaling
 import ktx.actors.onChange
@@ -88,6 +90,9 @@ class Ui(val assets: Assets) {
     }
 
     fun resourceIcon(r: Resource, size: Float = 44f) = icon(resourceSprite(r), size)
+
+    /** Something from the map, as large as its place allows. */
+    fun picture(def: SpriteDef): Image = Image(TextureRegionDrawable(assets.sprites.frame(def))).apply { setScaling(Scaling.fit) }
 
     fun badge(text: String): Actor = Container(label(text, "small", align = Align.center)).apply {
         background = theme.badge
@@ -177,7 +182,7 @@ class Ui(val assets: Assets) {
         if (icon != null) add(icon).size(64f).padRight(16f)
         val col = Table()
         if (title.isNotEmpty()) col.add(label(title, titleStyle, wrap = true)).growX().row()
-        if (text.isNullOrEmpty().not()) col.add(label(text!!, textStyle, wrap = true)).growX().row()
+        text?.takeIf { it.isNotEmpty() }?.let { col.add(label(it, textStyle, wrap = true)).growX().row() }
         add(col).growX()
         if (right != null) add(right).padLeft(12f)
     }

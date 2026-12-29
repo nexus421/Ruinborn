@@ -3,6 +3,7 @@ package bayern.kickner.ruinborn.server
 import bayern.kickner.ruinborn.server.db.BossT
 import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.PlayerT
+import bayern.kickner.ruinborn.server.engine.Res
 import bayern.kickner.ruinborn.server.engine.allianceIdOf
 import bayern.kickner.ruinborn.server.engine.changeTroops
 import bayern.kickner.ruinborn.server.engine.createAlliance
@@ -12,6 +13,7 @@ import bayern.kickner.ruinborn.server.engine.ensureHeroes
 import bayern.kickner.ruinborn.server.engine.isProtected
 import bayern.kickner.ruinborn.server.engine.joinAlliance
 import bayern.kickner.ruinborn.server.engine.joinRally
+import bayern.kickner.ruinborn.server.engine.leaveAlliance
 import bayern.kickner.ruinborn.server.engine.mapObjectAt
 import bayern.kickner.ruinborn.server.engine.mapSnapshot
 import bayern.kickner.ruinborn.server.engine.ok
@@ -87,11 +89,20 @@ class BossFightTest {
         return b
     }
 
-    private fun tryAttack(pid: Long, b: BossDto, n: Int, hero: HeroId = HeroId.KAYA) =
-        w.tryExec { startMarch(pid, MarchRequest(MarchKind.ATTACK, hero, inf(n), b.x, b.y)) }
+    private fun tryAttack(pid: Long, b: BossDto, n: Int, hero: HeroId = HeroId.KAYA): Res<Long> {
+        inAlliance(pid)
+        return w.tryExec { startMarch(pid, MarchRequest(MarchKind.ATTACK, hero, inf(n), b.x, b.y)) }
+    }
 
-    private fun attack(pid: Long, b: BossDto, n: Int, hero: HeroId = HeroId.KAYA): Long =
-        w.exec { startMarch(pid, MarchRequest(MarchKind.ATTACK, hero, inf(n), b.x, b.y)) }
+    private fun attack(pid: Long, b: BossDto, n: Int, hero: HeroId = HeroId.KAYA): Long {
+        inAlliance(pid)
+        return w.exec { startMarch(pid, MarchRequest(MarchKind.ATTACK, hero, inf(n), b.x, b.y)) }
+    }
+
+    /** The boss is only for alliances (E-128): whoever has none yet founds one alone. */
+    private fun inAlliance(pid: Long) = w.run {
+        if (allianceIdOf(pid) == null) createAlliance(pid, AllianceCreateRequest("Allein $pid", "X" + pid.toString().padStart(2, '0'), JoinMode.OPEN))
+    }
 
     private fun marches(pid: Long): List<MarchDto> = w.state(pid).marches
     private fun arrive(pid: Long) = until(marches(pid).filter { it.state == MarchState.OUTBOUND }.minOf { it.arriveAt })
@@ -109,6 +120,55 @@ class BossFightTest {
     }
 
     private fun trophies() = w.exec { ok(mapSnapshot(1)) }.objects.filter { it.trophy }.map { it.playerName }
+
+    // ---------------------------------------------------------------- Who may attack
+
+    @Test
+    fun onlyAlliancesFightTheBossButOnePlayerIsEnough() {
+        val a = player("anna", 3_000)
+        val boss = appear(a)
+        val request = MarchRequest(MarchKind.ATTACK, HeroId.KAYA, inf(1_000), boss.x, boss.y)
+        assertRefused(ErrorCode.NOT_IN_ALLIANCE, w.tryExec { startMarch(a, request) }, "Den Boss kann nur angreifen, wer in einer Allianz ist.")
+        assertTrue(marches(a).isEmpty())
+        alliance(a)
+        w.exec { startMarch(a, request) }
+        arrive(a)
+        assertTrue(fight(a).boss!!.share > 0)
+    }
+
+    @Test
+    fun whoeverLeavesTheAllianceOnTheWayTurnsBackUnharmed() {
+        val a = player("anna", 3_000)
+        val boss = appear(a)
+        alliance(a)
+        attack(a, boss, 1_000)
+        w.exec { leaveAlliance(a) }
+        arrive(a)
+        assertEquals(MarchState.RETURNING to 1_000, marches(a).single().let { it.state to it.troopCount })
+        assertTrue(fights(a).isEmpty())
+        assertTrue(reports(a).any { r -> (r.payload as? SystemReport)?.text?.contains("wer in einer Allianz ist") == true }, "mit dem Grund")
+        assertEquals(boss.unitsAtStart, boss(a)!!.unitsLeft)
+    }
+
+    /** The same for a rally: whoever has left turns back, the others fight. */
+    @Test
+    fun whoeverLeavesTheAllianceDoesNotFightInItsRally() {
+        val a = player("anna", 1_000)
+        val b = player("bert", 900)
+        alliance(a, b)
+        val boss = appear(a, b)
+        val rally = w.exec { createRally(a, RallyRequest(boss.x, boss.y, 5, HeroId.KAYA, inf(300))) }
+        w.exec { joinRally(b, rally, RallyJoinRequest(HeroId.KAYA, inf(900))) }
+        w.advance(5 * 60_000)
+        w.exec { leaveAlliance(b) }
+        arrive(a)
+        assertEquals(listOf("anna"), fight(a).attackers.map { it.name })
+        assertTrue(fights(b).isEmpty())
+        assertEquals(MarchState.RETURNING to 900, marches(b).single().let { it.state to it.troopCount })
+        assertTrue(reports(b).any { r -> (r.payload as? SystemReport)?.text?.contains("wer in einer Allianz ist") == true })
+        home(b)
+        assertEquals(900, w.state(b).troops.sumOf { it.home })
+    }
 
     // ---------------------------------------------------------------- Damage and loot
 

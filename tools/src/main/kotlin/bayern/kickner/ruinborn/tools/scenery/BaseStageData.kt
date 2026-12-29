@@ -34,20 +34,23 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
     private val lamps = mutableListOf<Raw>()
     private val people = mutableListOf<Raw>()
 
-    private fun sprite(region: String, index: Int, x: Double, y: Double, depth: Double = x + y, z: Double = 0.0, scale: Double = 1.0, wall: Boolean = false) {
+    private fun sprite(region: String, index: Int, x: Double, y: Double, depth: Double = x + y, z: Double = 0.0, scale: Double = 1.0, wall: Boolean = atWall) {
         sprites += Raw(obj("region" to region, "index" to index, "x" to x, "y" to y, "z" to z, "depth" to depth, "scale" to scale, "wall" to wall))
     }
 
+    /** While true everything belongs to the wall, a fortress brings its own instead (E-137). */
+    private var atWall = false
+
     private fun light(x: Double, y: Double, z: Double, radius: Double, kind: String) {
-        lights += Raw(obj("x" to x, "y" to y, "z" to z, "radius" to radius, "kind" to kind))
+        lights += Raw(obj("x" to x, "y" to y, "z" to z, "radius" to radius, "kind" to kind, "wall" to atWall))
     }
 
     private fun lamp(x: Double, y: Double, z: Double, dx: Double = 0.0) {
-        lamps += Raw(obj("x" to x, "y" to y, "z" to z, "dx" to dx))
+        lamps += Raw(obj("x" to x, "y" to y, "z" to z, "dx" to dx, "wall" to atWall))
     }
 
     private fun standing(unit: String, x: Double, y: Double, dir: String, depth: Double = x + y, z: Double = 0.0) {
-        people += Raw(obj("unit" to unit, "path" to listOf(x, y), "dir" to dir, "depth" to depth, "z" to z))
+        people += Raw(obj("unit" to unit, "path" to listOf(x, y), "dir" to dir, "depth" to depth, "z" to z, "wall" to atWall))
     }
 
     private fun walking(unit: String, path: List<P>, speed: Double, side: Double, oneWay: Boolean = false) {
@@ -57,9 +60,11 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
     }
 
     fun json(): String {
+        atWall = true
         wall()
         gate()
         towers()
+        atWall = false
         props()
         trees()
         people()
@@ -76,7 +81,9 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
             if (alongX && a.y == layout.gateY && m > layout.gateFrom && m < layout.gateTo) continue
             val kind = stage.walls.random(r)
             val variant = r.nextInt(WALL_VARIANTS / 2) * 2 + k % 2
-            sprite("wall-${stage.wallName(kind)}-${if (alongX) "x" else "y"}", variant, if (alongX) m else a.x, if (alongX) a.y else m, wall = true)
+            // Inside a tower there is no wall: the piece in front of it starts at its side.
+            val start = k == 0 && stage.tower >= 3 && layout.towers.any { if (alongX) it.x == lo && it.y == a.y else it.x == a.x && it.y == lo }
+            sprite("wall-${stage.wallName(kind)}-${if (alongX) "x" else "y"}${if (start) "-start" else ""}", if (start) 0 else variant, if (alongX) m else a.x, if (alongX) a.y else m, wall = true)
         }
     }
 
@@ -107,14 +114,16 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
             val inset = when (stage.tower) {
                 4 -> 0.14
                 3 -> 0.12
-                else -> 0.55
+                else -> 0.5
             }
             val x = px + sign(cx - px) * inset
             val y = py + sign(cy - py) * inset
             when (stage.tower) {
                 4 -> {
                     val f = stage.fort!!
-                    sprite("tower-fort$n", 0, x, y, depth = x + y + 0.2, wall = true)
+                    val left = layout.wall.indices.any { j -> layout.wall[j].let { p -> layout.wall[(j + 1) % layout.wall.size].let { q -> p.x == q.x && p.x == px && min(p.y, q.y) == py } } }
+                    val right = layout.wall.indices.any { j -> layout.wall[j].let { p -> layout.wall[(j + 1) % layout.wall.size].let { q -> p.y == q.y && p.y == py && min(p.x, q.x) == px } } }
+                    sprite("tower-fort$n", (if (left) 1 else 0) + (if (right) 2 else 0), x, y, depth = x + y + 0.2, wall = true)
                     light(x, y, f.tower, 230.0, "lamp")
                     lamp(x + 0.6, y + 0.6, f.tower + 4)
                 }
@@ -126,7 +135,7 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
                     lamp(x + 0.52, y + 0.52, 108.0)
                 }
                 else -> {
-                    sprite("house:watchtower", 1, x, y, depth = x + y + 0.7)
+                    sprite("house:watchtower", 1, x, y)
                     light(x, y, 88.0, 200.0, "lamp")
                 }
             }
@@ -142,10 +151,13 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
         else -> layout.homes.take(3)
     }
 
+    /** The camp has no buildings yet where they stand. */
+    private val moreTents = if (n == 1) listOf(P(7.6, 4.7), P(5.0, 7.6), P(9.7, 12.0)) else emptyList()
+
     private fun props() {
         layout.props.forEach { p ->
             val from = mapOf("watertank" to 2, "jeep" to 3, "lamp" to 4)[p.type] ?: if (p.type.startsWith("container")) 3 else 1
-            if (n < from || p.type == "pad" || p.type == "tent" && stage.home > 0 || p.type == "fire" && n > 5) return@forEach
+            if (n < from || p.type == "pad" || p.type == "tent" && stage.home > 0 || p.type == "fire" && n > 4) return@forEach
             if ((p.type == "crates" || p.type == "logs") && near(p.x, p.y, 2.6).not()) return@forEach
             prop(p)
         }
@@ -153,7 +165,7 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
             sprite("house:home", stage.home, x, y)
             light(x + 0.5, y + 0.5, 14.0, 110.0, "window")
         }
-        if (n == 1) listOf(P(8.2, 4.6), P(5.0, 7.6), P(9.7, 12.0)).forEach { prop(Prop("tent", it.x, it.y)) }
+        moreTents.forEach { prop(Prop("tent", it.x, it.y)) }
     }
 
     private fun prop(p: Prop) {
@@ -186,21 +198,23 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
     /** Free ground for a tree: away from plots, huts, small things and roads. */
     private fun free(x: Double, y: Double, margin: Double) =
         layout.plots.none { x > it.x - margin && y > it.y - margin && x < it.x + it.size + margin && y < it.y + it.size + margin } &&
-            homes.none { hypot(it.x - x, it.y - y) < 1 } && layout.props.none { hypot(it.x - x, it.y - y) < 0.8 }
+            homes.none { hypot(it.x - x, it.y - y) < 1 } && layout.props.none { hypot(it.x - x, it.y - y) < 0.8 } &&
+            moreTents.none { hypot(it.x - x, it.y - y) < 0.9 }
 
     private fun trees() {
         val roads = layout.paths.flatMap { curve(it.points, 6) }
-        var planted = 0
+        val planted = mutableListOf<P>()
         repeat(1500) {
             val x = 0.5 + r.nextDouble() * 18
             val y = 0.5 + r.nextDouble() * 19
-            if (planted >= stage.wild || distance(layout.wall, x, y) > -0.8 || free(x, y, 0.35).not()) return@repeat
+            if (planted.size >= stage.wild || distance(layout.wall, x, y) > -0.8 || free(x, y, 0.35).not()) return@repeat
             if (roads.any { hypot(it.x - x, it.y - y) < 0.8 }) return@repeat
-            planted++
+            if ((planted + layout.trees).any { hypot(it.x - x, it.y - y) < 0.55 }) return@repeat
+            planted += P(x, y)
             val name = listOf("pine", "pine", "pine", "pine", "tree", "tree", "tree", "bush", "rock").random(r)
             sprite("deco:$name", 0, x, y, scale = 1.3 + r.nextDouble() * 0.6)
         }
-        layout.trees.filter { t -> homes.none { hypot(it.x - t.x, it.y - t.y) < 0.9 } }.forEach { (x, y) ->
+        layout.trees.filter { t -> (homes + moreTents).none { hypot(it.x - t.x, it.y - t.y) < 0.9 } }.forEach { (x, y) ->
             sprite("deco:" + listOf("pine", "pine", "tree", "tree", "bush").random(r), 0, x, y, scale = 1.35 + r.nextDouble() * 0.5)
         }
     }
@@ -224,4 +238,44 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
             walking("zombie", listOf(P(x, y), to), speed = 0.13 + r.nextDouble() * 0.1, side = 0.0)
         }
     }
+}
+
+/**
+ * Where the pieces of a fortress stand (E-137): one tile of wall after the other, towers at the corners and the gate. The place is the same for
+ * all eight, their pictures come from `tools/sprites/fortress_base.py`. A piece belongs to the depth of its end that is closer to the camera if
+ * the yard lies behind it, otherwise to its other end, so nothing in the yard is ever drawn over the wall in front of it.
+ */
+fun fortressData(layout: BaseLayout): String {
+    val sprites = mutableListOf<Raw>()
+    fun sprite(region: String, index: Int, x: Double, y: Double, depth: Double) {
+        sprites += Raw(obj("region" to region, "index" to index, "x" to x, "y" to y, "z" to 0.0, "depth" to depth, "scale" to 1.0, "wall" to true))
+    }
+    layout.wall.forEachIndexed { i, a ->
+        val b = layout.wall[(i + 1) % layout.wall.size]
+        val alongX = a.y == b.y
+        val lo = if (alongX) min(a.x, b.x) else min(a.y, b.y)
+        val hi = if (alongX) max(a.x, b.x) else max(a.y, b.y)
+        fun end(v: Double) = if (layout.towers.any { if (alongX) it.x == v && it.y == a.y else it.x == a.x && it.y == v }) "tower" else "corner"
+        for (k in 0 until (hi - lo).roundToInt()) {
+            val m = lo + k + 0.5
+            if (alongX && a.y == layout.gateY && m > layout.gateFrom && m < layout.gateTo) continue
+            val (part, index) = when {
+                k == 0 -> "-from-${end(lo)}" to 0
+                m + 0.5 == hi -> "-to-${end(hi)}" to 0
+                alongX && a.y == layout.gateY && m - 0.5 == layout.gateTo -> "-from-gate" to 0
+                else -> "" to (m.toInt() * 3 + i) % 4
+            }
+            val x = if (alongX) m else a.x
+            val y = if (alongX) a.y else m
+            val yardBehind = inside(layout.wall, if (alongX) x else x - 0.3, if (alongX) y - 0.3 else y)
+            sprite("wall-${if (alongX) "x" else "y"}$part", index, x, y, x + y + if (yardBehind) 0.45 else -0.45)
+        }
+    }
+    layout.towers.forEach { (x, y) ->
+        // Where a wall starts at the tower it runs towards the camera and covers its foot. At the front corner both end there.
+        val starts = layout.wall.indices.any { j -> val p = layout.wall[j]; val q = layout.wall[(j + 1) % layout.wall.size]; if (p.y == q.y) p.y == y && min(p.x, q.x) == x else p.x == x && min(p.y, q.y) == y }
+        sprite("tower", 0, x, y, x + y + if (starts) 0.02 else 0.6)
+    }
+    sprite("gate", 0, layout.gateCenter, layout.gateY, layout.gateCenter + layout.gateY + 0.4)
+    return obj("sprites" to sprites)
 }

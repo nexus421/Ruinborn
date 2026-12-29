@@ -54,6 +54,8 @@ class BossRandomTest {
         }
         w.exec { createAlliance(players[0], AllianceCreateRequest("Allianz", "AAA", JoinMode.OPEN)) }
         w.exec { joinAlliance(players[1], allianceIdOf(players[0])!!) }
+        // Without an alliance nobody may attack the boss (E-128).
+        for ((i, p) in players.drop(2).withIndex()) w.exec { createAlliance(p, AllianceCreateRequest("Allianz $i", "BB$i", JoinMode.OPEN)) }
         fun army() = listOf(TroopCount(UnitType.INFANTRY, 1, listOf(1, 50, 400, 1_500, 3_000).random(rnd)))
         var beaten = 0
         val known = mutableSetOf<Long>()

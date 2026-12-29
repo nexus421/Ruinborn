@@ -68,10 +68,16 @@ Two server tests compare the game with stored files (E-82). They fail on every c
 All graphics come from code. The Python scripts in `tools/sprites` make buildings, units and icons, the Gradle module `tools` paints the landscape.
 
 ```bash
-python3 tools/sprites/generate.py   # buildings to assets/building, other frames to assets-raw/sprites
-./gradlew :tools:paintScenery       # ground, walls and world map to assets/base and assets/world
+python3 tools/sprites/generate.py   # buildings and fortresses to assets/building, other frames to assets-raw/sprites, 5 minutes
+./gradlew :tools:paintScenery       # ground, walls and world map to assets/base and assets/world, tile plan to shared/world
 ./gradlew :tools:generateFonts      # bitmap fonts to assets/fonts and assets-raw/fonts
 ./gradlew :tools:packTextures       # atlases to assets/atlas, run it last
 ```
+
+Keep this order: `paintScenery` measures the pictures of the city to know which tiles hide behind a tall house. It writes the landscape and what
+may stand where ([shared/world/tiles.txt](../shared/world/tiles.txt)) in one go, never edit that file by hand. It stops if the city has no room for
+all groups and nests of `balance.json`.
+
+`BasePictureTest` and `WorldPictureTest` look at the finished pictures: walls without gaps, nothing drawn over something that stands in front of it.
 
 The font is Noto Sans under the SIL Open Font License ([assets-raw/fonts/OFL.txt](../assets-raw/fonts/OFL.txt)).

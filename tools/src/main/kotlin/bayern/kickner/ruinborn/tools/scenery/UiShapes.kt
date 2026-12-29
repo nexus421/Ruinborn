@@ -18,6 +18,7 @@ fun uiShapes(): Map<String, BufferedImage> = mapOf(
     "hex-line_0" to shape(48) { stroke(hexagon(19.0), Color.WHITE, 2.8) },
     "disc_0" to shape(56) { fill(oval(0.0, 0.0, 24.0, 24.0), Color.WHITE) },
     "disc-line_0" to shape(56) { stroke(oval(0.0, 0.0, 24.0, 24.0), Color.WHITE, 3.0) },
+    "plate_0" to shape(48) { fill(roundRect(-22.0, -9.0, 44.0, 18.0, 5.5), Color.WHITE) },
     "ring_0" to shape(160) { stroke(oval(0.0, 0.0, 72.0, 36.0), Color.WHITE, 5.0) },
     "chevron_0" to shape(32) { stroke(line(P(-7.0, -7.0), P(4.5, 0.0), P(-7.0, 7.0)), Color.WHITE, 4.2) },
     "up_0" to shape(32) { upArrow() },

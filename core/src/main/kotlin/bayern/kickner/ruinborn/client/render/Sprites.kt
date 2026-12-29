@@ -2,7 +2,11 @@ package bayern.kickner.ruinborn.client.render
 
 import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.BuildingSprite
+import bayern.kickner.ruinborn.client.render.gfx.FortressSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
+import bayern.kickner.ruinborn.client.render.gfx.OutpostSprite
+import bayern.kickner.ruinborn.client.render.gfx.PlaceSprite
+import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
 import bayern.kickner.ruinborn.shared.balance.OutpostSite
 import bayern.kickner.ruinborn.shared.model.BonusKind
@@ -12,6 +16,7 @@ import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.UnitType
+import bayern.kickner.ruinborn.shared.world.WorldPlace
 import com.badlogic.gdx.graphics.Color
 
 /** Mapping game object → sprite. */
@@ -39,17 +44,35 @@ object SpriteMap {
         Resource.STEEL -> BuildingSprite.FIELD_STEEL
     }
 
-    /** Building that shows the bonus of an outpost (E-55). The capital gives several at once. */
-    fun outpost(s: OutpostSite): BuildingSprite = if (s.bonus.size > 1) BuildingSprite.OUTPOST_CAPITAL else when (s.bonus.keys.firstOrNull()) {
-        BonusKind.PROD_FOOD -> BuildingSprite.OUTPOST_FOOD
-        BonusKind.PROD_WOOD -> BuildingSprite.OUTPOST_WOOD
-        BonusKind.PROD_STEEL -> BuildingSprite.OUTPOST_STEEL
-        BonusKind.HEAL_SPEED -> BuildingSprite.OUTPOST_HEAL
-        BonusKind.BUILD_SPEED -> BuildingSprite.OUTPOST_BUILD
-        BonusKind.RESEARCH_SPEED -> BuildingSprite.OUTPOST_RESEARCH
-        BonusKind.TRAIN_SPEED -> BuildingSprite.OUTPOST_TRAIN
-        else -> BuildingSprite.OUTPOST_MARCH
+    /** The place that fits the bonus of an outpost (E-55, E-134). The government quarter gives several at once. */
+    fun outpost(s: OutpostSite): OutpostSprite = if (s.bonus.size > 1) OutpostSprite.GOVERNMENT else when (s.bonus.keys.firstOrNull()) {
+        BonusKind.PROD_FOOD -> OutpostSprite.FARM
+        BonusKind.PROD_WOOD -> OutpostSprite.TIMBER_PORT
+        BonusKind.PROD_STEEL -> OutpostSprite.STEEL_WORKS
+        BonusKind.HEAL_SPEED -> OutpostSprite.FIELD_HOSPITAL
+        BonusKind.BUILD_SPEED -> OutpostSprite.BUILDERS_YARD
+        BonusKind.RESEARCH_SPEED -> OutpostSprite.UNIVERSITY
+        BonusKind.TRAIN_SPEED -> OutpostSprite.BARRACKS
+        else -> OutpostSprite.AIRFIELD
     }
+
+    fun place(p: WorldPlace): PlaceSprite = PlaceSprite.valueOf(p.name)
+
+    /** The design of a base (E-137), `null` for the standard one that grows with the HQ. The names of the skins are those of 0.2.0. */
+    fun fortress(c: Cosmetic?): FortressSprite? = when (c) {
+        Cosmetic.SKIN_TIN -> FortressSprite.TIN
+        Cosmetic.SKIN_FORT -> FortressSprite.CASTLE
+        Cosmetic.SKIN_CITADEL -> FortressSprite.CITADEL
+        Cosmetic.SKIN_MINE -> FortressSprite.MINE
+        Cosmetic.SKIN_EMERALD -> FortressSprite.POWER_PLANT
+        Cosmetic.SKIN_FROST -> FortressSprite.ROCKET_BASE
+        Cosmetic.SKIN_OBSIDIAN -> FortressSprite.RESEARCH_CENTER
+        Cosmetic.SKIN_CROWN -> FortressSprite.FUSION_FORTRESS
+        else -> null
+    }
+
+    /** Picture of a base on the map. */
+    fun base(c: Cosmetic?, hq: Int): SpriteDef = fortress(c)?.def ?: BuildingSprite.MAPBASE.at(hq)
 
     fun unit(t: UnitType): UnitSprite = when (t) {
         UnitType.INFANTRY -> UnitSprite.SOLDIER
@@ -97,19 +120,6 @@ object SpriteMap {
         BuildingType.LAB -> IconSprite.RESEARCH
         BuildingType.RALLY_POINT -> IconSprite.SWORD
         BuildingType.ALLIANCE_CENTER -> IconSprite.ALLIANCE
-    }
-
-    /** Tint of the wall, the HQ and the base on the map per skin (cosmetic only, no game stats). */
-    fun skinTint(c: Cosmetic?): Color = when (c) {
-        Cosmetic.SKIN_TIN -> Color(0.80f, 0.88f, 1.0f, 1f)
-        Cosmetic.SKIN_FORT -> Color(0.78f, 0.74f, 0.70f, 1f)
-        Cosmetic.SKIN_CITADEL -> Color(1.0f, 0.90f, 0.62f, 1f)
-        Cosmetic.SKIN_MINE -> Color(0.86f, 0.66f, 0.48f, 1f)
-        Cosmetic.SKIN_EMERALD -> Color(0.55f, 0.95f, 0.68f, 1f)
-        Cosmetic.SKIN_FROST -> Color(0.58f, 0.86f, 1.0f, 1f)
-        Cosmetic.SKIN_OBSIDIAN -> Color(0.48f, 0.42f, 0.58f, 1f)
-        Cosmetic.SKIN_CROWN -> Color(1.0f, 0.76f, 0.24f, 1f)
-        else -> Color.WHITE
     }
 
     /** Color of a profile frame. */

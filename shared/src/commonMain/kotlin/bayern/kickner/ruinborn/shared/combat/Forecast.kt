@@ -7,6 +7,7 @@ import bayern.kickner.ruinborn.shared.model.normalized
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.MonsterStats
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.rules.floorSafe
 
 /**
  * Troops of one owner as stacks with effective values. Used by the server for real battles and by the client for the
@@ -23,7 +24,7 @@ fun Rules.troopStacks(
 /** A monster group is a single stack without a type. */
 fun monsterStack(id: Int, level: Int, m: MonsterStats) = CombatStack(id, 0, null, level, m.count, m.atk, m.def, m.hp)
 
-/** Expected result of an attack on zombies: rough rating and range of own losses (E-64). */
+/** Expected result of an attack on zombies: rough rating and range of own units that end up in the hospital (E-64, E-126). */
 data class FightForecast(val rating: FightRating, val lossMin: Int, val lossMax: Int)
 
 /**
@@ -56,7 +57,10 @@ private fun Rules.forecast(
     val best = simulateCombat(own, enemy, cfg, 1 + cfg.luck, 1 - cfg.luck)
     val worst = simulateCombat(own, enemy, cfg, 1 - cfg.luck, 1 + cfg.luck)
     kills(worst.lossOf(0), best.lossOf(0))
-    fun ownLoss(r: CombatResult) = own.sumOf { r.lossOf(it.id) }
+    fun ownLoss(r: CombatResult): Int {
+        val share = hospitalShare(own.sumOf { r.lossOf(it.id) }, units)
+        return own.sumOf { floorSafe(r.lossOf(it.id) * share).toInt() }
+    }
     val rating = when {
         worst.attackerWon -> if (ownLoss(worst) <= units * cfg.rating.superiorLossShare) FightRating.SUPERIOR else FightRating.GOOD
         best.attackerWon -> FightRating.CLOSE

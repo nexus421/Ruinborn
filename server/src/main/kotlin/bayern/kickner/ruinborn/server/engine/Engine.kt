@@ -220,20 +220,27 @@ class Engine(private val game: Game) {
                 game.events.add(ScheduledEvent(row[ScheduledEventT.id], row[ScheduledEventT.dueAt], type, payload))
             }
         }
+        val start = game.clock.now()
         val missing = EventType.entries.filter { t -> t.recurring && game.events.all().none { it.type == t } }
-        runTx(game.clock.now()) {
-            // The spawn job runs every few minutes, so its due time tells since when the server was off.
-            game.events.all().firstOrNull { it.type == EventType.SPAWN }?.let { skipDowntime(now - it.dueAt) }
-            // The admin may have changed the outposts or the time of the horde. A horde missed during downtime still comes.
-            placeOutposts()
-            syncAdmins()
-            payOldHqRewards()
+        // Each step on its own. If one of them fails, it shows up in the log and the others still do their work.
+        fun step(name: String, block: Ctx.() -> Unit) {
+            val r = runTx(start) { block(); OK }
+            if (r is ResultOf2.Failure) KLogger.error("Engine") { "Beim Start fehlgeschlagen: $name" }
+        }
+        // The spawn job runs every few minutes, so its due time tells since when the server was off.
+        step("Stillstand abziehen") { game.events.all().firstOrNull { it.type == EventType.SPAWN }?.let { skipDowntime(now - it.dueAt) } }
+        // The admin may have changed the outposts or the time of the horde. A horde missed during downtime still comes.
+        step("Außenposten aufstellen") { placeOutposts() }
+        step("Welt an die Landschaft anpassen") { arrangeWorld() }
+        step("Admins eintragen") { syncAdmins() }
+        step("alte Belohnungen auszahlen") { payOldHqRewards() }
+        step("alte Kampfberichte zählen") { countOldReports() }
+        step("Ereignisse planen") {
             if (game.events.all().any { it.type == EventType.HORDE && it.dueAt > now && it.dueAt != nextHorde() }) {
                 cancelEvents(EventType.HORDE) { true }
                 scheduleFirstRecurring(EventType.HORDE)
             }
             missing.forEach { t -> scheduleFirstRecurring(t) }
-            OK
         }
     }
 

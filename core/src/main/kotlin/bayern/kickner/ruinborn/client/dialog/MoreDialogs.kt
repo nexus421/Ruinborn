@@ -5,6 +5,7 @@ import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.net.ApiResult
 import bayern.kickner.ruinborn.client.render.BasePicture
 import bayern.kickner.ruinborn.client.render.SpriteMap
+import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.LevelBadges
@@ -215,7 +216,7 @@ class HqGiftDialog(game: RuinbornGame, private val levels: List<Int>, private va
     override fun build() {
         val rules = rules ?: return
         val stageUp = stageUp
-        if (stageUp != null) content.add(BasePicture(game.assets, level)).height(330f).row()
+        if (stageUp != null) content.add(BasePicture(game.assets, SpriteMap.fortress(state.player?.cosmetics?.skin)?.hq ?: BaseSprite.HQ.at(level))).height(330f).row()
         else content.add(ui.icon(IconSprite.GIFT, 130f)).size(130f).row()
         val title = if (stageUp != null) tr("gift.stage", level, stageName(stageUp)) else tr("gift.title", level)
         content.add(ui.label(title, if (stageUp != null) "gold" else "title", wrap = true, align = Align.center)).row()

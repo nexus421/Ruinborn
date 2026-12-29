@@ -110,45 +110,6 @@ enum class BuildingSprite(val footprint: Int, val looks: List<Look>) {
     NEST(2, listOf(
         Look(1, SpriteDef("building/nest-1", 4, 0.3f, true, 160, 99, 80, 40)),
     )),
-    OUTPOST_FOOD(2, listOf(
-        Look(1, SpriteDef("building/outpost_food-1", 1, 1.0f, false, 256, 136, 128, 62)),
-    )),
-    OUTPOST_WOOD(2, listOf(
-        Look(1, SpriteDef("building/outpost_wood-1", 1, 1.0f, false, 256, 133, 128, 62)),
-    )),
-    OUTPOST_STEEL(2, listOf(
-        Look(1, SpriteDef("building/outpost_steel-1", 1, 1.0f, false, 256, 149, 128, 62)),
-    )),
-    OUTPOST_HEAL(2, listOf(
-        Look(1, SpriteDef("building/outpost_heal-1", 1, 1.0f, false, 256, 170, 128, 62)),
-    )),
-    OUTPOST_BUILD(2, listOf(
-        Look(1, SpriteDef("building/outpost_build-1", 1, 1.0f, false, 256, 142, 128, 62)),
-    )),
-    OUTPOST_RESEARCH(2, listOf(
-        Look(1, SpriteDef("building/outpost_research-1", 1, 1.0f, false, 256, 163, 128, 62)),
-    )),
-    OUTPOST_TRAIN(2, listOf(
-        Look(1, SpriteDef("building/outpost_train-1", 1, 1.0f, false, 256, 174, 128, 62)),
-    )),
-    OUTPOST_MARCH(2, listOf(
-        Look(1, SpriteDef("building/outpost_march-1", 1, 1.0f, false, 256, 127, 128, 62)),
-    )),
-    OUTPOST_CAPITAL(2, listOf(
-        Look(1, SpriteDef("building/outpost_capital-1", 1, 1.0f, false, 256, 197, 128, 62)),
-    )),
-    RUIN_0(2, listOf(
-        Look(1, SpriteDef("building/ruin_0-1", 1, 1.0f, false, 216, 221, 108, 50)),
-    )),
-    RUIN_1(2, listOf(
-        Look(1, SpriteDef("building/ruin_1-1", 1, 1.0f, false, 216, 180, 108, 50)),
-    )),
-    RUIN_2(2, listOf(
-        Look(1, SpriteDef("building/ruin_2-1", 1, 1.0f, false, 232, 281, 116, 50)),
-    )),
-    RUIN_3(2, listOf(
-        Look(1, SpriteDef("building/ruin_3-1", 1, 1.0f, false, 216, 162, 108, 50)),
-    )),
     ;
 
     /** First look, e.g. for things that never change. */
@@ -272,6 +233,152 @@ enum class BossSprite(val def: SpriteDef) {
     ATTACK(SpriteDef("building/boss-attack", 3, 0.16f, true, 406, 347, 203, 52, 2f)),
 }
 
+/** Things of the ruined city, in the atlas. footprint = edge length in tiles, [small] = a tree or a car, nobody misses it from far away. */
+enum class CitySprite(val def: SpriteDef, val footprint: Int = 1, val small: Boolean = false) {
+    SLAB_BLOCK_1(SpriteDef("city/slab-block-1", 1, 1.0f, false, 304, 233, 150, 72, 1.45f), 2),
+    SLAB_BLOCK_2(SpriteDef("city/slab-block-2", 1, 1.0f, false, 281, 211, 150, 68, 1.45f), 2),
+    OFFICE_TOWER_1(SpriteDef("city/office-tower-1", 1, 1.0f, false, 281, 278, 149, 82, 1.45f), 2),
+    OFFICE_TOWER_2(SpriteDef("city/office-tower-2", 1, 1.0f, false, 297, 311, 165, 78, 1.45f), 2),
+    OLD_TOWN_1(SpriteDef("city/old-town-1", 1, 1.0f, false, 315, 222, 155, 67, 1.45f), 2),
+    OLD_TOWN_2(SpriteDef("city/old-town-2", 1, 1.0f, false, 315, 211, 155, 56, 1.45f), 2),
+    OLD_TOWN_3(SpriteDef("city/old-town-3", 1, 1.0f, false, 315, 212, 155, 57, 1.45f), 2),
+    OLD_TOWN_4(SpriteDef("city/old-town-4", 1, 1.0f, false, 315, 202, 155, 47, 1.45f), 2),
+    SUPERMARKET_1(SpriteDef("city/supermarket-1", 1, 1.0f, false, 303, 178, 135, 64, 1.45f), 2),
+    SUPERMARKET_2(SpriteDef("city/supermarket-2", 1, 1.0f, false, 303, 178, 135, 64, 1.45f), 2),
+    CHURCH(SpriteDef("city/church", 1, 1.0f, false, 252, 208, 117, 63, 1.45f), 2),
+    PARKING_GARAGE(SpriteDef("city/parking-garage", 1, 1.0f, false, 296, 206, 144, 76, 1.45f), 2),
+    GAS_STATION(SpriteDef("city/gas-station", 1, 1.0f, false, 235, 168, 103, 70, 1.45f), 2),
+    BUILDING_SITE(SpriteDef("city/building-site", 1, 1.0f, false, 284, 227, 127, 51, 1.45f), 2),
+    DEBRIS_1(SpriteDef("city/debris-1", 1, 1.0f, false, 227, 213, 109, 78, 1.45f), 2),
+    DEBRIS_2(SpriteDef("city/debris-2", 1, 1.0f, false, 279, 190, 130, 62, 1.45f), 2),
+    DEBRIS_3(SpriteDef("city/debris-3", 1, 1.0f, false, 251, 129, 134, 52, 1.45f), 2),
+    DEBRIS_4(SpriteDef("city/debris-4", 1, 1.0f, false, 268, 153, 116, 73, 1.45f), 2),
+    DEBRIS_5(SpriteDef("city/debris-5", 1, 1.0f, false, 234, 221, 119, 73, 1.45f), 2),
+    TERRACES_1(SpriteDef("city/terraces-1", 1, 1.0f, false, 302, 188, 142, 69, 1.45f), 2),
+    TERRACES_2(SpriteDef("city/terraces-2", 1, 1.0f, false, 302, 188, 142, 69, 1.45f), 2),
+    TERRACES_3(SpriteDef("city/terraces-3", 1, 1.0f, false, 302, 188, 142, 69, 1.45f), 2),
+    TERRACES_4(SpriteDef("city/terraces-4", 1, 1.0f, false, 302, 185, 142, 69, 1.45f), 2),
+    FACTORY_1(SpriteDef("city/factory-1", 1, 1.0f, false, 274, 196, 121, 75, 1.45f), 2),
+    FACTORY_2(SpriteDef("city/factory-2", 1, 1.0f, false, 274, 198, 121, 77, 1.45f), 2),
+    TV_TOWER(SpriteDef("city/tv-tower", 1, 1.0f, false, 183, 356, 111, 70, 1.45f), 2),
+    COTTAGE_1(SpriteDef("city/cottage-1", 1, 1.0f, false, 125, 104, 57, 34, 1.45f)),
+    COTTAGE_2(SpriteDef("city/cottage-2", 1, 1.0f, false, 135, 114, 63, 38, 1.45f)),
+    COTTAGE_3(SpriteDef("city/cottage-3", 1, 1.0f, false, 142, 113, 70, 37, 1.45f)),
+    COTTAGE_4(SpriteDef("city/cottage-4", 1, 1.0f, false, 147, 108, 79, 38, 1.45f)),
+    COTTAGE_5(SpriteDef("city/cottage-5", 1, 1.0f, false, 135, 111, 63, 35, 1.45f)),
+    STADIUM(SpriteDef("city/stadium", 1, 1.0f, false, 515, 392, 257, 149, 1.45f), 4),
+    CITY_TREE(SpriteDef("city/city-tree", 1, 1.0f, false, 66, 75, 26, 4, 2f), small = true),
+    CAR_X_1(SpriteDef("city/car-x-1", 1, 1.0f, false, 51, 36, 25, 11, 2f), small = true),
+    CAR_X_2(SpriteDef("city/car-x-2", 1, 1.0f, false, 49, 35, 24, 11, 2f), small = true),
+    CAR_X_3(SpriteDef("city/car-x-3", 1, 1.0f, false, 47, 37, 23, 11, 2f), small = true),
+    CAR_X_4(SpriteDef("city/car-x-4", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
+    CAR_X_5(SpriteDef("city/car-x-5", 1, 1.0f, false, 47, 35, 23, 11, 2f), small = true),
+    CAR_X_6(SpriteDef("city/car-x-6", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
+    CAR_X_7(SpriteDef("city/car-x-7", 1, 1.0f, false, 48, 37, 24, 11, 2f), small = true),
+    CAR_X_8(SpriteDef("city/car-x-8", 1, 1.0f, false, 49, 35, 24, 11, 2f), small = true),
+    CAR_Y_1(SpriteDef("city/car-y-1", 1, 1.0f, false, 47, 37, 23, 11, 2f), small = true),
+    CAR_Y_2(SpriteDef("city/car-y-2", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
+    CAR_Y_3(SpriteDef("city/car-y-3", 1, 1.0f, false, 51, 36, 25, 11, 2f), small = true),
+    CAR_Y_4(SpriteDef("city/car-y-4", 1, 1.0f, false, 49, 37, 24, 11, 2f), small = true),
+    CAR_Y_5(SpriteDef("city/car-y-5", 1, 1.0f, false, 50, 36, 25, 11, 2f), small = true),
+    CAR_Y_6(SpriteDef("city/car-y-6", 1, 1.0f, false, 49, 37, 24, 11, 2f), small = true),
+    CAR_Y_7(SpriteDef("city/car-y-7", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
+    CAR_Y_8(SpriteDef("city/car-y-8", 1, 1.0f, false, 48, 37, 24, 11, 2f), small = true),
+    LEFT_X_1(SpriteDef("city/left-x-1", 1, 1.0f, false, 51, 33, 25, 9, 2f), small = true),
+    LEFT_X_2(SpriteDef("city/left-x-2", 1, 1.0f, false, 51, 35, 25, 10, 2f), small = true),
+    LEFT_X_3(SpriteDef("city/left-x-3", 1, 1.0f, false, 49, 37, 24, 11, 2f), small = true),
+    LEFT_X_4(SpriteDef("city/left-x-4", 1, 1.0f, false, 43, 37, 21, 11, 2f), small = true),
+    LEFT_X_5(SpriteDef("city/left-x-5", 1, 1.0f, false, 51, 34, 25, 10, 2f), small = true),
+    LEFT_X_6(SpriteDef("city/left-x-6", 1, 1.0f, false, 51, 36, 25, 11, 2f), small = true),
+    LEFT_X_7(SpriteDef("city/left-x-7", 1, 1.0f, false, 48, 37, 24, 11, 2f), small = true),
+    LEFT_Y_1(SpriteDef("city/left-y-1", 1, 1.0f, false, 38, 36, 19, 11, 2f), small = true),
+    LEFT_Y_2(SpriteDef("city/left-y-2", 1, 1.0f, false, 45, 37, 22, 11, 2f), small = true),
+    LEFT_Y_3(SpriteDef("city/left-y-3", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
+    LEFT_Y_4(SpriteDef("city/left-y-4", 1, 1.0f, false, 51, 35, 25, 10, 2f), small = true),
+    LEFT_Y_5(SpriteDef("city/left-y-5", 1, 1.0f, false, 39, 36, 19, 11, 2f), small = true),
+    LEFT_Y_6(SpriteDef("city/left-y-6", 1, 1.0f, false, 45, 37, 22, 11, 2f), small = true),
+    LEFT_Y_7(SpriteDef("city/left-y-7", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
+    BUS_X(SpriteDef("city/bus-x", 1, 1.0f, false, 93, 79, 43, 23, 2f), small = true),
+    BUS_Y(SpriteDef("city/bus-y", 1, 1.0f, false, 107, 71, 50, 19, 2f), small = true),
+}
+
+/**
+ * A fortress: its picture on the map and in the profile [def], and inside the own base the headquarters [hq] (a file of its own) with a flag at
+ * ([flagX], [flagY]) units from the middle of its plot. Walls, towers and gate are in assets/building/[key].atlas, [lamp] = height of the light on a
+ * tower, 0 without one.
+ */
+enum class FortressSprite(val key: String, val def: SpriteDef, val hq: SpriteDef, val flagX: Float, val flagY: Float, val lamp: Float) {
+    TIN(
+        "fort-tin", SpriteDef("fortress/tin", 1, 1.0f, false, 274, 192, 137, 69),
+        SpriteDef("building/fort-tin-hq", 1, 1.0f, false, 381, 423, 204, 120, 1.75f), 96.2f, 101.7f, 76.2f,
+    ),
+    CASTLE(
+        "fort-castle", SpriteDef("fortress/castle", 1, 1.0f, false, 270, 221, 135, 68),
+        SpriteDef("building/fort-castle-hq", 1, 1.0f, false, 396, 569, 230, 79, 1.75f), -1.4f, 270.3f, 74.5f,
+    ),
+    CITADEL(
+        "fort-citadel", SpriteDef("fortress/citadel", 1, 1.0f, false, 244, 174, 122, 60),
+        SpriteDef("building/fort-citadel-hq", 1, 1.0f, false, 618, 456, 309, 156, 1.75f), -2.4f, 160.8f, 0.0f,
+    ),
+    MINE(
+        "fort-mine", SpriteDef("fortress/mine", 1, 1.0f, false, 262, 267, 131, 66),
+        SpriteDef("building/fort-mine-hq", 1, 1.0f, false, 456, 705, 224, 125, 1.75f), 58.2f, 63.6f, 86.6f,
+    ),
+    POWER_PLANT(
+        "fort-power-plant", SpriteDef("fortress/power-plant", 1, 1.0f, false, 270, 237, 135, 67),
+        SpriteDef("building/fort-power-plant-hq", 1, 1.0f, false, 440, 561, 217, 81, 1.75f), 71.4f, 61.8f, 100.5f,
+    ),
+    ROCKET_BASE(
+        "fort-rocket-base", SpriteDef("fortress/rocket-base", 1, 1.0f, false, 264, 222, 132, 65),
+        SpriteDef("building/fort-rocket-base-hq", 1, 1.0f, false, 354, 586, 211, 118, 1.75f), 77.4f, 73.3f, 83.1f,
+    ),
+    RESEARCH_CENTER(
+        "fort-research-center", SpriteDef("fortress/research-center", 1, 1.0f, false, 258, 185, 129, 65),
+        SpriteDef("building/fort-research-center-hq", 1, 1.0f, false, 464, 417, 231, 119, 1.75f), 73.7f, 61.3f, 76.2f,
+    ),
+    FUSION_FORTRESS(
+        "fort-fusion-fortress", SpriteDef("fortress/fusion-fortress", 1, 1.0f, false, 272, 205, 136, 69),
+        SpriteDef("building/fort-fusion-fortress-hq", 1, 1.0f, false, 360, 489, 180, 84, 1.75f), 27.2f, 221.7f, 110.9f,
+    ),
+}
+
+/** Both looks of an outpost, one file each: assets/<region>.png. The flag flies at ([flagX], [flagY]) units from the middle of its tiles. */
+enum class OutpostSprite(val ruin: SpriteDef, val held: SpriteDef, val flagX: Float, val flagY: Float) {
+    FARM(SpriteDef("building/outpost-farm-ruin", 1, 1.0f, false, 704, 427, 350, 176, 2f),
+        SpriteDef("building/outpost-farm-held", 1, 1.0f, false, 704, 427, 350, 176, 2f), 0.0f, -21.6f),
+    TIMBER_PORT(SpriteDef("building/outpost-timber-port-ruin", 1, 1.0f, false, 706, 414, 350, 176, 2f),
+        SpriteDef("building/outpost-timber-port-held", 1, 1.0f, false, 706, 414, 350, 176, 2f), 0.0f, -21.6f),
+    STEEL_WORKS(SpriteDef("building/outpost-steel-works-ruin", 1, 1.0f, false, 706, 411, 350, 176, 2f),
+        SpriteDef("building/outpost-steel-works-held", 1, 1.0f, false, 706, 477, 350, 176, 2f), 0.0f, -21.6f),
+    FIELD_HOSPITAL(SpriteDef("building/outpost-field-hospital-ruin", 1, 1.0f, false, 706, 431, 350, 176, 2f),
+        SpriteDef("building/outpost-field-hospital-held", 1, 1.0f, false, 706, 437, 350, 176, 2f), 0.0f, -21.6f),
+    BUILDERS_YARD(SpriteDef("building/outpost-builders-yard-ruin", 1, 1.0f, false, 706, 389, 350, 176, 2f),
+        SpriteDef("building/outpost-builders-yard-held", 1, 1.0f, false, 706, 477, 350, 176, 2f), 0.0f, -21.6f),
+    UNIVERSITY(SpriteDef("building/outpost-university-ruin", 1, 1.0f, false, 565, 372, 243, 125, 2f),
+        SpriteDef("building/outpost-university-held", 1, 1.0f, false, 582, 430, 255, 168, 2f), 0.0f, -21.6f),
+    BARRACKS(SpriteDef("building/outpost-barracks-ruin", 1, 1.0f, false, 706, 388, 350, 176, 2f),
+        SpriteDef("building/outpost-barracks-held", 1, 1.0f, false, 706, 393, 350, 176, 2f), -9.9f, 57.7f),
+    AIRFIELD(SpriteDef("building/outpost-airfield-ruin", 1, 1.0f, false, 579, 314, 223, 112, 2f),
+        SpriteDef("building/outpost-airfield-held", 1, 1.0f, false, 579, 373, 223, 112, 2f), 63.6f, 10.3f),
+    GOVERNMENT(SpriteDef("building/outpost-government-ruin", 1, 1.0f, false, 613, 426, 301, 138, 2f),
+        SpriteDef("building/outpost-government-held", 1, 1.0f, false, 602, 518, 301, 138, 2f), 0.0f, 181.8f),
+}
+
+/** Special places, one file each: assets/<region>.png. The names are those of `WorldPlace`. */
+enum class PlaceSprite(val def: SpriteDef) {
+    PLANE_WRECK(SpriteDef("building/place-plane-wreck", 1, 1.0f, false, 563, 356, 295, 142, 2f)),
+    FUNFAIR(SpriteDef("building/place-funfair", 1, 1.0f, false, 490, 448, 231, 134, 2f)),
+    SHIP(SpriteDef("building/place-ship", 1, 1.0f, false, 468, 343, 212, 118, 2f)),
+    TRAIN(SpriteDef("building/place-train", 1, 1.0f, false, 504, 288, 261, 85, 2f)),
+    BRIDGE(SpriteDef("building/place-bridge", 1, 1.0f, false, 754, 379, 370, 185, 2f)),
+    VILLAGE(SpriteDef("building/place-village", 1, 1.0f, false, 597, 343, 277, 130, 2f)),
+    WIND_FARM(SpriteDef("building/place-wind-farm", 1, 1.0f, false, 480, 564, 224, 176, 2f)),
+    CHECKPOINT(SpriteDef("building/place-checkpoint", 1, 1.0f, false, 560, 387, 233, 106, 2f)),
+    PIT_EXCAVATOR(SpriteDef("building/place-pit-excavator", 1, 1.0f, false, 529, 408, 234, 148, 2f)),
+    RADIO_TELESCOPE(SpriteDef("building/place-radio-telescope", 1, 1.0f, false, 704, 507, 350, 176, 2f)),
+    CAMP_SITE(SpriteDef("building/place-camp-site", 1, 1.0f, false, 503, 283, 318, 82, 2f)),
+}
+
 /** Overlays for one tile. */
 enum class TileSprite(val def: SpriteDef) {
     SELECT(SpriteDef("tile/select", 1, 1.0f, false, 128, 64, 64, 32)),
@@ -279,6 +386,7 @@ enum class TileSprite(val def: SpriteDef) {
 }
 
 enum class DecoSprite(val def: SpriteDef) {
+    FLAG(SpriteDef("deco/flag", 4, 0.2f, true, 52, 51, 5, 29, 2f)),
     PINE(SpriteDef("deco/pine", 1, 1.0f, false, 58, 101, 29, 13, 2f)),
     TREE(SpriteDef("deco/tree", 1, 1.0f, false, 56, 90, 28, 14, 2f)),
     DEAD_TREE(SpriteDef("deco/dead_tree", 1, 1.0f, false, 40, 72, 20, 8, 2f)),

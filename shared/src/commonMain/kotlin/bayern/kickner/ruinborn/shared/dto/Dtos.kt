@@ -19,6 +19,7 @@ import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.RallyState
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.Role
+import bayern.kickner.ruinborn.shared.model.Stat
 import bayern.kickner.ruinborn.shared.model.Tech
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.TroopCount
@@ -105,6 +106,8 @@ data class TimerDto(
     val count: Int? = null,
     val units: List<TroopCount> = emptyList(),
     val cost: Cost = Cost.ZERO,
+    /** Set for an upgrade: the tier the units had before (E-129). */
+    val fromTier: Int? = null,
 )
 
 @Serializable
@@ -330,6 +333,10 @@ data class ResearchRequest(val tech: Tech)
 @Serializable
 data class TrainRequest(val building: BuildingType, val tier: Int, val count: Int, val type: UnitType? = null)
 
+/** Turns [count] units of tier [fromTier] at home into the higher [tier] (E-129). */
+@Serializable
+data class UpgradeRequest(val building: BuildingType, val fromTier: Int, val tier: Int, val count: Int)
+
 @Serializable
 data class HealRequest(val units: List<TroopCount>)
 
@@ -519,6 +526,10 @@ data class RankingEntryDto(
     val frame: Cosmetic? = null,
 )
 
+/**
+ * [kind]: `player-power`, `alliance-power`, a [Stat] in lower case, or `alliance-kills` and `alliance-bosses`. The last two and every statistic
+ * also exist for the running week, with `-week` at the end.
+ */
 @Serializable
 data class RankingDto(val kind: String, val entries: List<RankingEntryDto>, val own: RankingEntryDto? = null)
 
@@ -536,7 +547,12 @@ data class PlayerProfileDto(
     val zombiesDefeated: Long,
     val base: Pos? = null,
     val createdAt: Long = 0,
+    /** Everything but [Stat.SUPPORT], which only the own alliance sees in its ranking. */
+    val stats: List<StatDto> = emptyList(),
 )
+
+@Serializable
+data class StatDto(val stat: Stat, val total: Long, val week: Long)
 
 // ---------------------------------------------------------------- Administration (E-71)
 

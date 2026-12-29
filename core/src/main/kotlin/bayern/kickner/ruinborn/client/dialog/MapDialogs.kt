@@ -60,6 +60,8 @@ import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
 import bayern.kickner.ruinborn.shared.rules.MonsterStats
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.world.Tile
+import bayern.kickner.ruinborn.shared.world.WorldPlan
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.g2d.Batch
 import com.badlogic.gdx.scenes.scene2d.Touchable
@@ -70,6 +72,8 @@ import com.badlogic.gdx.scenes.scene2d.ui.ScrollPane
 import com.badlogic.gdx.scenes.scene2d.ui.Table
 import com.badlogic.gdx.scenes.scene2d.ui.Widget
 import com.badlogic.gdx.utils.Align
+import kotlin.math.abs
+import kotlin.math.max
 import kotlin.math.roundToInt
 import ktx.actors.onChange
 
@@ -115,10 +119,22 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
         if (boss != null && boss.isHere.not() && boss.x == x && boss.y == y) {
             content.add(ui.entry(ui.icon(IconSprite.SKULL), tr("tile.boss"), tr("tile.bossPlanned", Fmt.time(boss.startsAt)), background = ui.theme.cardBlue, textStyle = "small")).row()
         }
+        val place = WorldPlan.placeAt(x, y)
         when {
+            // A special place: nobody owns it, nobody fights for it, but everybody can say where it is (E-135).
+            o == null && place != null -> {
+                titleLabel.setText(place.title)
+                content.add(ui.entry(ui.icon(IconSprite.MAP), tr("tile.place"), tr("place.${place.name}"), textStyle = "small")).row()
+                hint(tr("tile.placeHint"))
+            }
             o == null -> {
-                titleLabel.setText(tr("tile.empty"))
-                val problem = relocateProblem(p, rules, zone, foreignLand, game.client.api.serverTime.now())
+                val road = WorldPlan.at(x, y).let { it == Tile.ROAD || it == Tile.HIDDEN_ROAD }
+                titleLabel.setText(tr(if (road) "tile.road" else "tile.empty"))
+                if (WorldPlan.at(x, y) == Tile.HOUSE && rules.zoneOf(x, y) == rules.balance.spawn.zones.maxOf { it.zone }) hint(tr("tile.house"))
+                fun beside(o: MapObjectDto) = max(abs(o.x - x), abs(o.y - y)) <= 1
+                val land = WorldPlan.baseProblem(x, y) ?: tr("tile.yard").takeIf { state.map.outposts.any(::beside) }
+                    ?: tr("tile.bossClose").takeIf { state.map.objects.values.any { it.kind == MapObjectKind.BOSS && beside(it) } }
+                val problem = land ?: relocateProblem(p, rules, zone, foreignLand, game.client.api.serverTime.now())
                 val vouchers = p.items.firstOrNull { it.item == ItemId.RELOCATE }?.count ?: 0
                 actions.add(ui.mainButton(tr("tile.relocate"), IconSprite.RELOCATE, problem == null) {
                     ConfirmDialog(game, tr("tile.relocate"), tr("tile.relocateConfirm", x, y)) {
@@ -170,16 +186,16 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                         val gap = if (rel == Relation.ENEMY && hq != null) levelGapText(rules, p.hq(), hq) else null
                         if (gap != null) hint(gap)
                         else if (rel == Relation.ENEMY) {
-                            // The own march fights for the field, but never at the cost of the own protection (E-120).
-                            when {
-                                p.levelOf(producer) < need -> hint(tr("tile.fieldLocked", producer.label(), need, p.levelOf(producer)))
-                                p.protection(game.client.api.serverTime.now()) != null -> hint(tr("tile.gatherProtected"))
-                                else -> {
-                                    hint(tr("tile.gatherFight"))
-                                    action(tr("tile.gather")) { MarchDialog(game, MarchMode.Normal(MarchKind.GATHER), x, y).show(stage) }
-                                }
+                            // One button for one intention: a gathering march fights for the field and works on it. Only where it would turn
+                            // back an attack takes its place, never at the cost of the own protection without asking (E-120, E-127).
+                            val obstacle = when {
+                                p.levelOf(producer) < need -> tr("tile.fieldLocked", producer.label(), need, p.levelOf(producer)) + " " + tr("tile.attackTakesCargo")
+                                p.protection(game.client.api.serverTime.now()) != null -> tr("tile.gatherProtected")
+                                else -> null
                             }
-                            action(tr("tile.attackGatherer"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
+                            hint(obstacle ?: tr("tile.gatherFight"))
+                            if (obstacle == null) action(tr("tile.attackAndGather"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.GATHER), x, y).show(stage) }
+                            else action(tr("tile.attackGatherer"), "danger") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }
                         }
                     }
                 }
@@ -225,9 +241,9 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
         rewards(tr("boss.loot"), loot.value, tr("boss.lootText", Fmt.duration(loot.speedupMinutes * 60_000), Fmt.num(loot.heroXp)))
         val bonus = rules.balance.boss.lastHit.joinToString(", ") { tr("item.count", it.item.label(), it.count) }
         content.add(ui.entry(ui.icon(IconSprite.SKULL), tr("boss.lastHit"), tr("boss.lastHitText", bonus, bonusText(rules.balance.boss.trophy)), background = ui.theme.cardGold, titleStyle = "accent", textStyle = "small")).row()
-        // Together is the main way, but everybody can go alone.
-        if (p.alliance != null) actions.add(ui.mainButton(tr("tile.rally"), IconSprite.SWORD) { MarchDialog(game, MarchMode.RallyCreate, x, y).show(stage) }).row()
-        else hint(tr("tile.needAlliance"))
+        // The boss is a matter for alliances (E-128). Together is the main way, but one member alone is enough.
+        if (p.alliance == null) return hint(tr("tile.bossNeedsAlliance"))
+        actions.add(ui.mainButton(tr("tile.rally"), IconSprite.SWORD) { MarchDialog(game, MarchMode.RallyCreate, x, y).show(stage) }).row()
         actions.add(ui.button(tr("tile.attack"), "secondary") { MarchDialog(game, MarchMode.Normal(MarchKind.ATTACK), x, y).show(stage) }).row()
     }
 

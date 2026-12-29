@@ -6,11 +6,13 @@ import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.world.WorldPlace
+import bayern.kickner.ruinborn.shared.world.WorldPlan
 import kotlin.math.abs
+import kotlin.math.max
 
 /** Sizes in which the map draws its buildings. */
 const val BASE_SIZE = 0.62f
-const val OUTPOST_SIZE = 0.78f
 const val NEST_SIZE = 0.62f
 
 /** Half the width of the boss with its arms, in units. */
@@ -33,8 +35,8 @@ private fun reach(def: SpriteDef, size: Float = 1f) = Reach(def.width / 2f / def
 
 private fun MapObjectDto.reach(rules: Rules): Reach? = when (kind) {
     MapObjectKind.BOSS -> Reach(BOSS_HALF, BOSS_HEIGHT, BOSS_HALF)
-    MapObjectKind.BASE -> reach(BuildingSprite.MAPBASE.at(hq), BASE_SIZE)
-    MapObjectKind.OUTPOST -> rules.outpostSite(site)?.let { reach(SpriteMap.outpost(it).def, OUTPOST_SIZE) }
+    MapObjectKind.BASE -> reach(SpriteMap.base(skin, hq), BASE_SIZE)
+    MapObjectKind.OUTPOST -> rules.outpostSite(site)?.let { s -> SpriteMap.outpost(s).let { reach(if (allianceId == null) it.ruin else it.held) } }
     MapObjectKind.NEST -> reach(BuildingSprite.NEST.def, NEST_SIZE)
     MapObjectKind.FIELD -> resType?.let { reach(SpriteMap.field(it).at(level)) }
     MapObjectKind.ZOMBIE -> zombieGroup(level).map { z ->
@@ -51,3 +53,13 @@ private fun MapObjectDto.reach(rules: Rules): Reach? = when (kind) {
 fun Collection<MapObjectDto>.figureAt(sx: Float, sy: Float, rules: Rules): MapObjectDto? = filter { o ->
     o.reach(rules)?.covers(sx - Iso.screenX(o.x + 0.5f, o.y + 0.5f), sy - Iso.screenY(o.x + 0.5f, o.y + 0.5f)) == true
 }.maxByOrNull { it.x + it.y }
+
+/** The special place whose picture is drawn at a point of the map, tall ones cover the tiles behind them as well. */
+fun placeAt(sx: Float, sy: Float): WorldPlace? = WorldPlace.entries.filter { p ->
+    reach(SpriteMap.place(p).def).covers(sx - Iso.screenX(p.x + 0.5f, p.y + 0.5f), sy - Iso.screenY(p.x + 0.5f, p.y + 0.5f))
+}.maxByOrNull { it.x + it.y }
+
+/** Outposts and special places take several tiles. Wherever somebody taps on them, the one in their middle is meant. */
+fun middleOf(tile: Pair<Int, Int>, outposts: Collection<MapObjectDto>): Pair<Int, Int> =
+    outposts.firstOrNull { max(abs(it.x - tile.first), abs(it.y - tile.second)) <= 1 }?.let { it.x to it.y }
+        ?: WorldPlan.placeAt(tile.first, tile.second)?.let { it.x to it.y } ?: tile
