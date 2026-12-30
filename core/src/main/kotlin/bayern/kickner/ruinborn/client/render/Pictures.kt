@@ -1,9 +1,12 @@
 package bayern.kickner.ruinborn.client.render
 
+import bayern.kickner.ruinborn.client.render.gfx.ROTOR
+import bayern.kickner.ruinborn.client.render.gfx.drawStrip
 import bayern.kickner.ruinborn.shared.Log
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.Texture
+import com.badlogic.gdx.graphics.g2d.Batch
 import com.badlogic.gdx.graphics.glutils.FileTextureData
 import com.badlogic.gdx.utils.Disposable
 import java.util.concurrent.ConcurrentLinkedQueue
@@ -75,4 +78,12 @@ class Pictures : Disposable {
         /** Enough for the base and the visible part of the map at the same time. */
         const val KEEP_BYTES = 90L * 1024 * 1024
     }
+}
+
+/** The mark of the wind farm the blades were rendered for has this size. */
+private const val ROTOR_SIZE = 1.6f
+
+/** Turning blades of a wind turbine with the hub at (x, y). [size] as in its mark. */
+fun Pictures.rotor(batch: Batch, x: Float, y: Float, size: Float, time: Float) {
+    get("${ROTOR.region}.png")?.let { batch.drawStrip(it, ROTOR, x, y, time, size / ROTOR_SIZE) }
 }

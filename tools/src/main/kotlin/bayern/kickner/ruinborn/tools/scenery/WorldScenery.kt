@@ -26,7 +26,7 @@ const val WORLD_CHUNK = 928
  * Paints the ground of the world map: meadows, fields and forest outside, dead land with craters, the ruined city in the middle, roads and a
  * dry river. Where the roads run and what stands beside them says [Land], the streets of the city come from [CityPlan].
  */
-class WorldScenery(private val city: CityPlan) {
+class WorldScenery(private val city: CityPlan, private val surface: Surface, private val waters: Waters) {
     private val r = Random(77)
     private val grid = DoubleArray(NOISE * NOISE) { r.nextDouble() }
 
@@ -93,13 +93,23 @@ class WorldScenery(private val city: CityPlan) {
             farmland()
             grit()
             Land.river.forEach { riverBed(it) }
+            waters.streams(this)
             val streets = CityGround(city)
             streets.surroundings(this)
             roads()
             SiteGround().paint(this)
             streets.paint(this)
+            waters.ponds(this)
+        }
+        surface.lay(p.image)
+        with(p) {
+            craters()
+            val tiles = g.transform
+            inUnits(span * TILE_X, 2 * BORDER * TILE_Y, WORLD_PX)
+            waters.gloss(this, tiles, g.transform)
         }
         shade(p.image, span)
+        calm(p.image, span)
         return p.image
     }
 
@@ -147,7 +157,8 @@ class WorldScenery(private val city: CityPlan) {
         stroke(s, rgb(156, 141, 110), 1.3)
         p.forEachIndexed { i, (x, y) ->
             repeat(5) { blob(r, x + (r.nextDouble() - 0.5) * 2, y + (r.nextDouble() - 0.5) * 2, 0.05 + r.nextDouble() * 0.16, if (r.nextBoolean()) rgb(74, 66, 52, 0.5) else rgb(182, 168, 136, 0.45)) }
-            if (i % 23 < 5) blob(r, x + (r.nextDouble() - 0.5) * 0.4, y + (r.nextDouble() - 0.5) * 0.4, 0.3 + r.nextDouble() * 0.3, rgb(84, 104, 108, 0.65))
+            // Dried mud where the last pools have been.
+            if (i % 23 < 5) blob(r, x + (r.nextDouble() - 0.5) * 1.1, y + (r.nextDouble() - 0.5) * 1.1, 0.2 + r.nextDouble() * 0.25, rgb(112, 98, 72, 0.4))
         }
     }
 
@@ -157,7 +168,10 @@ class WorldScenery(private val city: CityPlan) {
         fill(Land.asphalt(Land.roads, 0.2), rgb(110, 97, 72, 0.55))
         fill(Land.asphalt(Land.roads), rgb(77, 77, 80))
         Land.roads.forEach { road ->
-            stroke(path(road.points), rgb(214, 188, 106, 0.55), 0.05, round = false, dash = listOf(0.34, 0.5))
+            // Lines along both edges and a broken one in the middle.
+            stroke(path(road.points), rgb(200, 197, 184, 0.42), road.width - 0.07, round = false)
+            stroke(path(road.points), rgb(77, 77, 80), road.width - 0.105, round = false)
+            stroke(path(road.points), rgb(204, 200, 184, 0.62), 0.035, round = false, dash = listOf(0.34, 0.5))
             road.every(0.5).forEach { (p, _) ->
                 val (x, y) = p
                 repeat(2) {
@@ -191,10 +205,52 @@ class WorldScenery(private val city: CityPlan) {
             stroke(path(points), rgb(30, 24, 22, 0.55), 0.025)
         }
         craters.forEach { (p, s) ->
-            val (x, y) = p
-            blob(r, x, y, s * 1.25, rgb(120, 108, 88, 0.35), 1.0)
-            blob(r, x, y, s, rgb(34, 30, 30, 0.55), 1.0)
-            blob(r, x + 0.06, y + 0.06, s * 0.6, rgb(20, 18, 20, 0.55), 1.0)
+            blob(r, p.x, p.y, s * 1.35, rgb(120, 106, 86, 0.40), 1.0)
+            blob(r, p.x, p.y, s * 0.9, rgb(70, 60, 52, 0.55), 1.0)
+        }
+    }
+
+    /** Light and shadow of the craters: the sun comes from the front left, so it hits the rim there from outside and the slope opposite. */
+    private fun Paint.craters() = craters.forEach { (p, s) ->
+        val dx = 0.10 * s
+        val dy = 0.24 * s
+        for (k in 0..7) {
+            val q = s * (1.22 - k * 0.028)
+            fill(ragged(p.x + dx * 0.7, p.y + dy * 0.7, q), rgb(236, 214, 176, 0.045))
+        }
+        for (k in 0..11) fill(ragged(p.x + dx * (1 - k / 11.0), p.y + dy * (1 - k / 11.0), s * (0.98 - k * 0.055)), rgb(14, 11, 10, 0.085))
+        for (k in 0..7) fill(ragged(p.x - dx * 1.9, p.y - dy * 1.7, s * (0.56 - k * 0.055)), rgb(214, 186, 148, 0.040))
+    }
+
+    /** A circle with a frayed edge that always looks the same around one place. */
+    private fun ragged(x: Double, y: Double, radius: Double) = path(
+        List(26) {
+            val a = it / 26.0 * 2 * PI
+            val k = radius * (0.88 + 0.24 * noise(x.toInt() * 3.1 + cos(a) * 1.6, y.toInt() * 2.3 + sin(a) * 1.6))
+            P(x + cos(a) * k, y + sin(a) * k)
+        },
+        closed = true,
+    )
+
+    /**
+     * The app lays its grain ([detail]) over the whole ground, and on smooth water every spot of it can be seen. So the water gets the opposite of it
+     * beforehand.
+     */
+    private fun calm(img: BufferedImage, span: Int) {
+        val px = (img.raster.dataBuffer as DataBufferInt).data
+        val grain = detail()
+        val n = grain.width
+        IntStream.range(0, img.height).parallel().forEach { row ->
+            for (col in 0 until img.width) {
+                val sx = (col + 0.5) / WORLD_PX - span * TILE_X
+                val sy = (row + 0.5) / WORLD_PX - 2 * BORDER * TILE_Y
+                if (waters.covers(sx / (2 * TILE_X) + sy / (2 * TILE_Y), -sx / (2 * TILE_X) + sy / (2 * TILE_Y)).not()) continue
+                // One pixel of the grain is one unit, see `Assets.DETAIL`.
+                val k = 128.0 / (grain.getRGB(Math.floorMod(floor(sx).toInt(), n), Math.floorMod(floor(sy).toInt(), n)) and 255).coerceAtLeast(60)
+                val c = px[row * img.width + col]
+                fun mix(shift: Int) = ((c shr shift and 255) * k).toInt().coerceIn(0, 255) shl shift
+                px[row * img.width + col] = mix(16) or mix(8) or mix(0)
+            }
         }
     }
 

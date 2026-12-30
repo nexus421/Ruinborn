@@ -4,11 +4,13 @@ picture on the map (fortresses.py). Everything is drawn around the point it stan
 """
 import math
 import random
-import iso3d
+import zlib
+from base_shapes import coil
 from iso3d import Rz, S, Scene, T, shade
 from models import P, t
 from parts import BLUE_GLASS, GRAPHITE, LIT, PANEL, control_tower, container, masonry, ribs, stones, vary, window
 import fortresses as F
+import gates
 
 # Half the opening of the gate and half the width of a post in tiles
 GATE = 1.5
@@ -19,9 +21,9 @@ def along(sc, d, a0, a1, w, z0, z1, col, top=None, shift=0.0):
     """A block along the wall, from a0 to a1 tiles, w on both sides of its middle. Returns side, position and range of its visible face."""
     top = top or shade(col, 1.12)
     if d == 'x':
-        sc.box(t(a0), shift - w, z0, t(a1), shift + w, z1, col, top=top)
+        sc.box(t(a0), shift - w, z0, t(a1), shift + w, z1, col, top=top, sharp=a1 - a0 > 0.3)
     else:
-        sc.box(shift - w, t(a0), z0, shift + w, t(a1), z1, col, top=top)
+        sc.box(shift - w, t(a0), z0, shift + w, t(a1), z1, col, top=top, sharp=a1 - a0 > 0.3)
     return ('y' if d == 'x' else 'x', shift + w, t(a0), t(a1))
 
 
@@ -51,7 +53,7 @@ def pillars(sc, fn):
 
 class Tin:
     """Corrugated sheet and old containers. The towers are longer than wide."""
-    reach = (0.5, 0.27)
+    reach = (0.44, 0.23)
     lamp = 88
 
     def wall(self, sc, d, a0, a1, i):
@@ -200,6 +202,9 @@ class Mine:
             rail(sc, d, a0, a1, z)
 
     def tower(self, sc):
+        # A brick pier between the legs closes the wall at the corner.
+        masonry(sc, -12.5, -12.5, 0, 12.5, 12.5, 38, F.CLINKER, random.Random(9), bw=10, bh=6)
+        sc.box(-14, -14, 38, 14, 14, 42, (150, 146, 138))
         with sc.push(S(1.7)):
             F.spotlight(sc, 0, 0, 54)
 
@@ -239,15 +244,7 @@ class PowerPlant:
             _, pos, p, q = along(sc, d, u, v, 7, 0, 44, c)
             strip(sc, d, pos, p + 5, q - 5, 8, 36, shade(c, 0.93), off=0.4)
             post(sc, d, p + 2.5, 5, 10.5, 47, shade(col, 0.84), 5)
-        x0, x1 = t(a0), t(a1)
-
-        def wire(dr, to):
-            k = iso3d.SS * iso3d.K
-            for j in range(int((x1 - x0) / 8)):
-                a = x0 + 4 + j * 8
-                px, py = to((a, 0, 51) if d == 'x' else (0, a, 51))
-                dr.ellipse((px - 5.4 * k, py - 6.4 * k, px + 5.4 * k, py + 6.4 * k), outline=(150, 156, 160, 235), width=max(1, int(k)))
-        sc.overlay(wire)
+        coil(sc, d == 'x', a0, a1, 50, 5.4, 6.4)
 
     def tower(self, sc):
         with sc.push(S(1.7)):
@@ -419,6 +416,13 @@ HQ = dict(tin=(0, 0, 0, 1.7), castle=(-6, -4, 0, 1.72), citadel=(0, 0, 25, 1.72)
     rocket_base=(0, 4, 0, 1.62), research_center=(0, 2, 0, 1.66), fusion_fortress=(0, 0, 0, 1.6))
 
 
+# Where the guards of a fortress stand or sit: (x, y, height) in units from the middle of a tower and of a pillar of its gate. Behind the windows
+# of a tower nobody sees them, then only the flash of their shots.
+STANDS = dict(tin=((0, 8, 92, False), (4, 6, 74)), castle=((14, 26, 74, False), (-2, 2, 92)), citadel=((-20, 26, 63, True), None), mine=((8, 8, 102, False), None),
+    power_plant=((18, 18, 58, False), (6, 10, 79)), rocket_base=((14, 14, 96, False), (4, 8, 80)), research_center=((8, 8, 96, False), (0, 6, 84)),
+    fusion_fortress=((0, 0, 128, False), (2, 6, 91)))
+
+
 def pieces(name):
     """
     Every piece of wall as (file name, direction, from, to, look). Pieces run half a tile to both sides of their middle. Beside a tower they
@@ -436,9 +440,16 @@ def pieces(name):
 
 
 def piece(name, file):
-    """One scene: a piece of wall, 'tower', 'gate' or 'hq'."""
+    """One scene: a piece of wall, 'tower', 'gate', 'leaf' (of the gate), 'crenels' or 'hq'."""
     sc = Scene()
+    sc.rnd.seed(zlib.crc32((name + file).encode()))
+    sc.shift = zlib.crc32(file.encode()) % 997
     design = DESIGNS[name]
+    if file == 'leaf':
+        return gates.leaf(name)
+    if file == 'crenels':                                       # over the guards on the gate of the castle
+        pillars(sc, lambda: F.crenels(sc, -29, -29, 29, 29, 92, F.STONE, 11, 11, 9, front=True))
+        return sc
     if file in ('tower', 'gate', 'hq'):
         getattr(design, file)(sc)
     else:

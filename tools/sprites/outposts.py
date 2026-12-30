@@ -2,14 +2,14 @@
 import math
 import random
 from contextlib import contextmanager
-from iso3d import Rx, Ry, Rz, S, Scene, T, shade
+from iso3d import Rx, Ry, Rz, S, Scene, T, made, of, shade
 from models import P, barrel, crate, flag, sandbags, t
 from parts import (CAR_COLORS, DARK, GRAPHITE, LIT, PAINT, WORN, block, car, cells, control_tower, fence, field_tent, rebar, ribs, round_tank, rubble, tank, tree,
     truck, vary, window, windows)
 
-LIME = (212, 206, 192)
-PATINA = (104, 142, 128)
-LIME_DARK = (176, 170, 158)
+LIME = of((200, 193, 178), 'masonry', 14, 7)
+PATINA = of((104, 138, 124), 'metal')
+LIME_DARK = of((172, 165, 152), 'masonry', 14, 7)
 
 def pole(sc, x, y, z0, z1):
     """Where a flag flies. The app draws the cloth in the color of whoever holds the place, see FLAGS."""
@@ -76,6 +76,7 @@ def capitol(sc):
     h = cupola(sc, -1, -1, 51, 25)
     pole(sc, -1, -1, h - 2, h + 32)
 
+@made('paint')
 def ambulance(sc, x, y, a):
     with sc.push(T(x, y, 0) @ Rz(a)):
         for dx in (-7, 7):
@@ -86,6 +87,7 @@ def ambulance(sc, x, y, a):
         sc.decal_y(5, -12, 6, 3.4, 4.6, PAINT['red'])
         sc.decal_x(12, -4, 4, 5, 8.6, WORN['glass'])
 
+@made('paint')
 def helicopter(sc, x, y, a, c=(110, 116, 104)):
     with sc.push(T(x, y, 0) @ Rz(a)):
         for d in (-6, 6):
@@ -98,6 +100,7 @@ def helicopter(sc, x, y, a, c=(110, 116, 104)):
         for w in (0.5, 2.07, 3.64, 5.21):
             sc.beam((4, 0, 18.4), (4 + math.cos(w) * 25, math.sin(w) * 25, 18.2), 2, 0.7, (70, 72, 74))
 
+@made('panel', 12, 30)
 def plane(sc, x, y, a, c=(160, 160, 154), broken=False, k=1.0):
     with sc.push(T(x, y, 0) @ Rz(a) @ S(k)):
         with sc.push(T(0, 0, 13) @ Ry(90)):
@@ -118,6 +121,7 @@ def plane(sc, x, y, a, c=(160, 160, 154), broken=False, k=1.0):
         for q in (-6, 26):
             sc.box(q - 1, -1, 0, q + 1, 1, 9, (56, 56, 58))
 
+@made('paint')
 def digger(sc, x, y, a):
     c = PAINT['yellow']
     with sc.push(T(x, y, 0) @ Rz(a)):
@@ -129,6 +133,7 @@ def digger(sc, x, y, a):
         sc.beam((22, 3, 26), (32, 3, 9), 2.6, 2.6, c)
         sc.box(29, -1, 3, 36, 7, 9, (74, 74, 74))
 
+@made('paint')
 def tractor(sc, x, y, a):
     with sc.push(T(x, y, 0) @ Rz(a)):
         for d in (-6, 6):
@@ -214,8 +219,8 @@ def steel_works(sc):
     for a, h in ((150, 128), (204, 112)):
         sc.prism(a, 20, 0, h, 7, (142, 134, 124), n=12, r_top=5)
         sc.prism(a, 20, h - 16, h - 8, 6, PAINT['red'], n=12)
-    sc.cone(52, 214, 0, 32, 38, (84, 78, 74), n=12)
-    sc.cone(88, 232, 0, 19, 22, (94, 84, 76), n=11)
+    sc.cone(52, 214, 0, 32, 38, of((84, 78, 74), 'dirt'), n=12)
+    sc.cone(88, 232, 0, 19, 22, of((94, 84, 76), 'dirt'), n=11)
     for yy in (140, 146):
         sc.box(14, yy, 0, 258, yy + 1.4, 1.6, (120, 122, 126))
     for q in range(18, 256, 9):
@@ -252,7 +257,7 @@ def builders_yard(sc):
     for i2 in range(4):
         sc.decal_y(88, 34 + i2 * 24, 52 + i2 * 24, 0, 24, (100, 92, 80))
     for x2, y2, h, r, c2 in ((44, 130, 25, 28, (150, 134, 104)), (94, 136, 21, 24, (124, 120, 114)), (46, 178, 19, 22, (138, 112, 88))):
-        sc.cone(x2, y2, 0, h, r, c2, n=12)
+        sc.cone(x2, y2, 0, h, r, of(c2, 'dirt'), n=12)
     digger(sc, 96, 184, -30)
     digger(sc, 196, 116, 120)
     truck(sc, 150, 206, 8, PAINT['yellow'])
@@ -344,9 +349,9 @@ def government(sc):
     for x, y in ((250, 100), (250, 160), (100, 250), (160, 250)):
         sc.sphere(x, y, 28, 3.6, (236, 220, 170), n=8, rings=4, emissive=True)
 
-RUST = (122, 88, 68)
-SOOT = (66, 60, 56)
-MOSS = ((92, 108, 66), (82, 104, 62), (104, 116, 72))
+RUST = of((122, 88, 68), 'paint')
+SOOT = of((66, 60, 56), 'concrete')
+MOSS = tuple(of(c, 'leaf') for c in ((92, 108, 66), (82, 104, 62), (104, 116, 72)))
 
 def broken_fence(sc, x0, y0, x1, y1, gap=None, h=15, c=(108, 98, 90), seed=1):
     """The fence of a ruin: posts lean or are missing."""
@@ -545,7 +550,7 @@ def builders_yard_ruin(sc):
     cells(sc, 26, 26, 128, 88, 6, 3, lambda i, j: 32 if i < 3 else (32, 16, 16)[i - 3] if j < 2 else (16, 16, 0)[i - 3], w, rnd, floor=16)
     rubble(sc, 100, 66, 136, 100, 12, rnd, 8, (w, WORN['concrete']))
     for x2, y2, h, r, c2 in ((44, 130, 24, 28, (132, 122, 94)), (94, 136, 20, 24, (114, 112, 100)), (46, 178, 18, 22, (122, 104, 82))):
-        sc.cone(x2, y2, 0, h, r, c2, n=12)
+        sc.cone(x2, y2, 0, h, r, of(c2, 'dirt'), n=12)
     c = (146, 118, 72)
     x, y = (180, 48)
     for a in (-5, 5):

@@ -33,9 +33,14 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
     private val fires = mutableListOf<Raw>()
     private val lamps = mutableListOf<Raw>()
     private val people = mutableListOf<Raw>()
+    private val guards = mutableListOf<Raw>()
+
+    /** Files of `assets-raw/base` this stage needs, without their ending. */
+    val pictures = sortedSetOf<String>()
 
     private fun sprite(region: String, index: Int, x: Double, y: Double, depth: Double = x + y, z: Double = 0.0, scale: Double = 1.0, wall: Boolean = atWall) {
         sprites += Raw(obj("region" to region, "index" to index, "x" to x, "y" to y, "z" to z, "depth" to depth, "scale" to scale, "wall" to wall))
+        if (':' !in region) pictures += "${region}_$index"
     }
 
     /** While true everything belongs to the wall, a fortress brings its own instead (E-137). */
@@ -53,10 +58,15 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
         people += Raw(obj("unit" to unit, "path" to listOf(x, y), "dir" to dir, "depth" to depth, "z" to z, "wall" to atWall))
     }
 
-    private fun walking(unit: String, path: List<P>, speed: Double, side: Double, oneWay: Boolean = false) {
-        people += Raw(
-            obj("unit" to unit, "path" to path.flatMap { listOf(it.x, it.y) }, "speed" to speed, "side" to side, "offset" to r.nextDouble() * 60, "oneWay" to oneWay),
-        )
+    private fun walking(unit: String, path: List<P>, speed: Double, side: Double, oneWay: Boolean = false, offset: Double = r.nextDouble() * 60) {
+        people += Raw(obj("unit" to unit, "path" to path.flatMap { listOf(it.x, it.y) }, "speed" to speed, "side" to side, "offset" to offset, "oneWay" to oneWay))
+    }
+
+    /** Somebody who watches from a tower with its middle at ([px], [py]). Behind a window he is not [seen]. */
+    private fun guard(px: Double, py: Double, x: Double, y: Double, z: Double, depth: Double, seen: Boolean) {
+        val (cx, cy) = layout.wall.sumOf { it.x } / layout.wall.size to layout.wall.sumOf { it.y } / layout.wall.size
+        val out = if (px < cx) (if (py < cy) "nw" else "sw") else if (py < cy) "ne" else "se"
+        guards += Raw(obj("x" to x, "y" to y, "z" to z, "depth" to depth, "dir" to out, "seen" to seen))
     }
 
     fun json(): String {
@@ -68,7 +78,16 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
         props()
         trees()
         people()
-        return obj("hq" to stage.hq, "sprites" to sprites, "lights" to lights, "fires" to fires, "lamps" to lamps, "people" to people)
+        if (n > 1) pictures += "leaf-${gateName}_0"
+        return obj("hq" to stage.hq, "sprites" to sprites, "lights" to lights, "fires" to fires, "lamps" to lamps, "people" to people, "guards" to guards, "gate" to gateName)
+    }
+
+    /** Which leaves the gate has, see `GateSprite` in the client. The first camp has none yet. */
+    private val gateName = when {
+        n == 1 -> ""
+        n <= 3 -> "scrap"
+        stage.fort != null -> "fort$n"
+        else -> "concrete"
     }
 
     private fun wall() = layout.wall.forEachIndexed { i, a ->
@@ -124,18 +143,21 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
                     val left = layout.wall.indices.any { j -> layout.wall[j].let { p -> layout.wall[(j + 1) % layout.wall.size].let { q -> p.x == q.x && p.x == px && min(p.y, q.y) == py } } }
                     val right = layout.wall.indices.any { j -> layout.wall[j].let { p -> layout.wall[(j + 1) % layout.wall.size].let { q -> p.y == q.y && p.y == py && min(p.x, q.x) == px } } }
                     sprite("tower-fort$n", (if (left) 1 else 0) + (if (right) 2 else 0), x, y, depth = x + y + 0.2, wall = true)
+                    // At the front corner of the roof, 13 units above the wall of the tower.
+                    guard(px, py, x + 0.4, y + 0.4, (f.tower + 13) * RISE, depth = x + y + 0.21, seen = true)
                     light(x, y, f.tower, 230.0, "lamp")
                     lamp(x + 0.6, y + 0.6, f.tower + 4)
                 }
                 3 -> {
                     sprite("tower-concrete", 0, x, y, depth = x + y + 0.2, wall = true)
-                    standing("soldier", x, y, if (px < cx) "sw" else "se", depth = x + y + 0.21, z = 91.0)
+                    guard(px, py, x - 0.2, y - 0.2, 90 * RISE, depth = x + y + 0.21, seen = true)
                     sprite("tower-concrete-front", 0, x, y, depth = x + y + 0.22, wall = true)
                     light(x, y, 98.0, 210.0, "lamp")
                     lamp(x + 0.52, y + 0.52, 108.0)
                 }
                 else -> {
                     sprite("house:watchtower", 1, x, y)
+                    guard(px, py, x + 0.1, y + 0.1, 84.0, depth = x + y + 0.01, seen = false)
                     light(x, y, 88.0, 200.0, "lamp")
                 }
             }
@@ -144,6 +166,9 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
 
     private fun near(x: Double, y: Double, distance: Double) =
         layout.plots.any { it.hq <= stage.lastHq && hypot(it.x + 1 - x, it.y + 1 - y) < distance }
+
+    /** Later a house stands in its place. */
+    private val campfire = n <= 4
 
     private val homes = when {
         stage.home == 0 -> emptyList()
@@ -157,7 +182,7 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
     private fun props() {
         layout.props.forEach { p ->
             val from = mapOf("watertank" to 2, "jeep" to 3, "lamp" to 4)[p.type] ?: if (p.type.startsWith("container")) 3 else 1
-            if (n < from || p.type == "pad" || p.type == "tent" && stage.home > 0 || p.type == "fire" && n > 4) return@forEach
+            if (n < from || p.type == "pad" || p.type == "tent" && stage.home > 0 || p.type == "fire" && campfire.not()) return@forEach
             if ((p.type == "crates" || p.type == "logs") && near(p.x, p.y, 2.6).not()) return@forEach
             prop(p)
         }
@@ -178,7 +203,7 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
             }
             "barrel" -> {
                 sprite("barrel", 0, x, y)
-                fires += Raw(obj("x" to x, "y" to y, "z" to 19.0, "scale" to 0.8))
+                fires += Raw(obj("x" to x, "y" to y, "z" to 17.0, "scale" to 1.0))
                 light(x, y, 20.0, 170.0, "fire")
             }
             "lamp" -> {
@@ -208,7 +233,7 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
             val x = 0.5 + r.nextDouble() * 18
             val y = 0.5 + r.nextDouble() * 19
             if (planted.size >= stage.wild || distance(layout.wall, x, y) > -0.8 || free(x, y, 0.35).not()) return@repeat
-            if (roads.any { hypot(it.x - x, it.y - y) < 0.8 }) return@repeat
+            if (roads.any { hypot(it.x - x, it.y - y) < 0.8 } || toWay(layout.patrol, x, y) < 0.7) return@repeat
             if ((planted + layout.trees).any { hypot(it.x - x, it.y - y) < 0.55 }) return@repeat
             planted += P(x, y)
             val name = listOf("pine", "pine", "pine", "pine", "tree", "tree", "tree", "bush", "rock").random(r)
@@ -219,24 +244,86 @@ class BaseStageData(private val layout: BaseLayout, private val stage: Stage) {
         }
     }
 
+    /** The jeep comes out of the fog, turns in front of the headquarters without stopping and leaves again. */
+    private val jeepWay = run {
+        val m = layout.turn
+        val way = curve(layout.paths[0].points, 8).filter { it.y > m.y + layout.turnRadius + 0.9 }
+        way + (0..18).map { val a = PI / 2 - 2 * PI * it / 18; P(m.x + cos(a) * layout.turnRadius, m.y + sin(a) * layout.turnRadius) } + way.reversed()
+    }
+
+    /** Where people may walk: inside the wall, not in front of the gate and never where the jeep drives. */
+    private fun walkable(p: P): Boolean {
+        val gate = p.x > layout.gateFrom - 0.4 && p.x < layout.gateTo + 0.4 && p.y > layout.gateY - 2.2
+        val turning = hypot(p.x - layout.turn.x, p.y - layout.turn.y) < layout.turnRadius + 0.24 + 0.45
+        return distance(layout.wall, p.x, p.y) < -0.6 && gate.not() && (n < 2 || toWay(layout.patrol, p.x, p.y) > 0.5) && (n < JEEP_FROM || turning.not() && toWay(layout.paths[0].points, p.x, p.y) > 0.7)
+    }
+
     private fun people() {
-        (layout.walkers + layout.walkers).take(stage.walkers).forEach { (unit, path) ->
-            val p = curve(layout.paths[path].points, 6).filter { distance(layout.wall, it.x, it.y) < -0.6 }
-            if (p.size > 1) walking(unit, p, speed = 0.42 + r.nextDouble() * 0.22, side = (r.nextDouble() - 0.5) * (if (path == 0) 0.8 else 0.24))
+        (layout.walkers + layout.walkers).take(stage.walkers).groupBy({ it.second }, { it.first }).toSortedMap().forEach { (path, units) ->
+            // Where several ways meet nobody stands and waits, so all of them end a little earlier.
+            val whole = curve(layout.paths[path].points, 6).filter(::walkable)
+            val p = whole.filter { whole.size > 1 && distance(it, whole.first()) > 0.4 && distance(it, whole.last()) > 0.4 }
+            if (p.size < 2) return@forEach
+            // All of one way are equally fast and set out one after the other. Whoever comes back walks on the other side, so nobody ever walks into somebody else.
+            val speed = if (units.first() == "soldier") 0.22 else 0.29 + r.nextDouble() * 0.04
+            val round = 2 * (p.windowed(2).sumOf { (a, b) -> distance(a, b) } / speed + PAUSE)
+            val first = r.nextDouble() * round
+            units.forEachIndexed { i, unit -> walking(unit, p, speed, side = 0.13, offset = first + round * i / units.size) }
         }
-        layout.standing.forEach { standing(it.unit, it.x, it.y, it.dir) }
-        if (n >= 3) walking("jeep", curve(layout.paths[0].points, 8).reversed().dropLast(3), speed = 0.95, side = 0.24, oneWay = true)
-        var zombies = 0
-        repeat(600) {
+        // The settlers stand around the fire, without it they have no business there.
+        layout.standing.filter { campfire || it.unit.startsWith("settler").not() }.forEach { standing(it.unit, it.x, it.y, it.dir) }
+        if (n >= JEEP_FROM) walking("jeep", jeepWay, speed = 0.8, side = LANE, oneWay = true)
+        if (n >= 2) patrol()
+        strays()
+    }
+
+    /** Two soldiers, one always a step behind the other: his way is the same, only a little earlier. On the way back he is the first. */
+    private fun patrol() {
+        val way = layout.patrol
+        val (first, last) = way.first() to way.last()
+        fun cut(a: P, b: P) = distance(a, b).let { P(a.x + (b.x - a.x) * STEP / it, a.y + (b.y - a.y) * STEP / it) }
+        walking("soldier", listOf(cut(first, way[1])) + way.drop(1), speed = 0.24, side = 0.15, offset = 20.0)
+        walking("soldier", way.dropLast(1) + cut(last, way[way.size - 2]), speed = 0.24, side = 0.15, offset = 20.0)
+    }
+
+    /** Zombies come out of the fog towards the wall, look around there and go away again. */
+    private fun strays() {
+        val things = outside(layout, stage, BaseGround.RUINS.size)
+        val taken = mutableListOf<List<P>>()
+        repeat(4_000) {
+            if (taken.size >= STRAYS) return@repeat
             val x = -5 + r.nextDouble() * 30
             val y = -5 + r.nextDouble() * 31
-            if (zombies >= 15 || distance(layout.wall, x, y) !in 1.1..3.2) return@repeat
+            if (distance(layout.wall, x, y) !in 2.8..4.2) return@repeat
             val a = r.nextDouble() * 2 * PI
-            val to = P(x + cos(a) * 1.6, y + sin(a) * 1.6)
-            if (distance(layout.wall, to.x, to.y) < 0.8 || abs(x - layout.gateCenter) < 1.5 && y > layout.gateY) return@repeat
-            zombies++
-            walking("zombie", listOf(P(x, y), to), speed = 0.13 + r.nextDouble() * 0.1, side = 0.0)
+            val b = a + (r.nextDouble() - 0.5) * 1.4
+            val middle = P(x + cos(a) * 1.3, y + sin(a) * 1.3)
+            val way = listOf(P(x, y), middle, P(middle.x + cos(b) * 1.2, middle.y + sin(b) * 1.2))
+            if (distance(layout.wall, way[2].x, way[2].y) !in 1.2..2.0 || distance(layout.wall, middle.x, middle.y) < 1.2) return@repeat
+            val dense = curve(way, 6)
+            val free = dense.all { p -> things.all { hypot(it.x - p.x, it.y - p.y) > it.radius + 0.2 } && toWay(layout.patrol, p.x, p.y) > 1.0 && (p.y < layout.gateY || abs(p.x - layout.gateCenter) > 1.6) }
+            if (free.not() || taken.any { o -> o.any { q -> dense.any { hypot(q.x - it.x, q.y - it.y) < 0.6 } } }) return@repeat
+            taken += dense
+            walking("zombie", way, speed = 0.13 + r.nextDouble() * 0.06, side = 0.0)
         }
+        require(taken.size == STRAYS) { "Stufe $n: nur ${taken.size} streunende Zombies finden einen Weg" }
+    }
+
+    private companion object {
+        const val STRAYS = 15
+
+        /** First stage with a jeep, and how far it keeps to the right, in tiles from the middle of the road. */
+        const val JEEP_FROM = 3
+        const val LANE = 0.24
+
+        /** Distance of the two soldiers who look around outside. */
+        const val STEP = 0.42
+
+        /** So long somebody stands at the end of his way, as `Walker` in the client. */
+        const val PAUSE = 4.0
+
+        /** Units on the screen for one unit of height. */
+        const val RISE = 0.866
     }
 }
 

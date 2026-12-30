@@ -58,6 +58,15 @@ fun MapData.gatherBonus(rules: Rules, field: MapObjectDto, mine: Long?): Double 
 /** How long the maps show a battle that is already decided. */
 const val BATTLE_SHOW_MS = 4_000L
 
+/** So long something is left of it on the map after that: first the fallen, then only smoke. */
+const val AFTERMATH_MS = 60_000L
+
+/** The time of the server is an estimate and may step back a little. A battle that begins later than this belongs to a clock that was wrong. */
+private const val AHEAD_MS = 10_000L
+
+/** More of them are not kept, the oldest ones go first. */
+const val MAX_BATTLEFIELDS = 12
+
 /** A battle to show on the map until [until] (server time). */
 data class BattleFlash(val event: WsEvent.Battle, val from: Long, val until: Long)
 
@@ -127,4 +136,7 @@ fun mergeChat(existing: List<ChatMessageDto>, incoming: List<ChatMessageDto>, ke
     (existing.associateBy { it.id } + incoming.associateBy { it.id }).values.sortedBy { it.id }.takeLast(keep)
 
 /** Battles that are still shown. Older ones stay in the list until the next one begins. */
-fun GameState.runningBattles(now: Long): List<BattleFlash> = battles.filter { now < it.until }
+fun GameState.runningBattles(now: Long): List<BattleFlash> = battles.filter { now < it.until && it.from - now < AHEAD_MS }
+
+/** Running battles and places where something of one is still to be seen. */
+fun List<BattleFlash>.lasting(now: Long): List<BattleFlash> = filter { now < it.until + AFTERMATH_MS && it.from - now < AHEAD_MS }.takeLast(MAX_BATTLEFIELDS)

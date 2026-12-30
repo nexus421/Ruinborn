@@ -27,6 +27,13 @@ class DisplaySettings(private val store: KeyValueStore) {
             store.put("saver", v.toString())
         }
 
+    /** Stains and the fallen stay on the ground for a while after a fight. */
+    var dead: Boolean = store.get("dead") != "false"
+        set(v) {
+            field = v
+            store.put("dead", v.toString())
+        }
+
     /** 0 = day, 1 = night, at [hour] of the day on this device. */
     fun night(hour: Float): Float = when (light) {
         LightMode.DAY -> 0f

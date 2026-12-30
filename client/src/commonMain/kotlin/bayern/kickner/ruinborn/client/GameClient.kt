@@ -10,6 +10,7 @@ import bayern.kickner.ruinborn.client.state.BattleFlash
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.GameStore
 import bayern.kickner.ruinborn.client.state.MapData
+import bayern.kickner.ruinborn.client.state.lasting
 import bayern.kickner.ruinborn.client.state.latestChat
 import bayern.kickner.ruinborn.client.state.mergeChat
 import bayern.kickner.ruinborn.shared.Log
@@ -354,7 +355,7 @@ class GameClient(
             is WsEvent.Incoming -> refreshState()
             is WsEvent.Battle -> {
                 val now = api.serverTime.now()
-                onUi { store.update { it.copy(battles = it.battles.filter { b -> now < b.until } + BattleFlash(e, now, now + BATTLE_SHOW_MS)) } }
+                onUi { store.update { it.copy(battles = (it.battles + BattleFlash(e, now, now + BATTLE_SHOW_MS)).lasting(now)) } }
             }
             WsEvent.AllianceChanged -> onUi { store.update { it.copy(allianceVersion = it.allianceVersion + 1) } }
             is WsEvent.Notice -> onUi { store.update { it.copy(notices = (it.notices + e.text).takeLast(5)) } }

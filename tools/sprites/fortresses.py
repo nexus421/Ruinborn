@@ -1,13 +1,14 @@
 """The eight fortresses (E-137): each one is a design of its own, from corrugated iron to nuclear fusion. Two tiles wide."""
 import math
 import random
-import iso3d
-from iso3d import Rx, Ry, Rz, S, Scene, T, shade
+from iso3d import Rx, Ry, Rz, S, Scene, T, of, shade
+from base_shapes import coil
 from models import P, barrel, crate, flag, sandbags, t
 from parts import (BLUE_GLASS, GRAPHITE, LIT, PANEL, STAINLESS, container, control_tower, masonry, ribs, round_tank, steam, vary, wind_turbine,
     window)
 
-def crenels(sc, x0, y0, x1, y1, z, col, h=7, w=7, gap=6, inset=0):
+def crenels(sc, x0, y0, x1, y1, z, col, h=7, w=7, gap=6, inset=0, front=False):
+    """[front]: only the two sides one sees from outside, whoever stands behind them is drawn in between."""
 
     def run(ax, ay, bx, by, dx, dy):
         L = math.hypot(bx - ax, by - ay)
@@ -16,8 +17,9 @@ def crenels(sc, x0, y0, x1, y1, z, col, h=7, w=7, gap=6, inset=0):
         for i in range(n):
             px, py = (ax + (bx - ax) * (i * st) / L, ay + (by - ay) * (i * st) / L)
             sc.box(px, py, z, px + (w if dx else 4), py + (w if dy else 4), z + h, col, top=shade(col, 1.15))
-    run(x0, y0, x1, y0, 1, 0)
-    run(x0, y0, x0, y1, 0, 1)
+    if not front:
+        run(x0, y0, x1, y0, 1, 0)
+        run(x0, y0, x0, y1, 0, 1)
     run(x0, y1 - 4, x1, y1 - 4, 1, 0)
     run(x1 - 4, y0, x1 - 4, y1, 0, 1)
 
@@ -65,10 +67,10 @@ def back_first():
     a, b = (NEAR, FAR)
     return [(a, a, b, a, 'x'), (a, a, a, b, 'y'), (a, b, b, b, 'x'), (b, a, b, 0.78, 'y'), (b, 1.22, b, b, 'y')]
 
-ZINC = (158, 163, 166)
-RUST = (140, 92, 64)
-BLUE = (98, 113, 122)
-GRAY = (122, 120, 108)
+ZINC = of((154, 159, 162), 'sheet', 3.6)
+RUST = of((140, 92, 64), 'sheet', 3.6)
+BLUE = of((98, 113, 122), 'sheet', 3.6)
+GRAY = of((122, 120, 108), 'sheet', 3.6)
 
 def tin_wall(sc, rnd):
     for x0, y0, x1, y1, d in back_first():
@@ -128,9 +130,9 @@ def tin(f=0, n=1):
         tin_hq(sc, f, n)
     return sc
 
-STONE = (150, 146, 137)
-SLATE = (74, 80, 92)
-WOOD = (104, 76, 52)
+STONE = of((156, 149, 136), 'masonry', 11, 6)
+SLATE = of((78, 83, 93), 'tiles')
+WOOD = of((108, 80, 56), 'wood')
 
 def castle_wall(sc, rnd):
     for x0, y0, x1, y1, d in back_first():
@@ -189,10 +191,10 @@ def castle(f=0, n=1):
         castle_hq(sc, f, n)
     return sc
 
-BRICK = (146, 94, 74)
-LEDGE = (198, 188, 166)
-GRASS = (106, 122, 70)
-TILES = (150, 88, 64)
+BRICK = of((146, 94, 74), 'masonry', 6, 2.6)
+LEDGE = of((190, 180, 160), 'concrete')
+GRASS = of((104, 118, 66), 'grass')
+TILES = of((146, 86, 62), 'tiles', 4, 4, 1)
 
 def rampart(sc, pts, h, inset, col, top, ledge=LEDGE, z0=0):
     cx = sum((p[0] for p in pts)) / len(pts)
@@ -267,9 +269,9 @@ def chimney(sc, x, y, r, h, c, rim=None, seed=5, k=1.0):
     sc.prism(x, y, h, h + 0.6, r * 0.5, (30, 28, 30), n=14)
     steam(sc, x, y, h + 6, k, seed, 7, (150, 148, 146))
 
-CONCRETE = (186, 184, 176)
-SHEET = (126, 138, 146)
-STRIPE = (176, 66, 54)
+CONCRETE = of((180, 177, 168), 'concrete')
+SHEET = of((126, 138, 146), 'sheet', 3.6)
+STRIPE = of((160, 64, 52), 'paint')
 
 def cooling_tower(sc, x, y, r, h, seed):
     n = 26
@@ -334,11 +336,13 @@ def concrete_wall(sc, h, col, rnd, head=None):
                 sc.box(xb - 1, ya + u - 1.2, 0, xb + 2, ya + u + 1.2, h + 2, shade(col, 0.84))
         if head:
 
-            def fn(dr, to, xa=xa, ya=ya, xb=xb, yb=yb, d=d, L=L):
-                k = iso3d.SS * iso3d.K
-                for i in range(int(L / 5)):
-                    px, py = to((xa + i * 5 + 2, (ya + yb) / 2, h + 5) if d == 'x' else ((xa + xb) / 2, ya + i * 5 + 2, h + 5))
-                    dr.ellipse((px - 3.4 * k, py - 4 * k, px + 3.4 * k, py + 4 * k), outline=(150, 156, 160, 230), width=max(1, int(0.7 * k)))
+            def fn(xa=xa, ya=ya, xb=xb, yb=yb, d=d, L=L):
+                if d == 'x':
+                    with sc.push(T(0, (ya + yb) / 2, 0)):
+                        coil(sc, True, xa / t(1), (xa + L) / t(1), h + 4, 3.4, 5)
+                else:
+                    with sc.push(T((xa + xb) / 2, 0, 0)):
+                        coil(sc, False, ya / t(1), (ya + L) / t(1), h + 4, 3.4, 5)
             head.append(fn)
 
 def flood_light(sc, x, y, h, col):
@@ -363,7 +367,7 @@ def power_plant(f=0, n=1):
         power_hq(sc, f, n)
     for i, fn in enumerate(late):
         if i >= 2:
-            sc.overlay(fn)
+            fn()
     return sc
 
 def slope(sc, x0, y0, x1, y1, z0, z1, ins, col, top=None):
@@ -392,11 +396,11 @@ def window_band(sc, side, pos, a0, a1, z0, z1, c, n=0, off=0.6, lit=False, bars=
         a = a0 + (a1 - a0) * i / n
         f(pos, a - 0.5, a + 0.5, z0, z1, bars, off=off + 0.3)
 
-FACADE = (126, 104, 84)
-SHINGLES = (92, 70, 56)
-PLASTER = (158, 144, 120)
-SANDSTONE = (150, 134, 112)
-FRAME = (84, 62, 46)
+FACADE = of((136, 106, 84), 'masonry', 7, 3.2)
+SHINGLES = of((100, 74, 58), 'tiles', 3.6, 3.6, 1)
+PLASTER = of((160, 146, 122), 'plaster')
+SANDSTONE = of((156, 140, 117), 'masonry', 16, 9)
+FRAME = of((86, 64, 48), 'wood')
 
 def citadel_hq(sc, f=0, n=1):
     """Half-timbered barracks around a brick tower."""
@@ -433,9 +437,9 @@ def citadel(f=0, n=1):
         citadel_hq(sc, f, n)
     return sc
 
-CLINKER = (134, 82, 64)
-RED_STEEL = (112, 64, 52)
-DARK_STEEL = (66, 70, 76)
+CLINKER = of((134, 82, 64), 'masonry', 5.6, 2.4)
+RED_STEEL = of((114, 66, 53), 'paint')
+DARK_STEEL = of((70, 74, 79), 'metal')
 
 def grid(sc, side, pos, a0, a1, z0, z1, n, m):
     f = sc.decal_x if side == 'x' else sc.decal_y
@@ -682,7 +686,7 @@ def research_center(f=0, n=1):
         research_hq(sc, f, n)
     return sc
 
-ARMOR = (188, 194, 198)
+ARMOR = of((182, 187, 190), 'panel', 18, 11)
 COLD_LIGHT = (214, 236, 244)
 
 def wedge_wall(sc, h=28, col=ARMOR):

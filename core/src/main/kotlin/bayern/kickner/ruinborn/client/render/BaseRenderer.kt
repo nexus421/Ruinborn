@@ -3,37 +3,49 @@ package bayern.kickner.ruinborn.client.render
 import bayern.kickner.ruinborn.client.Assets
 import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.DecoSprite
+import bayern.kickner.ruinborn.client.render.gfx.Dir
 import bayern.kickner.ruinborn.client.render.gfx.FortressSprite
 import bayern.kickner.ruinborn.client.render.gfx.FxSprite
+import bayern.kickner.ruinborn.client.render.gfx.GateSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
+import bayern.kickner.ruinborn.client.render.gfx.Look
+import bayern.kickner.ruinborn.client.render.gfx.Mark
+import bayern.kickner.ruinborn.client.render.gfx.MarkKind
 import bayern.kickner.ruinborn.client.render.gfx.SpriteDef
 import bayern.kickner.ruinborn.client.render.gfx.UnitAction
 import bayern.kickner.ruinborn.client.render.gfx.UnitSprite
 import bayern.kickner.ruinborn.client.render.gfx.drawAt
 import bayern.kickner.ruinborn.client.render.gfx.drawCentered
+import bayern.kickner.ruinborn.client.render.gfx.drawFigure
+import bayern.kickner.ruinborn.client.render.gfx.drawPuff
 import bayern.kickner.ruinborn.client.render.gfx.drawStrip
-import bayern.kickner.ruinborn.client.render.gfx.drawUnit
 import bayern.kickner.ruinborn.client.render.gfx.fillGround
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.LevelBadges
 import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.tr
+import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Cosmetic
 import bayern.kickner.ruinborn.shared.model.Plot
+import bayern.kickner.ruinborn.shared.model.UnitType
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.graphics.GL20
 import com.badlogic.gdx.graphics.OrthographicCamera
 import com.badlogic.gdx.graphics.g2d.Batch
 import com.badlogic.gdx.graphics.g2d.TextureAtlas
+import com.badlogic.gdx.graphics.g2d.TextureAtlas.AtlasRegion
+import com.badlogic.gdx.math.MathUtils
 import com.badlogic.gdx.utils.Disposable
-import kotlinx.serialization.json.Json
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
+import kotlinx.serialization.json.Json
 
 /** How the base is shown at the moment. */
 class BaseLook(
@@ -44,8 +56,12 @@ class BaseLook(
     /** The design of the base, `null` for the standard one. */
     val skin: Cosmetic? = null,
     val badges: LevelBadges = LevelBadges.NUMBER,
-    /** Fog and people, off in the saver mode. */
+    /** Fog, smoke and people, off in the saver mode. */
     val lively: Boolean = true,
+    /** Stains and the dead stay for a while (setting "Blut und Tote"). */
+    val dead: Boolean = true,
+    /** Own marches: whoever sets out or comes home goes through the gate. */
+    val marches: List<MarchDto> = emptyList(),
     val selected: Plot? = null,
     /** Someone is fighting at the gate right now. */
     val battle: Boolean = false,
@@ -66,9 +82,10 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     private val glow = sprites.shape("glow").keyFrames[0]
     private val white = sprites.white
     private val disc = sprites.shape("disc").keyFrames[0]
-    private val flame = sprites.shape("flame", FLAMES)
+    private val stains = sprites.shape("stain", Battlefield.STAINS)
+    private val puffs = sprites.anim(FxSprite.PUFF.def).keyFrames
     private val light = LightMap(glow, white)
-    private val atlas = TextureAtlas(Gdx.files.internal("base/base.atlas"))
+    private val convoy = Convoy(layout.marches, layout.gate.y)
     private var stage: Stage? = null
 
     /** Anything that is drawn sorted from back to front. It stays within [reach] units around (sx, sy). */
@@ -84,36 +101,79 @@ class BaseRenderer(private val assets: Assets) : Disposable {
 
     private fun SpriteDef.reach(size: Float = 1f) = maxOf(width, height) * size / scale
 
-    /** One of the eight looks of the base with everything that never changes. */
-    private inner class Stage(val number: Int) {
+    /** One of the eight looks of the base with everything that never changes. Its walls are on a page of their own. */
+    private inner class Stage(val number: Int) : Disposable {
         val data: BaseStage = json.decodeFromString(BaseStage.serializer(), Gdx.files.internal("base/stage-$number.json").readString("UTF-8"))
-        val fixed: List<Item> = data.sprites.map(::item).sortedBy { it.depth }
-        val withoutWall: List<Item> = data.sprites.filterNot { it.wall }.map(::item).sortedBy { it.depth }
-        val people: List<Person> = data.people.map { Person(it) }
+        private val atlas = page("walls-$number.png")
+        val fixed: List<Item> = data.sprites.map { item(it, atlas) }.sortedBy { it.depth }
+        val withoutWall: List<Item> = data.sprites.filterNot { it.wall }.map { item(it, atlas) }.sortedBy { it.depth }
+        private val strays = data.people.filter { it.unit == UnitSprite.ZOMBIE.key }
+        val people: List<Person> = (data.people - strays.toSet()).map { Person(it) }
         val fires: List<Item> = data.fires.map { Fire(it) }
+        val outside = Surroundings(data.guards.map { g -> Post(g.x, g.y, g.z, Yaw.of(Dir.entries.first { it.key == g.dir }), g.depth, g.seen) }, strays)
+        val door: List<Item> = GateSprite.entries.firstOrNull { it.key == data.gate }?.let { leaves(GateDoor(region(atlas, "leaf-${it.key}", 0), it, layout.gate, SHAPE_PX)) } ?: emptyList()
+
+        /** Guards of a fortress see the same zombies from other places. */
+        fun seenFrom(posts: List<Post>) = Surroundings(posts, strays)
+
+        override fun dispose() = atlas.dispose()
+    }
+
+    /** Only one page of `base.atlas`: the list knows the walls of all stages, but nobody needs more than one at a time. */
+    private fun page(name: String): TextureAtlas = TextureAtlas(
+        TextureAtlas.TextureAtlasData(Gdx.files.internal("base/base.atlas"), Gdx.files.internal("base"), false).apply {
+            pages.filter { it.textureFile.name() != name }.forEach { pages.removeValue(it, true) }
+            regions.filter { it.page !== pages.first() }.forEach { regions.removeValue(it, true) }
+        },
+    )
+
+    private fun region(atlas: TextureAtlas, name: String, index: Int) = checkNotNull(atlas.findRegion(name, index)) { "$name $index fehlt" }
+
+    /** Guards and the zombies that stray around outside. */
+    private inner class Surroundings(posts: List<Post>, strays: List<StagePerson>) {
+        val watch = Watch(posts, strays)
+        val guards = posts.mapIndexed { i, p -> GuardOnPost(i, p, watch) }
+        private val zombies = strays.map { StrayZombie() }
+
+        /** The zombies that are there at the moment. */
+        fun zombies(time: Float): List<StrayZombie> = watch.strays(time).mapIndexed { i, z -> zombies[i].apply { show(z) } }
     }
 
     /** Walls, towers and gate of the design that is worn. Loaded when somebody first puts it on, only one at a time. */
     private inner class Fortress(val look: FortressSprite) {
         val atlas = TextureAtlas(Gdx.files.internal("building/${look.key}.atlas"))
         private val plan = json.decodeFromString(FortressPlan.serializer(), Gdx.files.internal("base/fortress.json").readString("UTF-8")).sprites
-        val pieces: List<Item> = plan.map { s ->
-            val region = checkNotNull(atlas.findRegion(s.region, s.index)) { "${look.key}: ${s.region} ${s.index} fehlt" }
-            val x = Iso.screenX(s.x, s.y)
-            val y = Iso.screenY(s.x, s.y)
-            object : Item(s.depth, x, y, maxOf(region.originalWidth, region.originalHeight) / look.hq.scale) {
-                override fun draw(batch: Batch, look: BaseLook) = batch.drawCentered(region, x, y, 1f / this@Fortress.look.hq.scale)
+        private fun piece(region: AtlasRegion, x: Float, y: Float, depth: Float) = Iso.screenX(x, y).let { sx ->
+            val sy = Iso.screenY(x, y)
+            object : Item(depth, sx, sy, maxOf(region.originalWidth, region.originalHeight) / look.hq.scale) {
+                override fun draw(batch: Batch, look: BaseLook) = batch.drawCentered(region, sx, sy, 1f / this@Fortress.look.hq.scale)
             }
         }
+        private val gate = plan.single { it.region == "gate" }
+        val pieces: List<Item> = plan.map { s -> piece(region(atlas, s.region, s.index), s.x, s.y, s.depth) } +
+            // What stands in front of the guards on the gate.
+            listOfNotNull(atlas.findRegion("crenels", 0)?.let { piece(it, gate.x, gate.y, gate.depth + 0.02f) })
         val towers = plan.filter { it.region == "tower" }
+
+        /** On the towers, and on both pillars of the gate. The tower at the back is too far away to see anybody on it. */
+        private val posts = towers.map { t ->
+            val right = t.x > layout.wall.map { it[0] }.average()
+            val front = t.y > layout.wall.map { it[1] }.average()
+            val out = Yaw.of(if (right) (if (front) Dir.SE else Dir.NE) else if (front) Dir.SW else Dir.NW)
+            Post(t.x + look.tower.x, t.y + look.tower.y, look.tower.z, out, t.depth + 0.005f, look.tower.seen && t.x + t.y > 1f)
+        } + listOfNotNull(look.pillar).flatMap { p -> listOf(-1f, 1f).map { side -> Post(gate.x + side * PILLAR + p.x, gate.y + p.y, p.z, Yaw.of(Dir.SW), gate.depth + 0.01f) } }
         private var mixedWith: Stage? = null
         private var mixed: List<Item> = emptyList()
+        var outside: Surroundings? = null
+            private set
+        val door = leaves(GateDoor(region(atlas, "leaf", 0), look.gate, layout.gate, look.hq.scale))
 
         /** Everything that stands still, from back to front. */
         fun with(stage: Stage): List<Item> {
             if (mixedWith !== stage) {
                 mixedWith = stage
                 mixed = (stage.withoutWall + pieces).sortedBy { it.depth }
+                outside = stage.seenFrom(posts)
             }
             return mixed
         }
@@ -130,7 +190,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         return fortress
     }
 
-    private fun item(s: StageSprite): Item {
+    private fun item(s: StageSprite, atlas: TextureAtlas): Item {
         val x = Iso.screenX(s.x, s.y)
         val y = Iso.screenY(s.x, s.y) + s.z
         val (prefix, name) = if (':' in s.region) s.region.split(":", limit = 2) else listOf("", s.region)
@@ -146,7 +206,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
                 }
             }
             else -> {
-                val region = checkNotNull(atlas.findRegion(name, s.index)) { "base.atlas: $name ${s.index} fehlt" }
+                val region = region(atlas, name, s.index)
                 object : Item(s.depth, x, y, maxOf(region.originalWidth, region.originalHeight) * s.scale / SHAPE_PX) {
                     override fun draw(batch: Batch, look: BaseLook) = batch.drawCentered(region, x, y, s.scale / SHAPE_PX)
                 }
@@ -158,12 +218,31 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         pictures.get("${def.region}.png")?.let { batch.drawStrip(it, def, x, y, time) }
     }
 
+    private fun figure(batch: Batch, unit: UnitSprite, frame: AtlasRegion, x: Float, y: Float, z: Float = 0f, fade: Float = 1f, turn: Float = 0f, gray: Float = 1f) {
+        if (fade < 1f || gray < 1f) batch.setColor(gray, gray, gray, fade)
+        batch.drawFigure(frame, unit, Iso.screenX(x, y), Iso.screenY(x, y) + z, turn = turn)
+        if (fade < 1f || gray < 1f) batch.color = Color.WHITE
+    }
+
+    /** Picture of somebody who walks, [step] = moment of his legs. */
+    private fun walking(unit: UnitSprite, yaw: Float, step: Float): AtlasRegion = sprites.anim(unit, UnitAction.WALK, yaw).keyFrames.let { it[(step * it.size).toInt().coerceIn(it.indices)] }
+
+    /** Somebody inside the wall, and the jeep. */
     private inner class Person(private val p: StagePerson) : Item(p.depth, Iso.screenX(p.path[0], p.path[1]), Iso.screenY(p.path[0], p.path[1]) + p.z, PERSON_REACH) {
         val unit = UnitSprite.entries.first { it.key == p.unit }
-        val onWall = p.wall
         val walker = Walker(p)
         val stands = p.path.size == 2
-        private val outside = unit == UnitSprite.ZOMBIE
+        private val seed = (p.path[0] * 31 + p.path[1] * 17).toInt()
+
+        /** Only the shooters at the range have something to do while others are trained. */
+        val practice: Practice? = if (unit == UnitSprite.SHOOTER && stands) Practice(p.path[0], p.path[1], walker.yaw) else null
+
+        /** What he does at the range now, null = nothing. */
+        fun shot(time: Float): PracticeShot? = practice?.takeIf { aim(it) != null }?.shot(time)
+
+        /** Whether this way leads through the gate. */
+        val passes = p.path.filterIndexed { i, _ -> i % 2 == 1 }.let { ys -> ys.min() < layout.gate.y && ys.max() > layout.gate.y }
+        val passer: Passer? get() = if (passes && walker.visible && abs(walker.x - gateX) < 1.6f) Passer(layout.gate.y - walker.y, p.speed, if (unit == UnitSprite.JEEP) JEEP_HALF else 0.1f) else null
 
         fun update(time: Float) {
             if (stands) return
@@ -175,52 +254,216 @@ class BaseRenderer(private val assets: Assets) : Disposable {
 
         override fun draw(batch: Batch, look: BaseLook) {
             if (walker.visible.not()) return
-            val action = when {
-                walker.moving.not() -> UnitAction.IDLE
-                unit == UnitSprite.JEEP -> UnitAction.DRIVE
-                else -> UnitAction.WALK
+            val t = look.time + p.offset + seed
+            when {
+                unit == UnitSprite.JEEP && walker.moving -> {
+                    if (look.lively) dust(batch, look.time)
+                    figure(batch, unit, sprites.anim(unit, UnitAction.DRIVE, walker.yaw).getKeyFrame(look.time), walker.x, walker.y, p.z)
+                }
+                walker.moving -> figure(batch, unit, walking(unit, walker.yaw, walker.step(unit.stride)), walker.x, walker.y, p.z)
+                practice != null && aim(practice) != null -> practice(batch, practice, practice.shot(look.time), sprites.anim(unit, UnitAction.ATTACK, walker.yaw).let { a -> if (look.lively && practice.shot(look.time).fires) a.getKeyFrame(practice.moment(look.time)) else a.keyFrames[0] }, look.lively)
+                unit == UnitSprite.JEEP -> figure(batch, unit, sprites.anim(unit, UnitAction.IDLE, walker.yaw).keyFrames[0], walker.x, walker.y, p.z)
+                else -> figure(batch, unit, sprites.anim(unit, UnitAction.IDLE, walker.yaw).getKeyFrame(t), walker.x, walker.y, p.z, turn = if (look.lively) Loiter.sway(seed, look.time) else 0f)
             }
-            if (outside) batch.setColor(0.52f, 0.55f, 0.55f, 1f)
-            batch.drawUnit(sprites, unit, action, walker.dir, walker.x, walker.y, look.time + p.offset, z = p.z)
-            if (outside) batch.color = Color.WHITE
+        }
+
+        /** Dust rises where he has hit. */
+        private fun practice(batch: Batch, practice: Practice, shot: PracticeShot, frame: AtlasRegion, lively: Boolean) {
+            val (tx, ty) = aim(practice) ?: return
+            if (lively && shot.dust > 0f) {
+                batch.setColor(0.80f, 0.74f, 0.64f, 0.55f * shot.dust)
+                batch.drawPuff(puffs[seed.mod(puffs.size)], tx + 1f, ty + 5f * (1f - shot.dust), 7f + 13f * (1f - shot.dust), seed * 40f)
+                batch.color = Color.WHITE
+            }
+            figure(batch, unit, frame, walker.x, walker.y, p.z)
+        }
+
+        private fun dust(batch: Batch, time: Float) {
+            val back = walker.yaw + 180f
+            smoke(batch, Smoke.DUST, seed, time, Iso.screenX(walker.x + Yaw.x(back) * JEEP_HALF, walker.y + Yaw.y(back) * JEEP_HALF), Iso.screenY(walker.x + Yaw.x(back) * JEEP_HALF, walker.y + Yaw.y(back) * JEEP_HALF), 1f, 0.92f, 0.82f)
+        }
+    }
+
+    /** The target of a shooter on the screen while shooters are trained, null = he has nothing to shoot at. */
+    private fun aim(p: Practice): Pair<Float, Float>? {
+        val range = range?.takeIf { UnitType.SHOOTER in training } ?: return null
+        return p.target(range.own?.marks ?: return null, range.s.place)?.let { p.targetX(it, range.s.place) to p.targetY(it, range.s.place) }
+    }
+
+    /** A guard on a tower. Behind a window nobody sees him. */
+    private inner class GuardOnPost(private val i: Int, val post: Post, private val watch: Watch) : Item(post.depth, Iso.screenX(post.x, post.y), Iso.screenY(post.x, post.y) + post.z, PERSON_REACH) {
+        fun now(time: Float) = watch.guard(i, time)
+        fun watched(time: Float) = watch.light(i, time)
+
+        /** Only the towers have a searchlight, the guards on the gate have none. */
+        val searches = abs(post.x - gateX) > 2f || post.y < layout.gate.y - 2f
+
+        override fun draw(batch: Batch, look: BaseLook) {
+            if (post.seen.not()) return
+            val g = if (look.lively) now(look.time) else Guard(post.out, aiming = false, firing = false)
+            val frame = when {
+                g.firing -> sprites.anim(UnitSprite.SOLDIER, UnitAction.ATTACK, g.yaw).getKeyFrame(look.time)
+                g.aiming -> sprites.anim(UnitSprite.SOLDIER, UnitAction.ATTACK, g.yaw).keyFrames[0]
+                else -> sprites.anim(UnitSprite.SOLDIER, UnitAction.IDLE, g.yaw).getKeyFrame(look.time + i * 1.3f)
+            }
+            figure(batch, UnitSprite.SOLDIER, frame, post.x, post.y, post.z)
+        }
+
+        /** Place of his muzzle on the screen. */
+        fun muzzleX(g: Guard) = sx + (Yaw.x(g.yaw) - Yaw.y(g.yaw)) * 16f
+        fun muzzleY(g: Guard) = sy + (if (post.seen) 22f else 0f) - (Yaw.x(g.yaw) + Yaw.y(g.yaw)) * 8f
+    }
+
+    /** One of the zombies outside. It is as dark there as the ground. */
+    private inner class StrayZombie : Item(0f, 0f, 0f, PERSON_REACH) {
+        private var now: Stray? = null
+
+        fun show(z: Stray) {
+            now = z
+            depth = Iso.depth(z.x, z.y)
+            sx = Iso.screenX(z.x, z.y)
+            sy = Iso.screenY(z.x, z.y)
+        }
+
+        fun stain(batch: Batch) {
+            val z = now?.takeIf { it.action == UnitAction.DIE } ?: return
+            val size = 0.5f * (0.4f + 0.6f * smooth((z.time - 0.4f) / 2.5f))
+            batch.setColor(OUTSIDE, OUTSIDE, OUTSIDE, smooth((z.time - 0.4f) / 0.3f) * z.fade)
+            batch.drawCentered(stains.keyFrames[(z.x * 7 + z.y * 13).toInt().mod(Battlefield.STAINS)], Iso.screenX(z.x - Yaw.x(z.yaw) * 0.2f, z.y - Yaw.y(z.yaw) * 0.2f), Iso.screenY(z.x - Yaw.x(z.yaw) * 0.2f, z.y - Yaw.y(z.yaw) * 0.2f), size)
+            batch.color = Color.WHITE
+        }
+
+        override fun draw(batch: Batch, look: BaseLook) {
+            val z = now ?: return
+            val frame = when (z.action) {
+                UnitAction.WALK -> walking(UnitSprite.ZOMBIE, z.yaw, z.step)
+                UnitAction.DIE -> sprites.anim(UnitSprite.ZOMBIE, UnitAction.DIE, z.yaw).getKeyFrame(z.time)
+                else -> sprites.anim(UnitSprite.ZOMBIE, UnitAction.IDLE, z.yaw).getKeyFrame(z.time)
+            }
+            val fade = if (z.action == UnitAction.DIE && look.dead.not()) z.fade * (1f - smooth((z.time - 0.6f) / 0.4f)) else z.fade
+            if (fade > 0f) figure(batch, UnitSprite.ZOMBIE, frame, z.x, z.y, fade = fade, gray = OUTSIDE)
+        }
+    }
+
+    /** Somebody of an own march on the way through the gate. */
+    private inner class MarcherItem(private val m: Marcher) : Item(Iso.depth(m.x, m.y), Iso.screenX(m.x, m.y), Iso.screenY(m.x, m.y), PERSON_REACH) {
+        val passer = Passer(layout.gate.y - m.y, m.speed, if (m.unit == UnitSprite.JEEP) JEEP_HALF else 0.1f)
+
+        override fun draw(batch: Batch, look: BaseLook) {
+            val frame = if (m.unit == UnitSprite.JEEP) sprites.anim(m.unit, UnitAction.DRIVE, m.yaw).getKeyFrame(look.time) else walking(m.unit, m.yaw, m.walked / m.unit.stride % 1f)
+            // Outside it gets dark.
+            figure(batch, m.unit, frame, m.x, m.y, fade = m.fade, gray = 1f - (1f - OUTSIDE) * smooth((m.y - layout.gate.y - 0.5f) / 3f))
+        }
+    }
+
+    /**
+     * Both leaves of a gate. The left one lies behind everybody who comes through, the right one in front of them, and both behind the beam and the right
+     * pillar.
+     */
+    private fun leaves(door: GateDoor): List<Item> = listOf(true to 0.6f, false to 1f).map { (isLeft, d) -> isLeft to layout.gate.from + layout.gate.y + d }.map { (isLeft, d) ->
+        object : Item(d, Iso.screenX(gateX, layout.gate.y), Iso.screenY(gateX, layout.gate.y), 160f) {
+            override fun draw(batch: Batch, look: BaseLook) = door.draw(batch, white, isLeft, gateOpen)
+        }
+    }
+
+    /** Somebody who builds: hammers at the foot of a scaffold. */
+    private inner class Builder(private val place: Place) : Item(Iso.depth(place.x, place.y), Iso.screenX(place.x, place.y), Iso.screenY(place.x, place.y), PERSON_REACH) {
+        override fun draw(batch: Batch, look: BaseLook) {
+            val t = look.time + place.x * 3.7f
+            // After some strokes he rests for a moment.
+            val a = sprites.anim(UnitSprite.WORKER, if (t % 6.4f < 4.6f) UnitAction.WORK else UnitAction.IDLE, place.yaw)
+            figure(batch, UnitSprite.WORKER, a.getKeyFrame(t % 6.4f), place.x, place.y)
         }
     }
 
     private inner class Fire(private val f: StageFire) : Item(f.x + f.y + 0.02f, Iso.screenX(f.x, f.y), Iso.screenY(f.x, f.y) + f.z, 80f * f.scale) {
-        override fun draw(batch: Batch, look: BaseLook) =
-            batch.drawCentered(flame.getKeyFrame(look.time + f.x), Iso.screenX(f.x, f.y), Iso.screenY(f.x, f.y) + f.z, f.scale / SHAPE_PX)
+        override fun draw(batch: Batch, look: BaseLook) {
+            if (look.lively) smoke(batch, Smoke.THREAD, (f.x * 10).toInt(), look.time, sx, sy + 14f * f.scale, 0.8f * f.scale)
+            batch.drawAt(sprites, FxSprite.FIRE.def, sx, sy, look.time + f.x, f.scale * FIRE_SIZE)
+        }
+    }
+
+    /** A column of smoke over the point ([x], [y]) of the screen. [red], [green], [blue] tint it, [size] makes all of it larger. */
+    private fun smoke(batch: Batch, kind: Smoke, seed: Int, time: Float, x: Float, y: Float, size: Float, green: Float = 1f, blue: Float = 1f, gray: Float = kind.gray) {
+        Puffs.each(kind, seed, time) { dx, dy, puff, alpha, turn, picture ->
+            batch.setColor(gray, gray * green, gray * blue, alpha)
+            batch.drawPuff(puffs[picture], x + dx * size, y + dy * size, puff * size, turn)
+        }
+        batch.color = Color.WHITE
+    }
+
+    /** Whatever moves on a building: the cloth of its flags and the smoke of its chimneys. */
+    private fun marks(batch: Batch, marks: List<Mark>, x: Float, y: Float, look: BaseLook) = marks.forEachIndexed { i, m ->
+        val r = (m.color shr 16 and 255) / 255f
+        val g = (m.color shr 8 and 255) / 255f
+        val b = (m.color and 255) / 255f
+        when (m.kind) {
+            MarkKind.FLAG -> {
+                batch.setColor(r, g, b, 1f)
+                batch.drawAt(sprites, FxSprite.CLOTH.def, x + m.x, y + m.y, if (look.lively) look.time + i * 0.33f + (x * 0.01f).mod(1f) else 0f, m.size)
+                batch.color = Color.WHITE
+            }
+            MarkKind.SMOKE -> if (look.lively) smoke(batch, if (r > 0.8f) Smoke.STEAM else Smoke.CHIMNEY, (x + m.x).toInt(), look.time, x + m.x, y + m.y, m.size)
+            MarkKind.FIRE -> {
+                if (look.lively) smoke(batch, Smoke.THREAD, (x + m.x).toInt(), look.time, x + m.x, y + m.y + 8f, 0.45f)
+                batch.drawAt(sprites, FxSprite.FIRE.def, x + m.x, y + m.y, look.time + i, m.size * FIRE_SIZE)
+            }
+            MarkKind.ROTOR -> pictures.rotor(batch, x + m.x, y + m.y, m.size, if (look.lively) look.time else 0f)
+            MarkKind.TARGET -> Unit
+        }
     }
 
     /** Building of a plot, including the scaffold. */
     private inner class Building(val s: Spot) : Item(Iso.depth(s.place.cx, s.place.cy), Iso.screenX(s.place.cx, s.place.cy), Iso.screenY(s.place.cx, s.place.cy), BUILDING_REACH) {
         private val x = Iso.screenX(s.place.cx, s.place.cy)
         private val y = Iso.screenY(s.place.cx, s.place.cy)
-        private val def: SpriteDef = if (s.level > 0) SpriteMap.building(s.type!!).at(s.level) else BaseSprite.CONSTRUCTION.def
+        val own: Look? = if (s.level > 0) SpriteMap.building(s.type!!).look(s.level) else null
+        private val def: SpriteDef = own?.def ?: BaseSprite.CONSTRUCTION.def
         private val scaffold = if (s.place.size > 2) BaseSprite.SCAFFOLD_LARGE.def else BaseSprite.SCAFFOLD.def
+
+        /** Welding on the scaffold, and in the factory while vehicles are built. */
+        val sparks: Boolean get() = s.timer != null || s.type == BuildingType.FACTORY && UnitType.VEHICLE in training
 
         override fun draw(batch: Batch, look: BaseLook) {
             val worn = SpriteMap.fortress(look.skin)?.takeIf { s.type == BuildingType.HQ && s.level > 0 }
             strip(batch, worn?.hq ?: def, x, y, look.time)
             if (worn != null) {
                 batch.color = FLAG
-                batch.drawAt(sprites, DecoSprite.FLAG.def, x + worn.flagX, y + worn.flagY, look.time, FLAG_SIZE)
+                batch.drawAt(sprites, DecoSprite.FLAG.def, x + worn.flagX, y + worn.flagY, if (look.lively) look.time else 0f, FLAG_SIZE)
                 batch.color = Color.WHITE
             }
+            marks(batch, worn?.hqMarks ?: own?.marks ?: emptyList(), x, y, look)
             if (s.level > 0 && s.timer != null) strip(batch, scaffold, x, y, look.time)
         }
     }
 
+    private val gateX = (layout.gate.from + layout.gate.to) / 2
+
+    /** How far the gate is open in the picture that is being drawn. */
+    private var gateOpen = 0f
+    private var training: Set<UnitType> = emptySet()
+    private var builders: List<Builder> = emptyList()
     private var content: BaseContent? = null
     private var buildings: List<Building> = emptyList()
+
+    /** The shooting range if one can use it: not before it stands, and not while there is a scaffold in front of it. */
+    private var range: Building? = null
     private val moving = ArrayList<Item>()
 
     /** Changes the shown base. Cheap if it is the same one. */
     fun show(c: BaseContent) {
         if (c === content) return
         content = c
+        training = c.training
         buildings = c.spots.filter { it.type != null && it.type != BuildingType.WALL && (it.level > 0 || it.timer != null) }.map { Building(it) }
+        range = buildings.firstOrNull { it.s.type == BuildingType.RANGE && it.s.level > 0 && it.s.timer == null }
         val number = STAGES.count { c.hq >= it }.coerceAtLeast(1)
-        if (stage?.number != number) stage = Stage(number)
+        if (stage?.number != number) {
+            stage?.dispose()
+            stage = Stage(number)
+        }
+        val free = FreeGround(stage!!.data, layout.plots)
+        builders = c.spots.filter { it.timer != null && it.type != BuildingType.WALL }.flatMap { free.around(it.place, 2) }.map { Builder(it) }
     }
 
     /** Before the batch of the scene starts: paints the light. */
@@ -250,9 +493,31 @@ class BaseRenderer(private val assets: Assets) : Disposable {
                 val y = if (hq) b.s.place.cy else b.s.place.cy + 0.6f
                 val kind = if (b.s.type == BuildingType.STEEL_MILL) Glow.FIRE else Glow.WINDOW
                 light.spot(batch, kind, Iso.screenX(x, y), Iso.screenY(x, y) + if (hq) 40f else 10f, if (hq) 250f else 160f)
+                if (worn == null || hq.not()) b.own?.marks?.forEach { m ->
+                    if (m.kind == MarkKind.FIRE) light.spot(batch, Glow.FIRE, Iso.screenX(b.s.place.cx, b.s.place.cy) + m.x, Iso.screenY(b.s.place.cx, b.s.place.cy) + m.y, 120f, 0.88f + 0.12f * sin(look.time * 7.7f + m.x))
+                }
+            }
+            if (look.lively) batch.moving(look, st, worn)
+        }
+    }
+
+    /** Lights that move: the searchlights of the guards and the headlights of the jeep. */
+    private fun Batch.moving(look: BaseLook, st: Stage, worn: Fortress?) {
+        surroundings(st, worn).guards.forEachIndexed { i, g ->
+            val (x, y) = g.watched(look.time)
+            if (g.searches) light.spot(this, Glow.LAMP, Iso.screenX(x, y), Iso.screenY(x, y), SPOT + 4f * sin(look.time + i))
+        }
+        st.people.filter { it.unit == UnitSprite.JEEP && it.stands.not() && it.walker.visible }.forEach { j ->
+            val yaw = j.walker.yaw
+            for ((far, radius) in listOf(0.75f to 70f, 1.5f to 120f)) {
+                val x = j.walker.x + Yaw.x(yaw) * far
+                val y = j.walker.y + Yaw.y(yaw) * far
+                light.spot(this, Glow.LAMP, Iso.screenX(x, y), Iso.screenY(x, y), radius)
             }
         }
     }
+
+    private fun surroundings(st: Stage, worn: Fortress?): Surroundings = worn?.apply { with(st) }?.outside ?: st.outside
 
     fun render(batch: Batch, cam: OrthographicCamera, look: BaseLook) {
         val st = stage ?: return
@@ -262,17 +527,31 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         look.selected?.let { sel -> c.spots.firstOrNull { it.plot == sel }?.let { mark(batch, it.place, SELECTED) } }
         c.spots.forEach { s -> if (s.level == 0 && s.timer == null && s.lockedUntilHq == 0) mark(batch, s.place, EMPTY) }
 
+        val fixed = worn?.with(st) ?: st.fixed
+        val out = surroundings(st, worn)
         moving.clear()
         moving += buildings
         moving += st.fires
+        moving += out.guards
+        moving += worn?.door ?: st.door
         st.people.forEach { p ->
-            if (look.lively.not() && p.stands.not() || worn != null && p.onWall) return@forEach
+            if (look.lively.not() && p.stands.not() || p.practice != null && range == null) return@forEach
             p.update(look.time)
             moving += p
         }
+        gateOpen = 0f
+        if (look.lively) {
+            moving += builders
+            val zombies = out.zombies(look.time)
+            if (look.dead) zombies.forEach { it.stain(batch) }
+            moving += zombies
+            val marchers = convoy.marchers(look.marches, look.now).map { MarcherItem(it) }
+            moving += marchers
+            gateOpen = Gate.open(st.people.mapNotNull { it.passer } + marchers.map { it.passer })
+        }
         moving.sortBy { it.depth }
         var i = 0
-        (worn?.with(st) ?: st.fixed).forEach { f ->
+        fixed.forEach { f ->
             while (i < moving.size && moving[i].depth < f.depth) draw(moving[i++], batch, cam, look)
             draw(f, batch, cam, look)
         }
@@ -280,7 +559,11 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         if (look.battle) battle(batch, look.time)
 
         light.apply(batch, cam)
-        if (look.lively) fog(batch, look)
+        if (look.lively) {
+            beams(batch, look, out)
+            fog(batch, look)
+            shots(batch, look, out)
+        }
         light.halos(batch) {
             st.data.lamps.forEach { l -> if (worn == null || l.wall.not()) light.halo(batch, Iso.screenX(l.x, l.y) + l.dx, Iso.screenY(l.x, l.y) + l.z, 18f) }
             worn?.takeIf { it.look.lamp > 0 }?.towers?.forEach { t -> light.halo(batch, Iso.screenX(t.x, t.y), Iso.screenY(t.x, t.y) + worn.look.lamp, 24f) }
@@ -289,6 +572,92 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         warn(batch, c, look)
         if (look.battle || look.alarm) alarm(batch, cam, look)
         badges(batch, cam, c, look)
+    }
+
+    /** The light between a searchlight and the ground. */
+    private fun beams(batch: Batch, look: BaseLook, out: Surroundings) {
+        if (look.night <= 0f) return
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE)
+        val u = (white.u + white.u2) / 2
+        val v = (white.v + white.v2) / 2
+        out.guards.filter { it.searches }.forEach { g ->
+            val (x, y) = g.watched(look.time)
+            val tx = Iso.screenX(x, y)
+            val ty = Iso.screenY(x, y)
+            val sx = g.sx
+            val sy = g.sy + 14f
+            val far = hypot(tx - sx, ty - sy).coerceAtLeast(1f)
+            // Across the beam, seen on the screen: narrow at the lamp, as wide as the spot at its end.
+            val nx = -(ty - sy) / far
+            val ny = (tx - sx) / far
+            val near = Color.toFloatBits(1f, 0.93f, 0.72f, 0.20f * look.night)
+            val end = Color.toFloatBits(1f, 0.93f, 0.72f, 0f)
+            val w = SPOT * 0.55f
+            listOf(sx + nx * 2f to sy + ny * 2f, sx - nx * 2f to sy - ny * 2f, tx - nx * w to ty - ny * w, tx + nx * w to ty + ny * w).forEachIndexed { i, (px, py) ->
+                beam[i * 5] = px
+                beam[i * 5 + 1] = py
+                beam[i * 5 + 2] = if (i < 2) near else end
+                beam[i * 5 + 3] = u
+                beam[i * 5 + 4] = v
+            }
+            batch.draw(white.texture, beam, 0, beam.size)
+            // The ground out there is painted dark, light alone would not make it bright.
+            batch.setColor(1f, 0.92f, 0.70f, 0.30f * look.night)
+            batch.draw(glow, tx - SPOT, ty - SPOT * 0.62f, SPOT * 2, SPOT * 1.24f)
+            batch.color = Color.WHITE
+        }
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    private val beam = FloatArray(20)
+
+    /** Flash and streak of every shot of the guards and at the range, and the sparks of a welder. */
+    private fun shots(batch: Batch, look: BaseLook, out: Surroundings) {
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE)
+        out.guards.forEach { p ->
+            val g = p.now(look.time)
+            if (g.firing.not()) return@forEach
+            val part = look.time / SHOT % 1f
+            val mx = p.muzzleX(g)
+            val my = p.muzzleY(g)
+            if (part < 0.45f) {
+                batch.setColor(1f, 0.78f, 0.42f, 0.85f)
+                light.halo(batch, mx, my, if (p.post.seen) 13f else 17f)
+            }
+            val tx = Iso.screenX(g.x, g.y)
+            val ty = Iso.screenY(g.x, g.y) + 15f
+            streak(batch, mx, my, tx, ty, part * 1.7f)
+        }
+        stage?.people?.forEach { p ->
+            val practice = p.practice ?: return@forEach
+            val shot = p.shot(look.time) ?: return@forEach
+            if (shot.way.isNaN()) return@forEach
+            val (tx, ty) = aim(practice) ?: return@forEach
+            batch.setColor(1f, 0.78f, 0.42f, 0.7f)
+            light.halo(batch, practice.muzzleX, practice.muzzleY, 11f)
+            streak(batch, practice.muzzleX, practice.muzzleY, tx, ty, shot.way)
+        }
+        buildings.filter { it.sparks }.forEach { b ->
+            val seed = b.s.plot.ordinal
+            val turn = floor(look.time / 1.9f + chance(seed)).toInt()
+            if (chance(seed, turn) < 0.45f || chance(turn, (look.time * 22f).toInt()) < 0.4f) return@forEach
+            val x = b.sx + (chance(seed + 1, turn) - 0.5f) * 90f
+            val y = b.sy + 22f + chance(seed + 2, turn) * 40f
+            batch.setColor(0.62f, 0.80f, 1f, 0.55f)
+            light.halo(batch, x, y, 26f)
+            batch.setColor(1f, 1f, 1f, 0.95f)
+            light.halo(batch, x, y, 7f)
+        }
+        batch.color = Color.WHITE
+        batch.setBlendFunction(GL20.GL_SRC_ALPHA, GL20.GL_ONE_MINUS_SRC_ALPHA)
+    }
+
+    /** A shot on its way from (mx, my) to (tx, ty), [way] = 0 to 1. */
+    private fun streak(batch: Batch, mx: Float, my: Float, tx: Float, ty: Float, way: Float) {
+        if (way >= 0.86f) return
+        val length = hypot(tx - mx, ty - my)
+        batch.setColor(1f, 0.86f, 0.55f, 0.75f)
+        batch.draw(white, mx + (tx - mx) * way, my + (ty - my) * way - 0.6f, 0f, 0.6f, length * 0.14f, 1.2f, 1f, 1f, atan2(ty - my, tx - mx) * MathUtils.radiansToDegrees)
     }
 
     private fun ground(batch: Batch, cam: OrthographicCamera, st: Stage) {
@@ -457,7 +826,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
 
     override fun dispose() {
         light.dispose()
-        atlas.dispose()
+        stage?.dispose()
         fortress?.atlas?.dispose()
     }
 
@@ -469,7 +838,20 @@ class BaseRenderer(private val assets: Assets) : Disposable {
 
         /** Pixels per unit in `base.atlas` and `ui.atlas`. */
         const val SHAPE_PX = 2f
-        const val FLAMES = 8
+
+        /** The picture of a fire is as high as a man, most of them in the base are smaller. */
+        const val FIRE_SIZE = 0.42f
+
+        /** Middle of the pillars of a fortress beside the middle of the gate, in tiles. */
+        private const val PILLAR = 1.5f
+        private const val JEEP_HALF = 0.3f
+
+        /** Brightness of whoever is outside of the wall. */
+        private const val OUTSIDE = 0.74f
+
+        /** Radius of a searchlight on the ground in units, and seconds from one shot to the next. */
+        private const val SPOT = 82f
+        private const val SHOT = 0.21f
 
         /** Ground pictures: 3 × 2 tiles of 1040 × 1070 units, see `BaseGround` in the tools. */
         const val GROUND_COLS = 3

@@ -5,6 +5,7 @@ import bayern.kickner.ruinborn.shared.dto.TimerDto
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.TimerKind
+import bayern.kickner.ruinborn.shared.model.UnitType
 import kotlinx.serialization.Serializable
 import kotlin.math.hypot
 
@@ -23,7 +24,11 @@ data class GateLayout(val y: Float, val from: Float, val to: Float)
 
 /** The part of `assets/base_layout.json` the client needs. The rest is painted by `:tools:paintScenery`. */
 @Serializable
-data class BaseLayout(val plots: List<PlotLayout>, val wall: List<List<Float>>, val gate: GateLayout) {
+data class BaseLayout(
+    val plots: List<PlotLayout>, val wall: List<List<Float>>, val gate: GateLayout,
+    /** Way of the own marches from the rally point through the gate into the fog. */
+    val marches: List<List<Float>> = emptyList(),
+) {
     /** Distance to the nearest piece of the wall in tiles. */
     fun wallDistance(wx: Float, wy: Float): Float = wall.indices.minOf { i ->
         val (ax, ay) = wall[i]
@@ -72,7 +77,11 @@ class Spot(
 }
 
 /** Content of the base view, only rebuilt when the game state changes. */
-class BaseContent(val hq: Int, val spots: List<Spot>, val hospital: HospitalLoad? = null) {
+class BaseContent(
+    val hq: Int, val spots: List<Spot>, val hospital: HospitalLoad? = null,
+    /** Units that are trained right now. */
+    val training: Set<UnitType> = emptySet(),
+) {
     companion object {
         /** [requiredHq] and [upgradable] come from the rules, so this stays free of numbers. */
         fun of(p: PlayerState, layout: BaseLayout, requiredHq: (Plot) -> Int, upgradable: (Plot, BuildingType, Int) -> Boolean): BaseContent {
@@ -89,7 +98,7 @@ class BaseContent(val hq: Int, val spots: List<Spot>, val hospital: HospitalLoad
                     lockedUntilHq = if (b == null && t == null) requiredHq(place.plot).takeIf { it > hq } ?: 0 else 0,
                     upgradable = b != null && t == null && upgradable(place.plot, b.type, b.level + 1),
                 )
-            }, HospitalLoad.of(p))
+            }, HospitalLoad.of(p), p.timers.filter { it.kind == TimerKind.TRAIN }.mapNotNull { it.unitType }.toSet())
         }
 
         /** A finished base for the login screen. */

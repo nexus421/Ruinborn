@@ -23,8 +23,16 @@ private val layoutJson = Json { ignoreUnknownKeys = true }
 
 /** All graphics, fonts, texts and the base layout. */
 class Assets : Disposable {
-    private val atlases = listOf("world", "game", "ui").map { TextureAtlas(Gdx.files.internal("atlas/$it.atlas")) }
-    val sprites = GameSprites(atlases)
+    private val world = TextureAtlas(Gdx.files.internal("atlas/world.atlas"))
+    private val ui = TextureAtlas(Gdx.files.internal("atlas/ui.atlas"))
+
+    /** A list of pictures on several pages (see `PackTextures` in the tools). One of them is the landscape, which is already there. */
+    private val game = TextureAtlas(
+        TextureAtlas.TextureAtlasData(Gdx.files.internal("atlas/game.atlas"), Gdx.files.internal("atlas"), false).apply {
+            pages.forEach { page -> if (page.textureFile.name() == "world.png") page.texture = world.textures.first() }
+        },
+    )
+    val sprites = GameSprites(world, game, ui)
 
     /** Ground and buildings, loaded when they are needed. */
     val pictures = Pictures()
@@ -41,7 +49,7 @@ class Assets : Disposable {
     /** The font pictures have twice the resolution, so text stays sharp on phones. */
     val fonts: Map<String, BitmapFont> = listOf("noto-16", "noto-20", "noto-28", "noto-bold-20", "noto-bold-28").associateWith { name ->
         // The small ones share the atlas with icons and shapes, the two big ones have their own picture.
-        val packed = atlases.last().findRegion("font/$name")
+        val packed = ui.findRegion("font/$name")
         val page = packed ?: TextureRegion(Texture(Gdx.files.internal("fonts/$name.png"), true).apply { setFilter(Texture.TextureFilter.MipMapLinearLinear, Texture.TextureFilter.Linear) })
         BitmapFont(Gdx.files.internal("fonts/$name.fnt"), page).apply {
             setOwnsTexture(packed == null)
@@ -73,7 +81,7 @@ class Assets : Disposable {
     }
 
     override fun dispose() {
-        atlases.forEach { it.dispose() }
+        listOf(world, game, ui).forEach { it.dispose() }
         pictures.dispose()
         overview.dispose()
         detail.dispose()

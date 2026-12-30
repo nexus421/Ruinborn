@@ -482,6 +482,21 @@ class ConnectionTest {
 
     // ---------------------------------------------------------------- Events
 
+    /** The map goes on showing where fights have been (E-140): for a minute, and only the newest of them. */
+    @Test
+    fun battlesAreKeptForAMinuteAndNeverPileUp() {
+        val phone = online()
+        fun battle(x: Int) = w.exec {
+            broadcast(WsEvent.Battle(x = x, y = 1, targetKind = MapObjectKind.ZOMBIE, targetLevel = 1, attackerWon = true))
+            ok(Unit)
+        }
+        (1..15).forEach(::battle)
+        until("nur die neuesten zwölf Kämpfe") { phone.state.battles.map { it.event.x } == (4..15).toList() }
+        w.clock.advance(70_000)
+        battle(50)
+        until("die alten Kämpfe sind weg") { phone.state.battles.map { it.event.x } == listOf(50) }
+    }
+
     private fun thing(id: Long, level: Int) = MapObjectDto(id = id, kind = MapObjectKind.ZOMBIE, x = 1, y = 1, level = level)
 
     @Test

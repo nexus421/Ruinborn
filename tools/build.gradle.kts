@@ -21,11 +21,16 @@ dependencies {
     implementation(variantOf(libs.gdx.platform) { classifier("natives-desktop") })
     implementation(libs.gdx.freetype)
     implementation(variantOf(libs.gdx.freetype.platform) { classifier("natives-desktop") })
+
+    testImplementation(kotlin("test"))
 }
+
+// The tests read the pictures and the layout like the tasks below do.
+tasks.test { workingDir = rootProject.projectDir }
 
 tasks.register<JavaExec>("packTextures") {
     group = "ruinborn"
-    description = "Packt assets-raw/sprites mit dem libGDX-TexturePacker nach assets/atlas/ (world, game und ui). Zuletzt ausführen."
+    description = "Packt assets-raw/sprites mit dem libGDX-TexturePacker nach assets/atlas/ (world, people, horde und ui). Nach den anderen ausführen."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = "bayern.kickner.ruinborn.tools.PackTexturesKt"
     workingDir = rootProject.projectDir

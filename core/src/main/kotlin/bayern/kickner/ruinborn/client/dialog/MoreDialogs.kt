@@ -265,6 +265,7 @@ class SettingsDialog(game: RuinbornGame) : GameDialog(game, tr("settings.title")
         choice(tr("settings.light"), tr("settings.light.text"), LightMode.entries.map { it to tr("settings.light.${it.name}") }, s.light) { s.light = it }
         choice(tr("settings.badges"), tr("settings.badges.text"), LevelBadges.entries.map { it to tr("settings.badges.${it.name}") }, s.badges) { s.badges = it }
         choice(tr("settings.saver"), tr("settings.saver.text"), listOf(false to tr("common.off"), true to tr("common.on")), s.saver) { s.saver = it }
+        choice(tr("settings.dead"), tr("settings.dead.text"), listOf(false to tr("common.off"), true to tr("common.on")), s.dead) { s.dead = it }
 
         section(tr("settings.password"))
         val old = ui.field(tr("settings.oldPassword"), password = true)

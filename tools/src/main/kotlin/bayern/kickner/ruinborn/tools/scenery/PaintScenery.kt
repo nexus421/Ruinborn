@@ -3,7 +3,9 @@ package bayern.kickner.ruinborn.tools.scenery
 import bayern.kickner.ruinborn.shared.balance.BalanceCodec
 import bayern.kickner.ruinborn.shared.rules.Rules
 import bayern.kickner.ruinborn.shared.world.WorldPlace
+import bayern.kickner.ruinborn.tools.AtlasPart
 import bayern.kickner.ruinborn.tools.atlasSettings
+import bayern.kickner.ruinborn.tools.mergeAtlases
 import bayern.kickner.ruinborn.tools.strip
 import com.badlogic.gdx.tools.texturepacker.TexturePacker
 import java.awt.Image
@@ -21,31 +23,39 @@ fun main() {
     val root = File(".").absoluteFile
     val layout = BaseLayout.load(root)
     val decos = Decos(root)
+    val surface = Surface(root)
     val base = File(root, "assets/base").fresh()
     val world = File(root, "assets/world").fresh()
 
+    val shapes = File(root, "assets-raw/base")
     val jobs = buildList<() -> Unit> {
         Stage.entries.forEach { stage ->
             add {
-                val ground = BaseGround(layout, decos, stage).paint()
+                val data = BaseStageData(layout, stage)
+                File(base, "stage-${stage.number}.json").writeText(data.json())
+                pack(data.pictures.map { File(shapes, "$it.png") }, File(root, "tools/build/scenery/${stage.number}"), base, "walls-${stage.number}")
+            }
+            add {
+                val ground = BaseGround(layout, decos, stage, surface).paint()
                 writeTiles(ground, base, "ground-${stage.number}", BASE_CHUNK_W, BASE_CHUNK_H, 0.88f)
-                File(base, "stage-${stage.number}.json").writeText(BaseStageData(layout, stage).json())
             }
         }
         add { File(base, "fortress.json").writeText(fortressData(layout)) }
-        add { pack(baseShapes(), File(root, "tools/build/scenery/base"), base, "base") }
         add {
             val sprites = CitySprites(root)
             val city = CityPlan(sprites)
-            val scenery = WorldScenery(city)
+            val waters = Waters(city)
+            val scenery = WorldScenery(city, surface, waters)
             WorldScatter(scenery, city, sprites).let {
                 File(world, "scatter.bin").writeBytes(it.bytes())
                 File(world, "scatter.txt").writeText(it.kinds())
             }
+            File(world, "water.txt").writeText(waters.text())
             tilePlan(root, city, sprites)
             val fine = scenery.ground()
             val ground = shrink(fine, 2)
             writeTiles(ground, world, "ground", WORLD_CHUNK, WORLD_CHUNK, 0.88f) { col, row -> onMap(ground, col, row) }
+            soften(fine, ground)
             writeTiles(fine, world, "fine", WORLD_CHUNK, WORLD_CHUNK, 0.74f) { col, row -> hasDetails(col, row) }
             listOf("ground" to "tiles", "fine" to "fine").forEach { (kind, list) ->
                 File(world, "$list.txt").writeText(world.list()!!.filter { it.startsWith("$kind-") }.sorted().joinToString("\n"))
@@ -55,6 +65,10 @@ fun main() {
         }
     }
     jobs.parallelStream().forEach { it() }
+    // One list for the walls of all stages. The app loads only the page of the stage it shows.
+    val lists = Stage.entries.map { File(base, "walls-${it.number}.atlas") }
+    mergeAtlases(File(base, "base.atlas"), lists.map { AtlasPart(it) })
+    lists.forEach { it.delete() }
     listOf(base, world).forEach { dir -> println("${dir.name}: ${dir.listFiles()!!.size} Dateien, ${dir.walk().sumOf { it.length() } / 1024} KB") }
 }
 
@@ -85,10 +99,12 @@ private fun shrink(img: BufferedImage, factor: Int): BufferedImage {
     return small
 }
 
-private fun pack(images: Map<String, BufferedImage>, raw: File, out: File, name: String) {
+/** Walls, towers and small things of one stage on a page of their own. The point on the ground is the middle of every picture, the packer keeps the offset. */
+private fun pack(pictures: List<File>, raw: File, out: File, name: String) {
     raw.fresh()
-    images.forEach { (file, img) -> ImageIO.write(img, "png", File(raw, "$file.png")) }
+    pictures.forEach { it.copyTo(File(raw, it.name)) }
     TexturePacker.process(atlasSettings().apply { strip() }, raw.path, out.path, name)
+    require(out.list()!!.count { it.startsWith("$name.") && it.endsWith(".png") } == 1) { "$name passt nicht auf eine Seite" }
 }
 
 /**
@@ -106,6 +122,45 @@ private fun tilePlan(root: File, city: CityPlan, sprites: CitySprites) {
     require(room >= wanted) { "In der Stadt ist nur Platz für $room Gruppen und Nester, es sollen $wanted werden" }
     File(root, "shared/world/tiles.txt").writeText(plan.text())
 }
+
+/** Where a fine chunk ends beside a coarse one, it fades into the look of that one, so nobody sees the edge. */
+private fun soften(fine: BufferedImage, coarse: BufferedImage) {
+    val cols = fine.width / WORLD_CHUNK
+    val rows = fine.height / WORLD_CHUNK
+    fun has(col: Int, row: Int) = col in 0 until cols && row in 0 until rows && hasDetails(col, row)
+    for (row in 0 until rows) for (col in 0 until cols) {
+        if (has(col, row).not()) continue
+        val ends = listOf(-1 to 0, 1 to 0, 0 to -1, 0 to 1, -1 to -1, 1 to -1, -1 to 1, 1 to 1).filter { (a, b) -> has(col + a, row + b).not() }
+        if (ends.isEmpty()) continue
+        for (v in 0 until WORLD_CHUNK) for (u in 0 until WORLD_CHUNK) {
+            // Distance to the closest chunk without details.
+            val d = ends.minOf { (a, b) ->
+                val dx = if (a < 0) u else if (a > 0) WORLD_CHUNK - 1 - u else 0
+                val dy = if (b < 0) v else if (b > 0) WORLD_CHUNK - 1 - v else 0
+                maxOf(dx, dy)
+            }
+            if (d >= FADE) continue
+            val x = col * WORLD_CHUNK + u
+            val y = row * WORLD_CHUNK + v
+            val k = 1 - d / FADE.toDouble()
+            val a = fine.getRGB(x, y)
+            // The same as the graphics card does with the coarse picture: four pixels mixed.
+            val cx = ((x + 0.5) / 2 - 0.5).coerceIn(0.0, coarse.width - 1.001)
+            val cy = ((y + 0.5) / 2 - 0.5).coerceIn(0.0, coarse.height - 1.001)
+            val fx = cx - cx.toInt()
+            val fy = cy - cy.toInt()
+            fun mix(shift: Int): Int {
+                fun c(i: Int, j: Int) = (coarse.getRGB(cx.toInt() + i, cy.toInt() + j) shr shift and 255).toDouble()
+                val soft = (c(0, 0) * (1 - fx) + c(1, 0) * fx) * (1 - fy) + (c(0, 1) * (1 - fx) + c(1, 1) * fx) * fy
+                return ((a shr shift and 255) * (1 - k) + soft * k).toInt().coerceIn(0, 255) shl shift
+            }
+            fine.setRGB(x, y, mix(16) or mix(8) or mix(0))
+        }
+    }
+}
+
+/** Width of the edge in which a fine chunk fades, in pixels. */
+private const val FADE = 200
 
 /** Chunks of the fine landscape that show streets, a yard or a special place. Everything else looks the same at half the size. */
 private fun hasDetails(col: Int, row: Int): Boolean {

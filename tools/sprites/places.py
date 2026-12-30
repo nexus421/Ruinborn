@@ -1,15 +1,15 @@
 """The eleven special places, scenery without any effect (E-135). 3 x 3 tiles, the origin is the back corner."""
 import math
 import random
-from iso3d import Rx, Ry, Rz, S, Scene, T, shade
+from iso3d import Rx, Ry, Rz, S, Scene, T, made, of, shade
 from models import P, sandbags, t
 from parts import (CAR_COLORS, DARK, PANEL, WORN, block, bus, car, container, fence, field_tent, rubble, steam, tank, tree, truck, vary,
     wind_turbine, windows)
 
-ROCK = (132, 126, 116)
-TIMBER = (118, 84, 54)
-GIRDER = (88, 94, 102)
-BRICK = (140, 90, 70)
+ROCK = of((132, 126, 116), 'masonry', 9, 5)
+TIMBER = of((118, 86, 58), 'wood')
+GIRDER = of((90, 95, 102), 'paint')
+BRICK = of((140, 90, 70), 'masonry', 5.6, 2.4)
 
 def tube(sc, x, y, z, a, l, r, c, tilt=0, n=14, end=None):
     with sc.push(T(x, y, z) @ Rz(a) @ Ry(90 + tilt)):
@@ -17,7 +17,7 @@ def tube(sc, x, y, z, a, l, r, c, tilt=0, n=14, end=None):
 
 def plane_wreck(sc):
     rnd = random.Random(1)
-    c = (176, 176, 170)
+    c = of((180, 180, 174), 'panel', 12, 30)
     tube(sc, 90, 150, 14, 24, 120, 14, c)
     with sc.push(T(90, 150, 14) @ Rz(24)):
         for q in range(-54, 54, 9):
@@ -63,18 +63,19 @@ def funfair(sc):
         sc.box(x - 6.6, cy - 6.6, z - 4, x + 6.6, cy + 6.6, z - 2, shade(col, 0.85))
         sc.beam((x, cy, z), (x, cy, z - 4), 1.2, 1.2, c)
     sc.prism(204, 78, 0, 20, 30, (142, 132, 112), n=12)
-    sc.cone(204, 78, 20, 46, 36, (146, 84, 70), n=12)
+    sc.cone(204, 78, 20, 46, 36, of((146, 84, 70), 'cloth', 9), n=12)
     for w in [i * 0.52 for i in range(12)]:
         sc.box(204 + math.cos(w) * 27 - 1, 78 + math.sin(w) * 27 - 1, 0, 204 + math.cos(w) * 27 + 1, 78 + math.sin(w) * 27 + 1, 20, (190, 182, 160))
     for x2, cc in ((40, (142, 118, 84)), (76, (100, 112, 118)), (112, (138, 88, 74))):
         sc.box(x2, 176, 0, x2 + 26, 196, 16, vary(rnd, cc, 0.05))
-        sc.gable(x2 - 2, 173, x2 + 28, 200, 16, 9, shade(cc, 0.8), cc, ridge='x')
+        sc.gable(x2 - 2, 173, x2 + 28, 200, 16, 9, of(shade(cc, 0.8), 'cloth', 5), of(cc, 'wood'), ridge='x')
         sc.decal_y(196, x2 + 4, x2 + 22, 7, 13, DARK)
     for i2 in range(4):
         sc.beam((176 + i2 * 22, 214, 0), (176 + i2 * 22, 214, 24 + 18 * math.sin(i2 * 1.2)), 2.4, 2.4, (118, 100, 82))
     for i3 in range(3):
         sc.beam((176 + i3 * 22, 214, 24 + 18 * math.sin(i3 * 1.2)), (198 + i3 * 22, 214, 24 + 18 * math.sin((i3 + 1) * 1.2)), 3, 3, (134, 84, 68))
 
+@made('paint')
 def ship(sc):
     rnd = random.Random(3)
     c, u = ((118, 78, 66), (92, 98, 104))
@@ -89,8 +90,8 @@ def ship(sc):
             sc.poly([un[i], un[j], m[j], m[i]], c, inside=(0, 0, 10), part=pt)
             sc.poly([m[i], m[j], o[j], o[i]], u, inside=(0, 0, 10), part=pt)
         sc.poly(o, (128, 116, 102), inside=(0, 0, 0))
-        sc.box(-L + 6, -20, H, -L + 40, 20, H + 34, (186, 182, 170))
-        sc.box(-L + 2, -24, H + 34, -L + 40, 24, H + 40, (186, 182, 170))
+        sc.box(-L + 6, -20, H, -L + 40, 20, H + 34, of((186, 182, 170), 'plaster'))
+        sc.box(-L + 2, -24, H + 34, -L + 40, 24, H + 40, of((186, 182, 170), 'plaster'))
         for i2 in range(4):
             for q2 in (8, 22):
                 sc.decal_x(-L + 40, -16 + i2 * 9, -10 + i2 * 9, H + q2, H + q2 + 7, DARK, off=0.6)
@@ -99,13 +100,14 @@ def ship(sc):
             for j in range(3):
                 if rnd.random() < 0.72:
                     k = rnd.choice(((132, 78, 64), (84, 100, 112), (112, 114, 88), (146, 118, 74)))
-                    sc.box(-58 + i * 25, -21 + j * 14.4, H, -35 + i * 25, -8.4 + j * 14.4, H + 12 * rnd.choice((1, 1, 2)), k)
+                    sc.box(-58 + i * 25, -21 + j * 14.4, H, -35 + i * 25, -8.4 + j * 14.4, H + 12 * rnd.choice((1, 1, 2)), of(k, 'sheet', 4, 60))
     for x, y, k2 in ((206, 60, (132, 78, 64)), (196, 196, (84, 100, 112))):
         container(sc, x, y, x + 30, y + 14, 0, k2, 13)
 
 def train(sc):
     c1, c2 = ((134, 70, 58), (96, 104, 110))
 
+    @made('paint')
     def coach(x, y, a, c, tilt=0, engine=False, l=30):
         with sc.push(T(x, y, 3) @ Rz(a) @ Rx(tilt)):
             for q in (-l * 0.62, l * 0.62):
@@ -234,6 +236,7 @@ def checkpoint(sc):
     for x3, y, a, k, z in ((117, 242, 91, 1, False), (118, 266, 87, 4, True), (145, 252, 92, 5, False)):
         car(sc, x3, y, a, CAR_COLORS[k], z)
 
+@made('paint')
 def pit_excavator(sc):
     c, d = ((142, 112, 74), (108, 104, 100))
     for i2 in range(2):
@@ -264,10 +267,10 @@ def pit_excavator(sc):
         for a in [i * math.pi / 5 for i in range(10)]:
             sc.box(math.cos(a) * 34 - 4, math.sin(a) * 34 - 4, -6, math.cos(a) * 34 + 4, math.sin(a) * 34 + 4, 6, (74, 70, 68))
     for x, y, h, r, k in ((214, 224, 22, 30, (112, 92, 72)), (160, 236, 15, 22, (126, 104, 80)), (232, 60, 18, 26, (96, 82, 70))):
-        sc.cone(x, y, 0, h, r, k, n=11)
+        sc.cone(x, y, 0, h, r, of(k, 'dirt'), n=11)
 
 def radio_telescope(sc):
-    c = (198, 200, 198)
+    c = of((194, 196, 194), 'panel', 13, 16)
     sc.prism(130, 120, 0, 10, 40, (146, 144, 138), n=24)
     for a in (-28, 28):
         for b in (-28, 28):
@@ -293,6 +296,7 @@ def radio_telescope(sc):
 def camp_site(sc):
     rnd = random.Random(9)
 
+    @made('panel', 34, 30)
     def caravan(x, y, a, c):
         with sc.push(T(x, y, 0) @ Rz(a)):
             for q in (-4, 4):

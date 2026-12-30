@@ -2,7 +2,7 @@
 import math
 import random
 import iso3d
-from iso3d import Rx, Ry, Rz, S, T, shade
+from iso3d import Rx, Ry, Rz, S, T, live, made, material, of, shade
 from models import P, t
 
 LIT = P['window_lit']
@@ -12,23 +12,13 @@ def vary(rnd, c, a=0.08):
     return shade(c, 1 + rnd.uniform(-a, a))
 
 def stones(sc, side, pos, a0, a1, z0, z1, col, rnd, bw=11, bh=7, amount=0.13):
-    """Single stones on a wall. side x: the face at x = pos, a runs along y; side y: the face at y = pos, a runs along x."""
-    rows = max(1, int((z1 - z0) / bh))
-    f = sc.decal_x if side == 'x' else sc.decal_y
-    for r in range(rows):
-        a = a0 + (bw / 2 if r % 2 else 0)
-        while a + bw * 0.8 < a1:
-            if rnd.random() < 0.42:
-                f(pos, a + 0.8, min(a1, a + bw - 0.8), z0 + r * bh + 0.7, z0 + (r + 1) * bh - 0.7,
-                    shade(col, 1 + rnd.choice((-1, 1)) * rnd.uniform(0.05, amount)), off=0.3)
-            a += bw
+    """Stones in courses on a wall. side x: the face at x = pos, a runs along y; side y: the face at y = pos, a runs along x."""
+    if material(col)[0] != 'masonry':
+        (sc.decal_x if side == 'x' else sc.decal_y)(pos, a0 + 0.4, a1 - 0.4, z0, z1 - 0.4, of(col, 'masonry', bw, bh), off=0.25)
 
 def ribs(sc, side, pos, a0, a1, z0, z1, col, step=5.0, k=0.8):
-    f = sc.decal_x if side == 'x' else sc.decal_y
-    a = a0 + step * 0.5
-    while a + step * 0.45 < a1:
-        f(pos, a, a + step * 0.42, z0, z1, shade(col, k), off=0.3)
-        a += step
+    """Corrugated sheet on a wall."""
+    (sc.decal_x if side == 'x' else sc.decal_y)(pos, a0, a1, z0, z1, of(col, 'sheet', max(2.6, step * 0.8), 40), off=0.3)
 
 def window(sc, side, pos, a, z, w=8, h=11, lit=False, frame=None):
     f = sc.decal_x if side == 'x' else sc.decal_y
@@ -37,6 +27,8 @@ def window(sc, side, pos, a, z, w=8, h=11, lit=False, frame=None):
     f(pos, a - w / 2, a + w / 2, z, z + h, LIT if lit else P['window'], off=0.8, emissive=lit)
 
 def steam(sc, x, y, z, k=1.0, seed=1, n=7, col=(236, 236, 232)):
+    if "smoke" in live.now:
+        return sc.mark("smoke", (x, y, z), k, col)
     rnd = random.Random(seed)
     pts = [(x + rnd.uniform(-2, 2) * k + i * 2.2 * k, y - i * 2.2 * k + rnd.uniform(-2, 2) * k, z + i * 9 * k, (6 + i * 2.6) * k,
         150 - i * 17) for i in range(n)]
@@ -49,6 +41,7 @@ def steam(sc, x, y, z, k=1.0, seed=1, n=7, col=(236, 236, 232)):
     sc.overlay(fn)
 
 def container(sc, x0, y0, x1, y1, z, c, h=21):
+    c = of(c, 'sheet', 4, 60)
     sc.box(x0, y0, z, x1, y1, z + h, c, top=shade(c, 1.1))
     ribs(sc, 'x', x1, y0 + 2, y1 - 2, z + 2, z + h - 2, c, 4.4)
     ribs(sc, 'y', y1, x0 + 2, x1 - 2, z + 2, z + h - 2, c, 4.4)
@@ -58,10 +51,10 @@ def masonry(sc, x0, y0, z0, x1, y1, z1, col, rnd, top=None, bw=11, bh=7):
     stones(sc, 'x', x1, y0, y1, z0, z1, col, rnd, bw=bw, bh=bh)
     stones(sc, 'y', y1, x0, x1, z0, z1, col, rnd, bw=bw, bh=bh)
 
-PANEL = (216, 220, 222)
-GRAPHITE = (62, 68, 76)
-BLUE_GLASS = (92, 124, 146)
-STAINLESS = (176, 184, 190)
+PANEL = of((206, 210, 211), 'panel')
+GRAPHITE = of((66, 70, 77), 'metal')
+BLUE_GLASS = of((92, 122, 142), 'glass', 6)
+STAINLESS = of((172, 179, 184), 'metal')
 
 def control_tower(sc, x, y, h, dome=False):
     """Tower with a glazed room on top."""
@@ -88,17 +81,19 @@ def round_tank(sc, x, y, r, h, c=PANEL):
 def wind_turbine(sc, x, y, h, turn=0, k=1.0):
     sc.prism(x, y, 0, h, 2.2 * k, PANEL, n=10, r_top=1.3 * k)
     sc.box(x - 2 * k, y - 3 * k, h - 1, x + 4 * k, y + 3 * k, h + 3 * k, PANEL)
+    if "rotor" in live.now and turn is not None and turn < 30:
+        return sc.mark("rotor", (x, y, h), k)
     for i in range(3):
         a = math.radians(turn + 120 * i)
         sc.beam((x + 5 * k, y, h + 1), (x + 5 * k, y + math.cos(a) * 26 * k, h + 1 + math.sin(a) * 26 * k), 1.0, 2.6 * k, (232, 236, 238))
 
-WORN = dict(concrete=(124, 121, 115), plaster=(134, 126, 112), brick=(118, 88, 76), steel=(98, 104, 110), dark=(84, 84, 84), roof=(86, 84, 82),
-    glass=(66, 80, 92), rubble=(112, 106, 98), wood=(98, 78, 60), moss=(92, 108, 66))
-DARK = (40, 42, 48)
+WORN = dict(concrete=of((128, 125, 119), 'concrete'), plaster=of((140, 131, 116), 'plaster'), brick=of((126, 88, 72), 'masonry', 5.2, 2.2),
+    steel=of((100, 105, 110), 'paint'), dark=of((86, 85, 84), 'concrete'), roof=of((88, 86, 84), 'roofing'), glass=of((66, 80, 92), 'window'),
+    rubble=of((118, 111, 102), 'concrete'), wood=of((102, 82, 64), 'wood'), moss=of((92, 108, 66), 'grass'))
+DARK = of((40, 42, 48), 'hole')
 
 def tree(sc, x, y, k=1.0):
-    sc.prism(x, y, 0, 14 * k, 2.2 * k, (84, 70, 58), n=6)
-    sc.sphere(x, y, 25 * k, 13 * k, (86, 106, 62), n=9, rings=5)
+    sc.thing('tree', x, y, 0, 40 * k, of((110, 130, 70), 'leaf'))
 
 def windows(sc, side, pos, a0, a1, z0, z1, n, m, rnd, c=DARK, whole=0.5, wide=0.56, high=0.52):
     """n x m windows on a wall, some with glass, most of them dark."""
@@ -109,7 +104,7 @@ def windows(sc, side, pos, a0, a1, z0, z1, n, m, rnd, c=DARK, whole=0.5, wide=0.
             w = (a1 - a0) / n * wide / 2
             h = (z1 - z0) / m * high
             q = rnd.random()
-            col = c if q > whole * 0.5 else WORN['glass'] if q > 0.06 else (104, 92, 76)
+            col = c if q > whole * 0.5 else WORN['glass'] if q > 0.06 else of((104, 92, 76), 'wood')
             (sc.decal_x if side == 'x' else sc.decal_y)(pos, a - w, a + w, z, z + h, col, off=0.5)
 
 def rubble(sc, x0, y0, x1, y1, n, rnd, h=8, colors=None):
@@ -152,20 +147,39 @@ def cell_window(sc, side, pos, a0, a1, z, h, rnd, outside):
     w = a1 - a0
     if outside:
         q = rnd.random()
-        f(pos, a0 + w * 0.2, a1 - w * 0.2, z + h * 0.3, z + h * 0.82, DARK if q > 0.3 else WORN['glass'] if q > 0.08 else (106, 92, 74), off=0.5)
+        f(pos, a0 + w * 0.2, a1 - w * 0.2, z + h * 0.3, z + h * 0.82, DARK if q > 0.3 else WORN['glass'] if q > 0.08 else of((106, 92, 74), 'wood'), off=0.5)
     else:
-        f(pos, a0 + 0.6, a1 - 0.6, z + 1.6, z + h - 1, (58, 54, 52), off=0.4)
+        f(pos, a0 + 0.6, a1 - 0.6, z + 1.6, z + h - 1, of((58, 54, 52), 'hole', 9), off=0.4)
 
+# Side views (x, z) from the back bumper over the roof to the front, and the faces that are windows
+SEDAN = ((-10.5, 1.7), (-10.7, 3.4), (-10.2, 5.2), (-6.6, 5.7), (-4.3, 8.9), (1.2, 9.0), (4.7, 5.9), (9.4, 5.1), (10.6, 3.6), (10.5, 1.7)), (3, 5)
+WAGON = ((-10.5, 1.7), (-10.7, 3.4), (-10.3, 5.6), (-9.0, 8.9), (1.4, 9.1), (4.9, 5.9), (9.4, 5.1), (10.6, 3.6), (10.5, 1.7)), (2, 4)
+
+@made('paint')
 def car(sc, x, y, a, c, burnt=False, k=1.0):
+    """A small car, sedan or wagon."""
+    wagon = (c[0] + c[1] * 3) % 3 == 0
+    profile, glass = WAGON if wagon else SEDAN
+    c = of(shade(c, 0.62) if burnt else c, 'paint')
     with sc.push(T(x, y, 0) @ Rz(a) @ S(k)):
-        for dx in (-6.2, 6.2):
-            for dy in (-4.6, 4.6):
-                sc.box(dx - 1.8, dy - 0.9, 0, dx + 1.8, dy + 0.9, 3.4, (34, 34, 36))
-        sc.box(-10.5, -4.8, 1.6, 10.5, 4.8, 5.4, c)
-        sc.box(-6.4, -4.3, 5.4, 4.6, 4.3, 9, (46, 50, 56) if burnt else WORN['glass'], top=shade(c, 1.08))
+        for dx in (-6.4, 6.4):
+            for dy in (-4.1, 4.1):
+                sc.wheel(dx, dy, 2.0, 1.7)
+        sc.box(-10.0, -4.4, 1.3, 10.0, 4.4, 2.4, (44, 44, 46))
+        sc.hull(profile, lambda z: 4.75 if z <= 5.95 else 4.75 - (z - 5.95) * 0.34, c, () if burnt else glass)
+        pane = of((58, 68, 76) if not burnt else (26, 25, 25), 'glass' if not burnt else 'rubber')
+        back, top0 = (-9.3, -8.7) if wagon else (-5.6, -3.9)
+        for s in (-1, 1):
+            for x0, x1, t0, t1 in ((back + 0.6, -1.4, top0 + 0.3, -1.4), (-0.7, 3.4, -0.7, 0.9)):
+                y0, y1 = s * 4.79, s * 3.98
+                sc.quad2([(x0, y0, 6.1), (x1, y0, 6.1), (t1, y1, 8.4), (t0, y1, 8.4)], pane)
+        for s in (-3.4, 3.4):
+            sc.box(10.2, s - 0.8, 3.4, 10.75, s + 0.8, 4.4, of((214, 210, 196), 'panel'))
+            sc.box(-10.9, s - 0.8, 3.7, -10.4, s + 0.8, 4.7, of((120, 36, 30), 'paint'))
 
 CAR_COLORS = ((112, 66, 58), (86, 98, 112), (128, 124, 116), (94, 100, 82), (76, 76, 80), (138, 116, 78), (104, 82, 70))
 
+@made('paint')
 def bus(sc, x, y, a, c=(142, 116, 70)):
     with sc.push(T(x, y, 0) @ Rz(a)):
         sc.box(-25, -6.5, 2, 25, 6.5, 17, c, top=shade(c, 1.1))
@@ -175,8 +189,9 @@ def bus(sc, x, y, a, c=(142, 116, 70)):
             sc.decal_y(6.5, -22 + i * 7.4, -16.5 + i * 7.4, 9, 14.5, DARK if i % 3 else WORN['glass'])
         sc.decal_x(25, -5, 5, 8, 15, WORN['glass'])
 
-PAINT = dict(white=(196, 194, 186), red=(170, 62, 54), sheet=(140, 146, 148), yellow=(170, 138, 66), olive=(98, 106, 72), rust=(134, 88, 66),
-    concrete=(150, 147, 139), roof=(92, 92, 92), light=(176, 170, 156))
+PAINT = dict(white=of((192, 190, 182), 'plaster'), red=of((152, 62, 52), 'paint'), sheet=of((140, 146, 148), 'sheet', 3.2), yellow=of((164, 134, 68), 'paint'),
+    olive=of((98, 104, 74), 'paint'), rust=of((134, 88, 66), 'paint'), concrete=of((150, 147, 139), 'concrete'), roof=of((92, 92, 92), 'roofing'),
+    light=of((172, 165, 150), 'plaster'))
 
 def fence(sc, x0, y0, x1, y1, gap=None, h=15, c=(116, 120, 122)):
     """Wire fence around a yard. gap: the part of the front right side that stays open for the road."""
@@ -199,6 +214,7 @@ def fence(sc, x0, y0, x1, y1, gap=None, h=15, c=(116, 120, 122)):
     run(x0, y1, x1, y1, False)
     run(x1, y0, x1, y1, True)
 
+@made('paint')
 def truck(sc, x, y, a, c=(98, 104, 96), load=None):
     with sc.push(T(x, y, 0) @ Rz(a)):
         for dx in (-15, -8, 14):
@@ -212,6 +228,7 @@ def truck(sc, x, y, a, c=(98, 104, 96), load=None):
                 for i in range(3 - j):
                     sc.box(-22, -5 + i * 4, 9 + j * 3.6, 8, -1.6 + i * 4, 12.4 + j * 3.6, P['bark'])
 
+@made('paint')
 def tank(sc, x, y, a, c=(96, 104, 72)):
     with sc.push(T(x, y, 0) @ Rz(a)):
         sc.box(-16, -9, 0, 16, -5, 6, (52, 52, 50))
@@ -221,6 +238,7 @@ def tank(sc, x, y, a, c=(96, 104, 72)):
         sc.beam((3, 0, 11.5), (24, 0, 12.5), 1.8, 1.8, shade(c, 0.8))
 
 def field_tent(sc, x, y, l=40, b=24, h=19, c=PAINT['white'], cross=True):
+    c = of(c, 'cloth', 11)
     sc.gable(x, y, x + l, y + b, 0, h, c, shade(c, 0.85), ridge='x')
     if cross:
         for u0, u1, v0, v1 in ((-5, 5, -1.7, 1.7), (-1.7, 1.7, -5, 5)):

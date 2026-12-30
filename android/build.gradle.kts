@@ -54,6 +54,14 @@ android {
             isMinifyEnabled = false
             if (storeFile != null) signingConfig = signingConfigs.getByName("release")
         }
+        // A second app next to the real one, for trying things out: ./gradlew :android:assemblePreview -Pruinborn.preview -Pruinborn.serverUrl=
+        // Same code as a release, but its own package, name and icon, and signed with the debug key of this computer.
+        if (providers.gradleProperty("ruinborn.preview").isPresent) create("preview") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".preview"
+            versionNameSuffix = "-preview"
+            signingConfig = signingConfigs.getByName("debug")
+        }
     }
 
     sourceSets.getByName("main") {

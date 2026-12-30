@@ -3,9 +3,14 @@ package bayern.kickner.ruinborn.android
 import android.content.Intent
 import android.os.Build
 import android.os.Bundle
+import android.view.KeyEvent
 import android.view.RoundedCorner
+import android.view.ViewGroup
 import android.view.WindowInsets
+import android.window.OnBackInvokedCallback
+import android.window.OnBackInvokedDispatcher
 import bayern.kickner.ruinborn.BuildConfig
+import bayern.kickner.ruinborn.client.FramePace
 import bayern.kickner.ruinborn.client.LaunchOptions
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.ui.DisplayEdges
@@ -16,6 +21,12 @@ import java.util.concurrent.TimeUnit
 
 /** Android entry point: portrait, fullscreen, HTTP engine OkHttp (concept section 12). */
 class AndroidLauncher : AndroidApplication() {
+    /** The intro film, only at the very first start (E-147). */
+    private var film: IntroFilm? = null
+
+    /** Since Android 13 the back gesture comes this way, before that as a key. */
+    private var back: Any? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val config = AndroidApplicationConfiguration().apply {
@@ -31,7 +42,48 @@ class AndroidLauncher : AndroidApplication() {
             game.displayEdges = displayEdges(insets)
             view.onApplyWindowInsets(insets)
         }
+        // The game draws 60 pictures per second at most (FramePace). A display that knows it can slow down as well, that saves the most.
+        window.attributes = window.attributes.apply { preferredRefreshRate = FramePace.RATE.toFloat() }
         initialize(game, config)
+        if (savedInstanceState == null && IntroFilm.due(this)) show(IntroFilm(this, ::remove))
+    }
+
+    private fun show(film: IntroFilm) {
+        this.film = film
+        addContentView(film, ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            back = OnBackInvokedCallback { film.end() }.also { onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_OVERLAY, it) }
+        }
+    }
+
+    private fun remove(film: IntroFilm) {
+        this.film = null
+        (film.parent as? ViewGroup)?.removeView(film)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) (back as? OnBackInvokedCallback)?.let(onBackInvokedDispatcher::unregisterOnBackInvokedCallback)
+        back = null
+    }
+
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val shown = film
+        if (shown == null || event.keyCode != KeyEvent.KEYCODE_BACK) return super.dispatchKeyEvent(event)
+        if (event.action == KeyEvent.ACTION_UP) shown.end()
+        return true
+    }
+
+    override fun onPause() {
+        film?.pause()
+        super.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        film?.resume()
+    }
+
+    /** Whoever leaves the app during the film has seen enough. */
+    override fun onStop() {
+        film?.end()
+        super.onStop()
     }
 
     /** Ktor cannot send pings with OkHttp, so OkHttp does it itself. Without them nobody would notice a dead connection (E-76). */

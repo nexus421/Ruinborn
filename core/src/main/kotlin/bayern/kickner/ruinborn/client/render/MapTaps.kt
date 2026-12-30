@@ -40,8 +40,7 @@ private fun MapObjectDto.reach(rules: Rules): Reach? = when (kind) {
     MapObjectKind.NEST -> reach(BuildingSprite.NEST.def, NEST_SIZE)
     MapObjectKind.FIELD -> resType?.let { reach(SpriteMap.field(it).at(level)) }
     MapObjectKind.ZOMBIE -> zombieGroup(level).map { z ->
-        val side = abs(Iso.screenX(z.dx, z.dy)) + z.unit.width / 2f / z.unit.scale
-        Reach(side, Iso.screenY(z.dx, z.dy) + (z.unit.height - z.unit.anchorY) / z.unit.scale)
+        Reach(abs(Iso.screenX(z.dx, z.dy)) + z.unit.half, Iso.screenY(z.dx, z.dy) + z.unit.high)
     }.let { all -> Reach(all.maxOf { it.half }, all.maxOf { it.top }) }
 }
 

@@ -1,5 +1,6 @@
 package bayern.kickner.ruinborn.client.render.gfx
 
+import bayern.kickner.ruinborn.client.render.Yaw
 import com.badlogic.gdx.graphics.Texture
 import com.badlogic.gdx.graphics.g2d.Animation
 import com.badlogic.gdx.graphics.g2d.Animation.PlayMode
@@ -31,24 +32,39 @@ object Iso {
 }
 
 /**
- * Access to all sprites from the atlases `world` (whatever stands still on the map), `game` (everything that moves) and `ui` (icons and
- * shapes). The first atlas that has a sprite is taken, so the map gets as much as possible from a single picture.
- * Animations are built and cached on first access. They are stateless and can be shared by
- * any number of units (each unit only keeps its own stateTime).
+ * Access to all sprites: [world] is the page of the landscape, [ui] the one of icons and shapes, and [game] the list of everything in the catalog,
+ * on whatever page it is (see `PackTextures` in the tools). Animations are built and cached on first access. They are stateless and can be shared
+ * by any number of units (each unit only keeps its own stateTime).
  */
-class GameSprites(private val atlases: List<TextureAtlas>) {
+class GameSprites(private val world: TextureAtlas, private val game: TextureAtlas, private val ui: TextureAtlas) {
     private val cache = HashMap<String, Animation<AtlasRegion>>()
-    private val units = HashMap<UnitSprite, Array<Animation<AtlasRegion>?>>()
+
+    /** Asked for by every figure in every frame, so they are lists by number instead of maps. */
+    private val figures = arrayOfNulls<Animation<AtlasRegion>>(UnitSprite.entries.size * SLOTS)
+    private val simple = arrayOfNulls<Animation<AtlasRegion>>(UnitSprite.entries.size * SLOTS)
 
     fun anim(def: SpriteDef): Animation<AtlasRegion> = load(def.region, def.frames, def.frameDuration, def.loop)
 
-    fun anim(unit: UnitSprite, action: UnitAction, dir: Dir): Animation<AtlasRegion> {
-        val slots = units.getOrPut(unit) { arrayOfNulls(UnitAction.entries.size * Dir.entries.size) }
-        val i = action.ordinal * Dir.entries.size + dir.ordinal
-        return slots[i] ?: run {
-            val spec = requireNotNull(unit.actions[action]) { "${unit.name} hat keine Aktion ${action.name}" }
-            load(unit.region(action, dir), spec.frames, spec.frameDuration, spec.loop).also { slots[i] = it }
+    /** Somebody who looks to [yaw], or to the closest direction there are pictures for. */
+    fun anim(unit: UnitSprite, action: UnitAction, yaw: Float): Animation<AtlasRegion> {
+        val spec = requireNotNull(unit.actions[action]) { "${unit.name} hat keine Aktion ${action.name}" }
+        val heading = Yaw.heading(yaw, spec.headings)
+        return figures.slot(unit, action, heading) { load(unit.region(action, heading), spec.frames, spec.frameDuration, spec.loop) }
+    }
+
+    /** The same with four directions and a few pictures, from the page of the landscape. For the saver mode and for a map seen from far away. */
+    fun simple(unit: UnitSprite, action: UnitAction, yaw: Float): Animation<AtlasRegion> {
+        val dir = Yaw.dir(yaw)
+        return simple.slot(unit, action, dir.ordinal) {
+            val regions = world.findRegions(unit.region(action, dir))
+            check(regions.size > 0) { "world: ${unit.region(action, dir)} fehlt" }
+            Animation<AtlasRegion>(if (action == UnitAction.IDLE) SIMPLE_IDLE else SIMPLE_FRAME, regions, PlayMode.LOOP)
         }
+    }
+
+    private inline fun Array<Animation<AtlasRegion>?>.slot(unit: UnitSprite, action: UnitAction, heading: Int, make: () -> Animation<AtlasRegion>): Animation<AtlasRegion> {
+        val i = unit.ordinal * SLOTS + action.ordinal * Yaw.HEADINGS + heading
+        return this[i] ?: make().also { this[i] = it }
     }
 
     /** Single frame, e.g. an icon (Scene2D: `TextureRegionDrawable(sprites.frame(IconSprite.FOOD.def))`). */
@@ -62,13 +78,17 @@ class GameSprites(private val atlases: List<TextureAtlas>) {
 
     private fun load(region: String, frames: Int, duration: Float, loop: Boolean): Animation<AtlasRegion> =
         cache.getOrPut(region) {
-            val regions = atlases.firstNotNullOfOrNull { a -> a.findRegions(region).takeIf { it.size > 0 } } // sorted by index
+            // Figures are in the lists `game` and `world`, the first one knows all their pictures.
+            val regions = listOf(game, world, ui).firstNotNullOfOrNull { a -> a.findRegions(region).takeIf { it.size > 0 } } // sorted by index
             check(regions?.size == frames) { "Atlas-Region '$region': erwartet $frames Frame(s), gefunden ${regions?.size ?: 0}" }
             Animation<AtlasRegion>(duration, regions, if (loop) PlayMode.LOOP else PlayMode.NORMAL)
         }
 
     private companion object {
         const val SHAPE_FRAME = 0.11f
+        const val SIMPLE_IDLE = 0.5f
+        const val SIMPLE_FRAME = 0.13f
+        val SLOTS = UnitAction.entries.size * Yaw.HEADINGS
     }
 }
 
@@ -121,8 +141,18 @@ private fun corner(i: Int, x: Float, y: Float, color: Float, u: Float, v: Float)
     quad[i * 5 + 4] = v
 }
 
-/** Unit at the world point (wx, wy), e.g. (tx + 0.5, ty + 0.5) for the tile center. */
-fun Batch.drawUnit(sprites: GameSprites, unit: UnitSprite, action: UnitAction, dir: Dir, wx: Float, wy: Float, stateTime: Float, size: Float = 1f, z: Float = 0f) {
-    val frame = sprites.anim(unit, action, dir).getKeyFrame(stateTime)
-    drawAnchored(frame, Iso.screenX(wx, wy), Iso.screenY(wx, wy) + z, unit.anchorX, unit.anchorY, size / unit.scale)
+/**
+ * A figure with its feet on the screen point (sx, sy). [turn] in degrees around the feet and [stretch] in its height are for somebody who stands and
+ * breathes: that fills the time between two pictures.
+ */
+fun Batch.drawFigure(frame: AtlasRegion, unit: UnitSprite, sx: Float, sy: Float, size: Float = 1f, turn: Float = 0f, stretch: Float = 1f) {
+    if (turn == 0f && stretch == 1f) return drawAnchored(frame, sx, sy, unit.anchorX, unit.anchorY, size / unit.scale)
+    val k = size / unit.scale
+    val ox = (unit.anchorX - frame.offsetX) * k
+    val oy = (unit.anchorY - frame.offsetY) * k
+    draw(frame, sx - ox, sy - oy, ox, oy, frame.regionWidth * k, frame.regionHeight * k, 1f, stretch, turn)
 }
+
+/** A soft picture around its middle, e.g. a puff of smoke. */
+fun Batch.drawPuff(region: AtlasRegion, sx: Float, sy: Float, size: Float, turn: Float) =
+    draw(region, sx - size / 2, sy - size / 2, size / 2, size / 2, size, size, 1f, 1f, turn)

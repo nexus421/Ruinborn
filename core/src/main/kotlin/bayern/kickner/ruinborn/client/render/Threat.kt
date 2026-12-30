@@ -62,5 +62,9 @@ class ThreatLevels {
     }
 
     /** `null` without any troops. */
-    fun of(level: Int, rules: Rules): FightRating? = ratings.getOrPut(level) { rules.zombieForecast(march, bonuses, level)?.rating }
+    fun of(level: Int, rules: Rules): FightRating? {
+        // Not getOrPut: it would calculate again for every zombie in every frame as long as there are no troops.
+        if (level !in ratings) ratings[level] = rules.zombieForecast(march, bonuses, level)?.rating
+        return ratings[level]
+    }
 }

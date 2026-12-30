@@ -620,6 +620,32 @@ Plan and design: `docs/superpowers/plans/2026-12-29-world-and-fortresses.md` and
 - `RandomPlayTest` with seed 10 found an old mistake: whoever joined another alliance still counted as an open request at the first one.
 - What this repository called 0.4.0 and 0.5.0 was never published. Both are part of 0.4.0 now.
 
+## 35. Realistic pictures and a living world (30.12.2026)
+
+Plan and design: `docs/superpowers/plans/2026-12-30-living-world.md` and `docs/superpowers/specs/2026-12-30-living-world-design.md` (E-138 to E-148).
+The owner played a test app with the new pictures for a day before the rest was built.
+
+- Pictures: path tracer in C++, all models, ground, city, outposts, places and icons rendered anew.
+- Movement: people, all kinds of zombies and the boss with whole steps and 16 headings, battles as scenes, gate, guards, searchlights, builders, shooters,
+  crews in the jeeps, flags, smoke, fire, crows, wind turbine, light on the water.
+- Streets: four kinds in the city, roads of the base with edges in every stage. The tile plan did not change with them.
+- Tests: `MotionTest`, `FightTest`, `RanksTest`, `WatchTest`, `BaseWaysTest`, `LivingWorldTest`, `MapMotionTest`, `LaterTest`, `IntroOnceTest`, `FramePaceTest`, `SceneryTest` (first tests
+  of the module `tools`). No existing test was changed.
+- `BaseWaysTest` found old mistakes: a way led through a tree, a hut and a rock, workers stood in each other at a crossing, the jeep ran over people.
+- `SceneryTest` found crates, lamps and a container that stood on the wider roads of the last stages.
+- Pink dots on one roof came from the palette, not from the model (E-146).
+- An independent review of the finished code found twelve mistakes, all of them fixed with a test: a crash when the estimated server time steps back during a
+  fight, rallies that jumped to another side, marches that a later fight on the same tile called back, zombies that defended outposts of an alliance,
+  figures that vanished at the end of a fight, a wind turbine without blades and some more.
+- Intro film: `tools/film` with a renderer, faces and seven shots, `IntroFilm` plays it at the very first start. The film itself is rendered by the owner
+  on a faster computer, until then the app starts without it.
+- All scenes checked for whether they make sense (E-149). Shooters aimed past their targets in seven of eight looks, somebody hammered on the plants of
+  an acre, a settler turned her back to the fire and three stood around one that was no longer there, soldiers of the film fired towards the family.
+  Tests: `PracticeTest`, `ShootingRangeTest`, additions to `BaseWaysTest` and `MapMotionTest`, and the first tests in Python for models and film.
+- The steel fields became scrapyards, the richest one with a crane on tracks (`scrapyard.py`). `test_scrapyard.py` checks that its load does not hang over the worker.
+- Two more mistakes came up on the way: holes in three roofs from the palette (E-146), and headlights in the film that were too weak to be seen.
+- `RankingsTest.aLateAnswerLeavesTheShownListAlone` can fail on a busy computer: it expects two requests that run at the same time in a fixed order.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

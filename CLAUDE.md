@@ -14,7 +14,7 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 | `desktop` | no sources | packages `lwjgl3` per OS with bundled Java (Compose Multiplatform Gradle plugin, E-32) |
 | `android` | Android (AGP 9, JVM 17) | Android launcher (Ktor engine OkHttp), manifest, icons. Only included if an Android SDK is found |
 | `server` | Kotlin/JVM 25 | Ktor server, single-writer engine, SQLite/Exposed, jobs, admin, simulation |
-| `tools` | Kotlin/JVM 25 | `paintScenery` (needs `shared`), `generateFonts`, `packTextures` (run it last) |
+| `tools` | Kotlin/JVM 25 | `paintScenery` (needs `shared`), `generateFonts`, `packTextures` (run it after the others) |
 
 ## Conventions
 
@@ -29,8 +29,12 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 - New DTO fields always get a default value (older clients ignore unknown fields).
 - What may stand on a tile of the map comes from `WorldPlan`, which reads `shared/world/tiles.txt`. `paintScenery` writes that file together
   with the pictures, never edit it by hand (E-131). The server places objects only through `engine/Placement.kt` (E-133).
-- Pictures: whatever stands still on the map belongs into the atlas `world`, so the map draws from one texture. The app may load no page above
-  2048 × 2048. Order and overlaps are tested pixel by pixel (`BasePictureTest`, `WorldPictureTest`).
+- Pictures: whatever stands still on the map belongs into the page `world`, so the map draws from one texture. People are in `people`, zombies in
+  `horde`, `game.atlas` only lists all three. The app may load no page above 2048 × 2048. Order and overlaps are tested pixel by pixel
+  (`BasePictureTest`, `WorldPictureTest`).
+- On the map figures wait in `Later` until something touches them (E-148). Whatever else is drawn between them calls `later.touch` or `later.flush` first.
+- Everything that moves is a pure function of the time (E-139): no state that is updated per frame. Who walks where is tested over minutes
+  (`BaseWaysTest`, `FightTest`, `RanksTest`, `WatchTest`). In the saver mode nothing moves but what the game needs.
 - Dialogs: after `close()`, `stage` is null. Store it in a variable first if another dialog is opened afterwards.
 - All client texts live in `assets/i18n/strings.properties` (German). The test `AssetsTest` checks that every key used exists.
 - A new command needs an entry in `PlayerActionsTest`, a new dialog one in `DialogWidthTest` (E-79). Both use the real app through `TestApp`.
@@ -70,10 +74,12 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 ./gradlew :android:installDebug -Pruinborn.androidServerUrl=http://10.0.2.2:8080   # app in the emulator
 ./gradlew :server:runSim                                # balancing simulation → sim-result.csv
 python3 tools/balance/longrun.py                        # years to HQ 100, estimated from balance.json
-python3 tools/sprites/generate.py                       # all sprites, about 5 minutes. Then paintScenery, then packTextures
+python3 tools/sprites/generate.py                       # all sprites, only renders what has changed. Then paintScenery, then packTextures
 ./gradlew :tools:paintScenery                           # ground, walls, world map and shared/world/tiles.txt
-./gradlew :tools:packTextures                           # atlases world, game and ui
+./gradlew :tools:packTextures                           # pages world, people, horde and ui
+python3 tools/sprites/shrink.py                         # palettes for the finished pages, before a commit
 ./gradlew :desktop:packageDistributionForCurrentOS      # desktop package for this OS with bundled Java
 python3 -m unittest discover tools/player               # tests of the player scripts
+python3 -m unittest discover tools/sprites              # tests of the models and palettes (numpy, scipy, Pillow), same for tools/film
 deploy/test/run.sh                                      # install script scenarios in Debian 13 containers (Docker)
 ```

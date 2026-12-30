@@ -20,12 +20,21 @@ data class SpriteDef(
     val scale: Float = 1f,
 )
 
+enum class MarkKind { FLAG, SMOKE, ROTOR, FIRE, TARGET }
+
+/** A place on a picture at which something moves, or a target: ([x], [y]) in units from its anchor, y upwards. [color] of the cloth or of the smoke as RGB. */
+data class Mark(val kind: MarkKind, val x: Float, val y: Float, val size: Float, val color: Int)
+
 /** Look of a building from [level] on. */
-data class Look(val level: Int, val def: SpriteDef)
+data class Look(val level: Int, val def: SpriteDef, val marks: List<Mark> = emptyList())
 
-data class AnimSpec(val frames: Int, val frameDuration: Float, val loop: Boolean)
+/** Place of a guard: ([x], [y]) in tiles from the middle of a tower or a pillar, [z] units above the ground. [seen] = not behind a window. */
+data class Stand(val x: Float, val y: Float, val z: Float, val seen: Boolean)
 
-/** Facing of a unit. dx/dy = direction in world (tile) coordinates. */
+/** Pictures of an action. [headings] = 4 (only [Dir]), 8 or 16 directions around the circle. */
+data class AnimSpec(val frames: Int, val frameDuration: Float, val loop: Boolean, val headings: Int = 4)
+
+/** Main heading of a unit. dx/dy = direction in world (tile) coordinates. */
 enum class Dir(val key: String, val dx: Float, val dy: Float) {
     SE("se", 1.0f, 0.0f),
     SW("sw", 0.0f, 1.0f),
@@ -45,14 +54,22 @@ enum class Dir(val key: String, val dx: Float, val dy: Float) {
 
 enum class UnitAction(val key: String) {
     IDLE("idle"),
+    TURN("turn"),
     WALK("walk"),
     ATTACK("attack"),
     WORK("work"),
+    HOE("hoe"),
+    CHOP("chop"),
     DIE("die"),
     DRIVE("drive"),
-    WRECK("wreck"),
+    FLY("fly"),
+    SIT("sit"),
 }
 
+/**
+ * A figure. [stride] = way it gets ahead in tiles with one round of [UnitAction.WALK], 0 if it never walks. All pictures are in the list `game.atlas`,
+ * simple ones with four headings and few pictures also in `world.atlas`. While it stands it is [high] units high and reaches [half] units to both sides.
+ */
 enum class UnitSprite(
     val key: String,
     val width: Int,
@@ -60,55 +77,62 @@ enum class UnitSprite(
     val anchorX: Int,
     val anchorY: Int,
     val scale: Float,
+    val stride: Float,
+    val half: Float,
+    val high: Float,
     val actions: Map<UnitAction, AnimSpec>,
 ) {
-    SOLDIER("soldier", 104, 89, 52, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.ATTACK to AnimSpec(3, 0.09f, true))),
-    WORKER("worker", 84, 100, 42, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.WORK to AnimSpec(4, 0.12f, true))),
-    SETTLER("settler", 46, 80, 23, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true))),
-    SETTLER_B("settler_b", 46, 80, 23, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true))),
-    ZOMBIE("zombie", 74, 88, 37, 10, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.45f, true), UnitAction.WALK to AnimSpec(4, 0.2f, true), UnitAction.ATTACK to AnimSpec(3, 0.13f, true))),
-    BRUTE("brute", 96, 105, 48, 13, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true))),
-    BITER("biter", 86, 101, 43, 12, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
-    ARMORED("armored", 100, 114, 50, 13, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
-    BASHER("basher", 158, 162, 79, 16, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
-    MUTANT("mutant", 168, 173, 84, 19, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
-    NIGHTMARE("nightmare", 196, 201, 98, 23, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.ATTACK to AnimSpec(3, 0.15f, true))),
-    JEEP("jeep", 124, 127, 62, 33, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.12f, true), UnitAction.DRIVE to AnimSpec(4, 0.08f, true), UnitAction.WRECK to AnimSpec(1, 1.0f, false))),
-    SHOOTER("shooter", 156, 117, 78, 37, 2f, mapOf(UnitAction.IDLE to AnimSpec(2, 0.5f, true), UnitAction.WALK to AnimSpec(4, 0.13f, true), UnitAction.ATTACK to AnimSpec(3, 0.09f, true), UnitAction.DIE to AnimSpec(4, 0.14f, false))),
+    SOLDIER("soldier", 150, 114, 75, 30, 2f, 0.205f, 15.5f, 33.5f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.6f, true), UnitAction.WALK to AnimSpec(8, 0.1f, true, 16), UnitAction.ATTACK to AnimSpec(3, 0.09f, true, 16), UnitAction.DIE to AnimSpec(5, 0.13f, false))),
+    WORKER("worker", 124, 109, 62, 16, 2f, 0.285f, 19.0f, 34.0f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.6f, true), UnitAction.WALK to AnimSpec(8, 0.1f, true, 16), UnitAction.WORK to AnimSpec(6, 0.11f, true), UnitAction.HOE to AnimSpec(6, 0.2f, true), UnitAction.CHOP to AnimSpec(6, 0.13f, true))),
+    SETTLER("settler", 84, 79, 42, 11, 2f, 0.285f, 20.5f, 33.0f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.7f, true), UnitAction.WALK to AnimSpec(8, 0.1f, true, 16))),
+    SETTLER_B("settler_b", 84, 79, 42, 11, 2f, 0.27f, 20.5f, 33.0f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.7f, true), UnitAction.WALK to AnimSpec(8, 0.1f, true, 16))),
+    ZOMBIE("zombie", 176, 118, 88, 37, 2f, 0.165f, 23.0f, 33.5f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.42f, true), UnitAction.TURN to AnimSpec(1, 1.0f, false, 16), UnitAction.WALK to AnimSpec(8, 0.16f, true, 16), UnitAction.ATTACK to AnimSpec(4, 0.16f, true), UnitAction.DIE to AnimSpec(5, 0.13f, false, 8))),
+    BRUTE("brute", 210, 154, 105, 40, 2f, 0f, 33.5f, 46.0f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.42f, true), UnitAction.TURN to AnimSpec(1, 1.0f, false, 16), UnitAction.ATTACK to AnimSpec(4, 0.16f, true), UnitAction.DIE to AnimSpec(4, 0.15f, false))),
+    BITER("biter", 170, 126, 85, 33, 2f, 0f, 26.5f, 38.0f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.42f, true), UnitAction.TURN to AnimSpec(1, 1.0f, false, 16), UnitAction.ATTACK to AnimSpec(4, 0.16f, true), UnitAction.DIE to AnimSpec(4, 0.15f, false))),
+    ARMORED("armored", 194, 145, 97, 39, 2f, 0f, 30.5f, 44.0f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.42f, true), UnitAction.TURN to AnimSpec(1, 1.0f, false, 16), UnitAction.ATTACK to AnimSpec(4, 0.16f, true), UnitAction.DIE to AnimSpec(4, 0.15f, false))),
+    BASHER("basher", 194, 165, 97, 38, 1.65f, 0f, 49.7f, 51.5f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.42f, true), UnitAction.TURN to AnimSpec(1, 1.0f, false, 16), UnitAction.ATTACK to AnimSpec(4, 0.16f, true), UnitAction.DIE to AnimSpec(4, 0.15f, false))),
+    MUTANT("mutant", 226, 170, 113, 46, 1.65f, 0f, 44.8f, 59.4f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.42f, true), UnitAction.TURN to AnimSpec(1, 1.0f, false, 16), UnitAction.ATTACK to AnimSpec(4, 0.16f, true), UnitAction.DIE to AnimSpec(4, 0.15f, false))),
+    NIGHTMARE("nightmare", 264, 197, 132, 53, 1.65f, 0f, 52.7f, 77.6f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.42f, true), UnitAction.TURN to AnimSpec(1, 1.0f, false, 16), UnitAction.ATTACK to AnimSpec(4, 0.16f, true), UnitAction.DIE to AnimSpec(4, 0.15f, false))),
+    JEEP("jeep", 170, 152, 85, 34, 2f, 0f, 40.0f, 57.0f, mapOf(UnitAction.IDLE to AnimSpec(1, 1.0f, false), UnitAction.DRIVE to AnimSpec(2, 0.06f, true, 16))),
+    SHOOTER("shooter", 122, 86, 61, 9, 2f, 0f, 15.5f, 34.0f, mapOf(UnitAction.IDLE to AnimSpec(4, 0.6f, true), UnitAction.ATTACK to AnimSpec(3, 0.09f, true))),
+    CROW("crow", 56, 48, 28, 23, 2f, 0f, 9.5f, 12.0f, mapOf(UnitAction.FLY to AnimSpec(4, 0.1f, true, 8), UnitAction.SIT to AnimSpec(1, 1.0f, false, 8))),
     ;
 
     fun region(action: UnitAction, dir: Dir): String = "unit/$key/${action.key}_${dir.key}"
+
+    /** [heading] = 0 to 15, 22.5 degrees apart, every fourth one is a [Dir]. */
+    fun region(action: UnitAction, heading: Int): String = region(action, Dir.entries[heading / 4]) + if (heading % 4 == 0) "" else "${heading % 4}"
 }
 
 /** Object of the world map, in the atlas. footprint = edge length in tiles at full size. */
 enum class BuildingSprite(val footprint: Int, val looks: List<Look>) {
     MAPBASE(2, listOf(
-        Look(1, SpriteDef("building/mapbase-1", 1, 1.0f, false, 242, 141, 121, 59)),
-        Look(5, SpriteDef("building/mapbase-2", 1, 1.0f, false, 282, 181, 141, 66)),
-        Look(10, SpriteDef("building/mapbase-3", 1, 1.0f, false, 282, 189, 141, 66)),
-        Look(20, SpriteDef("building/mapbase-4", 1, 1.0f, false, 282, 203, 141, 66)),
-        Look(35, SpriteDef("building/mapbase-5", 1, 1.0f, false, 282, 217, 141, 66)),
-        Look(50, SpriteDef("building/mapbase-6", 1, 1.0f, false, 282, 230, 141, 66)),
-        Look(75, SpriteDef("building/mapbase-7", 1, 1.0f, false, 282, 234, 141, 66)),
-        Look(100, SpriteDef("building/mapbase-8", 1, 1.0f, false, 282, 274, 141, 66)),
+        Look(1, SpriteDef("building/mapbase-1", 1, 1.0f, false, 238, 139, 119, 58)),
+        Look(5, SpriteDef("building/mapbase-2", 1, 1.0f, false, 278, 180, 139, 64)),
+        Look(10, SpriteDef("building/mapbase-3", 1, 1.0f, false, 278, 188, 139, 64)),
+        Look(20, SpriteDef("building/mapbase-4", 1, 1.0f, false, 278, 201, 139, 64)),
+        Look(35, SpriteDef("building/mapbase-5", 1, 1.0f, false, 278, 215, 139, 64)),
+        Look(50, SpriteDef("building/mapbase-6", 1, 1.0f, false, 278, 226, 139, 64)),
+        Look(75, SpriteDef("building/mapbase-7", 1, 1.0f, false, 278, 231, 139, 64)),
+        Look(100, SpriteDef("building/mapbase-8", 1, 1.0f, false, 278, 271, 139, 64)),
     )),
     FIELD_FOOD(1, listOf(
-        Look(1, SpriteDef("building/field_food-1", 1, 1.0f, false, 212, 105, 106, 36, 2f)),
-        Look(4, SpriteDef("building/field_food-2", 1, 1.0f, false, 212, 124, 106, 55, 2f)),
-        Look(8, SpriteDef("building/field_food-3", 1, 1.0f, false, 280, 126, 140, 55, 2f)),
+        Look(1, SpriteDef("building/field_food-1", 1, 1.0f, false, 214, 99, 107, 36, 2f)),
+        Look(4, SpriteDef("building/field_food-2", 1, 1.0f, false, 214, 116, 107, 53, 2f)),
+        Look(8, SpriteDef("building/field_food-3", 1, 1.0f, false, 276, 123, 138, 53, 2f)),
     )),
     FIELD_WOOD(1, listOf(
-        Look(1, SpriteDef("building/field_wood-1", 1, 1.0f, false, 202, 165, 101, 37, 2f)),
-        Look(4, SpriteDef("building/field_wood-2", 1, 1.0f, false, 246, 171, 123, 37, 2f)),
-        Look(8, SpriteDef("building/field_wood-3", 1, 1.0f, false, 202, 174, 101, 37, 2f)),
+        Look(1, SpriteDef("building/field_wood-1", 1, 1.0f, false, 196, 181, 98, 55, 2f)),
+        Look(4, SpriteDef("building/field_wood-2", 1, 1.0f, false, 244, 188, 122, 55, 2f)),
+        Look(8, SpriteDef("building/field_wood-3", 1, 1.0f, false, 196, 190, 98, 55, 2f)),
     )),
     FIELD_STEEL(1, listOf(
-        Look(1, SpriteDef("building/field_steel-1", 1, 1.0f, false, 180, 96, 90, 28, 2f)),
-        Look(4, SpriteDef("building/field_steel-2", 1, 1.0f, false, 128, 98, 64, 21, 2f)),
-        Look(8, SpriteDef("building/field_steel-3", 1, 1.0f, false, 196, 140, 98, 23, 2f)),
+        Look(1, SpriteDef("building/field_steel-1", 1, 1.0f, false, 156, 91, 78, 29, 2f)),
+        Look(4, SpriteDef("building/field_steel-2", 1, 1.0f, false, 168, 90, 84, 40, 2f)),
+        Look(8, SpriteDef("building/field_steel-3", 1, 1.0f, false, 234, 205, 117, 41, 2f)),
     )),
     NEST(2, listOf(
-        Look(1, SpriteDef("building/nest-1", 4, 0.3f, true, 160, 99, 80, 40)),
+        Look(1, SpriteDef("building/nest-1", 4, 0.3f, true, 158, 96, 79, 38)),
     )),
     ;
 
@@ -116,107 +140,108 @@ enum class BuildingSprite(val footprint: Int, val looks: List<Look>) {
     val def: SpriteDef get() = looks.first().def
 
     /** Look at [level]: the last one that has already begun. */
-    fun at(level: Int): SpriteDef = (looks.lastOrNull { it.level <= level } ?: looks.first()).def
+    fun at(level: Int): SpriteDef = look(level).def
+    fun look(level: Int): Look = looks.lastOrNull { it.level <= level } ?: looks.first()
 }
 
 /** Building of the base, one file per look: assets/<region>.png with the frames next to each other. */
 enum class BaseSprite(val footprint: Int, val looks: List<Look>) {
     HQ(3, listOf(
-        Look(1, SpriteDef("building/hq-1", 4, 0.18f, true, 496, 405, 248, 114, 2f)),
-        Look(5, SpriteDef("building/hq-2", 4, 0.18f, true, 560, 454, 280, 122, 2f)),
-        Look(10, SpriteDef("building/hq-3", 4, 0.18f, true, 572, 436, 286, 103, 2f)),
-        Look(20, SpriteDef("building/hq-4", 4, 0.18f, true, 614, 491, 307, 134, 2f)),
-        Look(35, SpriteDef("building/hq-5", 4, 0.18f, true, 666, 557, 333, 135, 2f)),
-        Look(50, SpriteDef("building/hq-6", 4, 0.18f, true, 820, 558, 410, 195, 2f)),
-        Look(75, SpriteDef("building/hq-7", 4, 0.18f, true, 832, 586, 416, 198, 2f)),
-        Look(100, SpriteDef("building/hq-8", 4, 0.18f, true, 832, 676, 416, 198, 2f)),
+        Look(1, SpriteDef("building/hq-1", 1, 1.0f, false, 490, 401, 245, 111, 2f), listOf(Mark(MarkKind.FIRE, 12.8f, -47.3f, 0.52f, 0xffffff), Mark(MarkKind.FLAG, 60.8f, 35.4f, 0.93f, 0x34629e))),
+        Look(5, SpriteDef("building/hq-2", 1, 1.0f, false, 558, 448, 279, 118, 2f), listOf(Mark(MarkKind.FLAG, 44.8f, 37.5f, 1.0f, 0x34629e))),
+        Look(10, SpriteDef("building/hq-3", 1, 1.0f, false, 572, 435, 286, 104, 2f), listOf(Mark(MarkKind.FLAG, 70.4f, 100.2f, 1.0f, 0x34629e))),
+        Look(20, SpriteDef("building/hq-4", 1, 1.0f, false, 602, 492, 301, 137, 2f), listOf(Mark(MarkKind.FLAG, 49.9f, 151.8f, 1.07f, 0x34629e))),
+        Look(35, SpriteDef("building/hq-5", 1, 1.0f, false, 654, 551, 327, 131, 2f), listOf(Mark(MarkKind.FLAG, 108.8f, 97.3f, 1.07f, 0x34629e))),
+        Look(50, SpriteDef("building/hq-6", 1, 1.0f, false, 816, 543, 408, 193, 2f), listOf(Mark(MarkKind.FLAG, 9.6f, 169.1f, 1.07f, 0x34629e), Mark(MarkKind.FLAG, 163.8f, 93.5f, 0.71f, 0x34629e), Mark(MarkKind.FLAG, -163.8f, 93.5f, 0.71f, 0x34629e))),
+        Look(75, SpriteDef("building/hq-7", 1, 1.0f, false, 826, 583, 413, 195, 2f)),
+        Look(100, SpriteDef("building/hq-8", 1, 1.0f, false, 826, 667, 413, 195, 2f), listOf(Mark(MarkKind.FLAG, 163.8f, 107.4f, 0.71f, 0xc49c4c), Mark(MarkKind.FLAG, -163.8f, 107.4f, 0.71f, 0xc49c4c), Mark(MarkKind.FLAG, 0.0f, 25.5f, 0.71f, 0xc49c4c))),
     )),
     FARM(2, listOf(
-        Look(1, SpriteDef("building/farm-1", 1, 1.0f, false, 298, 174, 149, 51, 2f)),
-        Look(4, SpriteDef("building/farm-2", 1, 1.0f, false, 386, 236, 193, 76, 2f)),
-        Look(10, SpriteDef("building/farm-3", 1, 1.0f, false, 446, 298, 223, 107, 2f)),
-        Look(20, SpriteDef("building/farm-4", 1, 1.0f, false, 454, 297, 227, 104, 2f)),
-        Look(35, SpriteDef("building/farm-5", 1, 1.0f, false, 464, 308, 232, 113, 2f)),
-        Look(60, SpriteDef("building/farm-6", 1, 1.0f, false, 476, 356, 238, 116, 2f)),
-        Look(90, SpriteDef("building/farm-7", 1, 1.0f, false, 472, 387, 236, 113, 2f)),
+        Look(1, SpriteDef("building/farm-1", 1, 1.0f, false, 298, 173, 149, 51, 2f)),
+        Look(4, SpriteDef("building/farm-2", 1, 1.0f, false, 388, 235, 194, 76, 2f)),
+        Look(10, SpriteDef("building/farm-3", 1, 1.0f, false, 448, 298, 224, 107, 2f)),
+        Look(20, SpriteDef("building/farm-4", 1, 1.0f, false, 454, 295, 227, 102, 2f)),
+        Look(35, SpriteDef("building/farm-5", 1, 1.0f, false, 458, 306, 229, 111, 2f)),
+        Look(60, SpriteDef("building/farm-6", 1, 1.0f, false, 468, 354, 234, 112, 2f)),
+        Look(90, SpriteDef("building/farm-7", 1, 1.0f, false, 472, 385, 236, 113, 2f)),
     )),
     BARRACKS(2, listOf(
-        Look(1, SpriteDef("building/barracks-1", 1, 1.0f, false, 374, 211, 187, 80, 2f)),
-        Look(5, SpriteDef("building/barracks-2", 1, 1.0f, false, 378, 225, 189, 72, 2f)),
-        Look(9, SpriteDef("building/barracks-3", 1, 1.0f, false, 390, 218, 195, 78, 2f)),
-        Look(13, SpriteDef("building/barracks-4", 1, 1.0f, false, 464, 257, 232, 108, 2f)),
-        Look(17, SpriteDef("building/barracks-5", 1, 1.0f, false, 438, 319, 219, 103, 2f)),
-        Look(35, SpriteDef("building/barracks-6", 1, 1.0f, false, 430, 395, 215, 96, 2f)),
-        Look(60, SpriteDef("building/barracks-7", 1, 1.0f, false, 468, 442, 234, 99, 2f)),
-        Look(90, SpriteDef("building/barracks-8", 1, 1.0f, false, 472, 437, 236, 110, 2f)),
+        Look(1, SpriteDef("building/barracks-1", 1, 1.0f, false, 354, 206, 177, 77, 2f), listOf(Mark(MarkKind.FIRE, 19.2f, -8.9f, 0.52f, 0xffffff), Mark(MarkKind.FLAG, 70.4f, 47.0f, 0.64f, 0x34629e))),
+        Look(5, SpriteDef("building/barracks-2", 1, 1.0f, false, 374, 220, 187, 68, 2f), listOf(Mark(MarkKind.FLAG, -6.4f, 18.5f, 0.71f, 0x34629e))),
+        Look(9, SpriteDef("building/barracks-3", 1, 1.0f, false, 386, 213, 193, 74, 2f), listOf(Mark(MarkKind.FLAG, 0.0f, 17.0f, 0.71f, 0x34629e))),
+        Look(13, SpriteDef("building/barracks-4", 1, 1.0f, false, 454, 252, 227, 104, 2f), listOf(Mark(MarkKind.FLAG, 3.8f, 4.0f, 0.71f, 0x34629e))),
+        Look(17, SpriteDef("building/barracks-5", 1, 1.0f, false, 428, 314, 214, 99, 2f), listOf(Mark(MarkKind.FLAG, 48.0f, 33.2f, 0.71f, 0x34629e))),
+        Look(35, SpriteDef("building/barracks-6", 1, 1.0f, false, 424, 389, 212, 92, 2f), listOf(Mark(MarkKind.FLAG, 32.0f, 25.2f, 0.71f, 0x34629e))),
+        Look(60, SpriteDef("building/barracks-7", 1, 1.0f, false, 462, 440, 231, 98, 2f), listOf(Mark(MarkKind.FLAG, 76.8f, 126.4f, 0.79f, 0xac342c))),
+        Look(90, SpriteDef("building/barracks-8", 1, 1.0f, false, 468, 435, 234, 109, 2f), listOf(Mark(MarkKind.FLAG, 0.0f, 50.5f, 0.79f, 0xc49c4c))),
     )),
     FACTORY(2, listOf(
-        Look(1, SpriteDef("building/factory-1", 1, 1.0f, false, 320, 239, 160, 79, 2f)),
-        Look(5, SpriteDef("building/factory-2", 1, 1.0f, false, 416, 234, 208, 61, 2f)),
-        Look(9, SpriteDef("building/factory-3", 1, 1.0f, false, 372, 248, 186, 63, 2f)),
-        Look(13, SpriteDef("building/factory-4", 1, 1.0f, false, 436, 284, 218, 85, 2f)),
-        Look(17, SpriteDef("building/factory-5", 1, 1.0f, false, 446, 333, 223, 95, 2f)),
-        Look(35, SpriteDef("building/factory-6", 1, 1.0f, false, 416, 308, 208, 81, 2f)),
-        Look(60, SpriteDef("building/factory-7", 1, 1.0f, false, 488, 424, 244, 90, 2f)),
-        Look(90, SpriteDef("building/factory-8", 1, 1.0f, false, 494, 471, 247, 83, 2f)),
+        Look(1, SpriteDef("building/factory-1", 1, 1.0f, false, 316, 235, 158, 77, 2f)),
+        Look(5, SpriteDef("building/factory-2", 1, 1.0f, false, 412, 249, 206, 78, 2f)),
+        Look(9, SpriteDef("building/factory-3", 1, 1.0f, false, 382, 263, 191, 79, 2f)),
+        Look(13, SpriteDef("building/factory-4", 1, 1.0f, false, 434, 283, 217, 85, 2f)),
+        Look(17, SpriteDef("building/factory-5", 1, 1.0f, false, 444, 331, 222, 94, 2f)),
+        Look(35, SpriteDef("building/factory-6", 1, 1.0f, false, 428, 307, 214, 80, 2f)),
+        Look(60, SpriteDef("building/factory-7", 1, 1.0f, false, 484, 436, 242, 103, 2f)),
+        Look(90, SpriteDef("building/factory-8", 1, 1.0f, false, 488, 482, 244, 95, 2f)),
     )),
     RANGE(2, listOf(
-        Look(1, SpriteDef("building/range-1", 1, 1.0f, false, 294, 208, 147, 74, 2f)),
-        Look(5, SpriteDef("building/range-2", 1, 1.0f, false, 408, 235, 204, 83, 2f)),
-        Look(9, SpriteDef("building/range-3", 1, 1.0f, false, 442, 257, 221, 95, 2f)),
-        Look(13, SpriteDef("building/range-4", 1, 1.0f, false, 450, 256, 225, 105, 2f)),
-        Look(17, SpriteDef("building/range-5", 1, 1.0f, false, 454, 245, 227, 80, 2f)),
-        Look(35, SpriteDef("building/range-6", 1, 1.0f, false, 454, 248, 227, 83, 2f)),
-        Look(60, SpriteDef("building/range-7", 1, 1.0f, false, 476, 310, 238, 88, 2f)),
-        Look(90, SpriteDef("building/range-8", 1, 1.0f, false, 482, 307, 241, 88, 2f)),
+        Look(1, SpriteDef("building/range-1", 1, 1.0f, false, 460, 220, 230, 87, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff))),
+        Look(5, SpriteDef("building/range-2", 1, 1.0f, false, 458, 238, 229, 87, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff))),
+        Look(9, SpriteDef("building/range-3", 1, 1.0f, false, 464, 238, 232, 85, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff))),
+        Look(13, SpriteDef("building/range-4", 1, 1.0f, false, 472, 265, 236, 103, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff))),
+        Look(17, SpriteDef("building/range-5", 1, 1.0f, false, 476, 336, 238, 85, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff))),
+        Look(35, SpriteDef("building/range-6", 1, 1.0f, false, 476, 362, 238, 85, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff))),
+        Look(60, SpriteDef("building/range-7", 1, 1.0f, false, 476, 443, 238, 85, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff), Mark(MarkKind.FLAG, 105.0f, 49.5f, 0.71f, 0xac342c))),
+        Look(90, SpriteDef("building/range-8", 1, 1.0f, false, 476, 435, 238, 85, 2f), listOf(Mark(MarkKind.TARGET, -33.7f, 55.6f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -59.3f, 42.8f, 1.0f, 0xffffff), Mark(MarkKind.TARGET, -84.9f, 30.0f, 1.0f, 0xffffff), Mark(MarkKind.FLAG, 105.0f, 52.9f, 0.79f, 0xc49c4c))),
     )),
     SAWMILL(2, listOf(
-        Look(1, SpriteDef("building/sawmill-1", 1, 1.0f, false, 260, 178, 130, 52, 2f)),
-        Look(10, SpriteDef("building/sawmill-2", 1, 1.0f, false, 404, 267, 202, 105, 2f)),
-        Look(40, SpriteDef("building/sawmill-3", 1, 1.0f, false, 454, 289, 227, 101, 2f)),
+        Look(1, SpriteDef("building/sawmill-1", 1, 1.0f, false, 258, 176, 129, 52, 2f)),
+        Look(10, SpriteDef("building/sawmill-2", 1, 1.0f, false, 402, 262, 201, 102, 2f)),
+        Look(40, SpriteDef("building/sawmill-3", 1, 1.0f, false, 450, 287, 225, 101, 2f)),
     )),
     STEEL_MILL(2, listOf(
-        Look(1, SpriteDef("building/steel_mill-1", 4, 0.18f, true, 310, 289, 155, 76, 2f)),
-        Look(10, SpriteDef("building/steel_mill-2", 4, 0.18f, true, 430, 411, 215, 70, 2f)),
-        Look(40, SpriteDef("building/steel_mill-3", 4, 0.18f, true, 468, 421, 234, 88, 2f)),
+        Look(1, SpriteDef("building/steel_mill-1", 1, 1.0f, false, 310, 211, 155, 73, 2f), listOf(Mark(MarkKind.SMOKE, -60.8f, 57.0f, 0.7f, 0x787674))),
+        Look(10, SpriteDef("building/steel_mill-2", 1, 1.0f, false, 426, 271, 213, 70, 2f), listOf(Mark(MarkKind.SMOKE, -81.3f, 95.0f, 1.0f, 0x787674))),
+        Look(40, SpriteDef("building/steel_mill-3", 1, 1.0f, false, 462, 322, 231, 91, 2f), listOf(Mark(MarkKind.SMOKE, 25.6f, 95.6f, 1.0f, 0x787674), Mark(MarkKind.SMOKE, -3.2f, 81.2f, 1.0f, 0x787674))),
     )),
     WAREHOUSE(2, listOf(
-        Look(1, SpriteDef("building/warehouse-1", 1, 1.0f, false, 296, 221, 148, 83, 2f)),
-        Look(10, SpriteDef("building/warehouse-2", 1, 1.0f, false, 446, 271, 223, 96, 2f)),
-        Look(40, SpriteDef("building/warehouse-3", 1, 1.0f, false, 462, 319, 231, 108, 2f)),
+        Look(1, SpriteDef("building/warehouse-1", 1, 1.0f, false, 292, 216, 146, 79, 2f)),
+        Look(10, SpriteDef("building/warehouse-2", 1, 1.0f, false, 442, 270, 221, 97, 2f)),
+        Look(40, SpriteDef("building/warehouse-3", 1, 1.0f, false, 458, 316, 229, 106, 2f)),
     )),
     HOSPITAL(2, listOf(
-        Look(1, SpriteDef("building/hospital-1", 1, 1.0f, false, 334, 210, 167, 78, 2f)),
-        Look(10, SpriteDef("building/hospital-2", 1, 1.0f, false, 394, 267, 197, 80, 2f)),
-        Look(40, SpriteDef("building/hospital-3", 1, 1.0f, false, 468, 382, 234, 94, 2f)),
+        Look(1, SpriteDef("building/hospital-1", 1, 1.0f, false, 330, 204, 165, 74, 2f), listOf(Mark(MarkKind.FLAG, 0.0f, 10.1f, 0.64f, 0xdedcd4))),
+        Look(10, SpriteDef("building/hospital-2", 1, 1.0f, false, 390, 265, 195, 81, 2f)),
+        Look(40, SpriteDef("building/hospital-3", 1, 1.0f, false, 462, 377, 231, 91, 2f)),
     )),
     LAB(2, listOf(
-        Look(1, SpriteDef("building/lab-1", 1, 1.0f, false, 328, 196, 164, 57, 2f)),
-        Look(10, SpriteDef("building/lab-2", 1, 1.0f, false, 418, 226, 209, 55, 2f)),
-        Look(40, SpriteDef("building/lab-3", 1, 1.0f, false, 468, 359, 234, 90, 2f)),
+        Look(1, SpriteDef("building/lab-1", 1, 1.0f, false, 326, 191, 163, 54, 2f)),
+        Look(10, SpriteDef("building/lab-2", 1, 1.0f, false, 414, 231, 207, 59, 2f)),
+        Look(40, SpriteDef("building/lab-3", 1, 1.0f, false, 462, 357, 231, 90, 2f)),
     )),
     RALLY_POINT(2, listOf(
-        Look(1, SpriteDef("building/rally_point-1", 4, 0.18f, true, 430, 276, 215, 92, 2f)),
+        Look(1, SpriteDef("building/rally_point-1", 1, 1.0f, false, 426, 261, 213, 90, 2f), listOf(Mark(MarkKind.FLAG, 0.0f, 79.7f, 1.07f, 0xac342c))),
     )),
     ALLIANCE_CENTER(2, listOf(
-        Look(1, SpriteDef("building/alliance_center-1", 4, 0.18f, true, 444, 370, 222, 94, 2f)),
+        Look(1, SpriteDef("building/alliance_center-1", 1, 1.0f, false, 412, 364, 206, 90, 2f), listOf(Mark(MarkKind.FLAG, 92.8f, 50.4f, 0.71f, 0x34629e), Mark(MarkKind.FLAG, 3.2f, 5.6f, 0.71f, 0x34629e))),
     )),
     HOME(1, listOf(
-        Look(1, SpriteDef("building/home-1", 1, 1.0f, false, 220, 141, 110, 43, 2f)),
-        Look(20, SpriteDef("building/home-2", 1, 1.0f, false, 224, 188, 112, 48, 2f)),
-        Look(50, SpriteDef("building/home-3", 1, 1.0f, false, 238, 250, 119, 51, 2f)),
+        Look(1, SpriteDef("building/home-1", 1, 1.0f, false, 206, 142, 103, 44, 2f)),
+        Look(20, SpriteDef("building/home-2", 1, 1.0f, false, 220, 183, 110, 46, 2f)),
+        Look(50, SpriteDef("building/home-3", 1, 1.0f, false, 232, 248, 116, 47, 2f)),
     )),
     SCAFFOLD(2, listOf(
-        Look(1, SpriteDef("building/scaffold-1", 1, 1.0f, false, 476, 248, 238, 116, 2f)),
+        Look(1, SpriteDef("building/scaffold-1", 1, 1.0f, false, 466, 242, 233, 113, 2f)),
     )),
     SCAFFOLD_LARGE(3, listOf(
-        Look(1, SpriteDef("building/scaffold_large-1", 1, 1.0f, false, 732, 353, 366, 180, 2f)),
+        Look(1, SpriteDef("building/scaffold_large-1", 1, 1.0f, false, 722, 348, 361, 177, 2f)),
     )),
     CONSTRUCTION(2, listOf(
-        Look(1, SpriteDef("building/construction-1", 1, 1.0f, false, 450, 395, 225, 102, 2f)),
+        Look(1, SpriteDef("building/construction-1", 1, 1.0f, false, 444, 390, 222, 99, 2f)),
     )),
     WATCHTOWER(1, listOf(
-        Look(1, SpriteDef("building/watchtower-1", 1, 1.0f, false, 202, 266, 101, 40, 2f)),
+        Look(1, SpriteDef("building/watchtower-1", 1, 1.0f, false, 200, 262, 100, 38, 2f)),
     )),
     ;
 
@@ -224,159 +249,204 @@ enum class BaseSprite(val footprint: Int, val looks: List<Look>) {
     val def: SpriteDef get() = looks.first().def
 
     /** Look at [level]: the last one that has already begun. */
-    fun at(level: Int): SpriteDef = (looks.lastOrNull { it.level <= level } ?: looks.first()).def
+    fun at(level: Int): SpriteDef = look(level).def
+    fun look(level: Int): Look = looks.lastOrNull { it.level <= level } ?: looks.first()
 }
 
 /** The map boss, one file per action: assets/<region>.png with the frames next to each other. */
 enum class BossSprite(val def: SpriteDef) {
-    IDLE(SpriteDef("building/boss-idle", 2, 0.6f, true, 406, 347, 203, 52, 2f)),
-    ATTACK(SpriteDef("building/boss-attack", 3, 0.16f, true, 406, 347, 203, 52, 2f)),
+    IDLE(SpriteDef("building/boss-idle", 6, 0.32f, true, 544, 352, 272, 47, 2f)),
+    ATTACK(SpriteDef("building/boss-attack", 7, 0.1f, true, 544, 352, 272, 47, 2f)),
 }
 
 /** Things of the ruined city, in the atlas. footprint = edge length in tiles, [small] = a tree or a car, nobody misses it from far away. */
 enum class CitySprite(val def: SpriteDef, val footprint: Int = 1, val small: Boolean = false) {
-    SLAB_BLOCK_1(SpriteDef("city/slab-block-1", 1, 1.0f, false, 304, 233, 150, 72, 1.45f), 2),
-    SLAB_BLOCK_2(SpriteDef("city/slab-block-2", 1, 1.0f, false, 281, 211, 150, 68, 1.45f), 2),
-    OFFICE_TOWER_1(SpriteDef("city/office-tower-1", 1, 1.0f, false, 281, 278, 149, 82, 1.45f), 2),
-    OFFICE_TOWER_2(SpriteDef("city/office-tower-2", 1, 1.0f, false, 297, 311, 165, 78, 1.45f), 2),
-    OLD_TOWN_1(SpriteDef("city/old-town-1", 1, 1.0f, false, 315, 222, 155, 67, 1.45f), 2),
-    OLD_TOWN_2(SpriteDef("city/old-town-2", 1, 1.0f, false, 315, 211, 155, 56, 1.45f), 2),
-    OLD_TOWN_3(SpriteDef("city/old-town-3", 1, 1.0f, false, 315, 212, 155, 57, 1.45f), 2),
-    OLD_TOWN_4(SpriteDef("city/old-town-4", 1, 1.0f, false, 315, 202, 155, 47, 1.45f), 2),
-    SUPERMARKET_1(SpriteDef("city/supermarket-1", 1, 1.0f, false, 303, 178, 135, 64, 1.45f), 2),
-    SUPERMARKET_2(SpriteDef("city/supermarket-2", 1, 1.0f, false, 303, 178, 135, 64, 1.45f), 2),
-    CHURCH(SpriteDef("city/church", 1, 1.0f, false, 252, 208, 117, 63, 1.45f), 2),
-    PARKING_GARAGE(SpriteDef("city/parking-garage", 1, 1.0f, false, 296, 206, 144, 76, 1.45f), 2),
-    GAS_STATION(SpriteDef("city/gas-station", 1, 1.0f, false, 235, 168, 103, 70, 1.45f), 2),
-    BUILDING_SITE(SpriteDef("city/building-site", 1, 1.0f, false, 284, 227, 127, 51, 1.45f), 2),
-    DEBRIS_1(SpriteDef("city/debris-1", 1, 1.0f, false, 227, 213, 109, 78, 1.45f), 2),
-    DEBRIS_2(SpriteDef("city/debris-2", 1, 1.0f, false, 279, 190, 130, 62, 1.45f), 2),
-    DEBRIS_3(SpriteDef("city/debris-3", 1, 1.0f, false, 251, 129, 134, 52, 1.45f), 2),
-    DEBRIS_4(SpriteDef("city/debris-4", 1, 1.0f, false, 268, 153, 116, 73, 1.45f), 2),
-    DEBRIS_5(SpriteDef("city/debris-5", 1, 1.0f, false, 234, 221, 119, 73, 1.45f), 2),
-    TERRACES_1(SpriteDef("city/terraces-1", 1, 1.0f, false, 302, 188, 142, 69, 1.45f), 2),
-    TERRACES_2(SpriteDef("city/terraces-2", 1, 1.0f, false, 302, 188, 142, 69, 1.45f), 2),
-    TERRACES_3(SpriteDef("city/terraces-3", 1, 1.0f, false, 302, 188, 142, 69, 1.45f), 2),
-    TERRACES_4(SpriteDef("city/terraces-4", 1, 1.0f, false, 302, 185, 142, 69, 1.45f), 2),
-    FACTORY_1(SpriteDef("city/factory-1", 1, 1.0f, false, 274, 196, 121, 75, 1.45f), 2),
-    FACTORY_2(SpriteDef("city/factory-2", 1, 1.0f, false, 274, 198, 121, 77, 1.45f), 2),
-    TV_TOWER(SpriteDef("city/tv-tower", 1, 1.0f, false, 183, 356, 111, 70, 1.45f), 2),
-    COTTAGE_1(SpriteDef("city/cottage-1", 1, 1.0f, false, 125, 104, 57, 34, 1.45f)),
-    COTTAGE_2(SpriteDef("city/cottage-2", 1, 1.0f, false, 135, 114, 63, 38, 1.45f)),
-    COTTAGE_3(SpriteDef("city/cottage-3", 1, 1.0f, false, 142, 113, 70, 37, 1.45f)),
-    COTTAGE_4(SpriteDef("city/cottage-4", 1, 1.0f, false, 147, 108, 79, 38, 1.45f)),
-    COTTAGE_5(SpriteDef("city/cottage-5", 1, 1.0f, false, 135, 111, 63, 35, 1.45f)),
-    STADIUM(SpriteDef("city/stadium", 1, 1.0f, false, 515, 392, 257, 149, 1.45f), 4),
-    CITY_TREE(SpriteDef("city/city-tree", 1, 1.0f, false, 66, 75, 26, 4, 2f), small = true),
-    CAR_X_1(SpriteDef("city/car-x-1", 1, 1.0f, false, 51, 36, 25, 11, 2f), small = true),
-    CAR_X_2(SpriteDef("city/car-x-2", 1, 1.0f, false, 49, 35, 24, 11, 2f), small = true),
-    CAR_X_3(SpriteDef("city/car-x-3", 1, 1.0f, false, 47, 37, 23, 11, 2f), small = true),
-    CAR_X_4(SpriteDef("city/car-x-4", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
-    CAR_X_5(SpriteDef("city/car-x-5", 1, 1.0f, false, 47, 35, 23, 11, 2f), small = true),
-    CAR_X_6(SpriteDef("city/car-x-6", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
-    CAR_X_7(SpriteDef("city/car-x-7", 1, 1.0f, false, 48, 37, 24, 11, 2f), small = true),
-    CAR_X_8(SpriteDef("city/car-x-8", 1, 1.0f, false, 49, 35, 24, 11, 2f), small = true),
-    CAR_Y_1(SpriteDef("city/car-y-1", 1, 1.0f, false, 47, 37, 23, 11, 2f), small = true),
-    CAR_Y_2(SpriteDef("city/car-y-2", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
-    CAR_Y_3(SpriteDef("city/car-y-3", 1, 1.0f, false, 51, 36, 25, 11, 2f), small = true),
-    CAR_Y_4(SpriteDef("city/car-y-4", 1, 1.0f, false, 49, 37, 24, 11, 2f), small = true),
-    CAR_Y_5(SpriteDef("city/car-y-5", 1, 1.0f, false, 50, 36, 25, 11, 2f), small = true),
-    CAR_Y_6(SpriteDef("city/car-y-6", 1, 1.0f, false, 49, 37, 24, 11, 2f), small = true),
-    CAR_Y_7(SpriteDef("city/car-y-7", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
-    CAR_Y_8(SpriteDef("city/car-y-8", 1, 1.0f, false, 48, 37, 24, 11, 2f), small = true),
-    LEFT_X_1(SpriteDef("city/left-x-1", 1, 1.0f, false, 51, 33, 25, 9, 2f), small = true),
-    LEFT_X_2(SpriteDef("city/left-x-2", 1, 1.0f, false, 51, 35, 25, 10, 2f), small = true),
-    LEFT_X_3(SpriteDef("city/left-x-3", 1, 1.0f, false, 49, 37, 24, 11, 2f), small = true),
-    LEFT_X_4(SpriteDef("city/left-x-4", 1, 1.0f, false, 43, 37, 21, 11, 2f), small = true),
-    LEFT_X_5(SpriteDef("city/left-x-5", 1, 1.0f, false, 51, 34, 25, 10, 2f), small = true),
-    LEFT_X_6(SpriteDef("city/left-x-6", 1, 1.0f, false, 51, 36, 25, 11, 2f), small = true),
-    LEFT_X_7(SpriteDef("city/left-x-7", 1, 1.0f, false, 48, 37, 24, 11, 2f), small = true),
-    LEFT_Y_1(SpriteDef("city/left-y-1", 1, 1.0f, false, 38, 36, 19, 11, 2f), small = true),
-    LEFT_Y_2(SpriteDef("city/left-y-2", 1, 1.0f, false, 45, 37, 22, 11, 2f), small = true),
-    LEFT_Y_3(SpriteDef("city/left-y-3", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
-    LEFT_Y_4(SpriteDef("city/left-y-4", 1, 1.0f, false, 51, 35, 25, 10, 2f), small = true),
-    LEFT_Y_5(SpriteDef("city/left-y-5", 1, 1.0f, false, 39, 36, 19, 11, 2f), small = true),
-    LEFT_Y_6(SpriteDef("city/left-y-6", 1, 1.0f, false, 45, 37, 22, 11, 2f), small = true),
-    LEFT_Y_7(SpriteDef("city/left-y-7", 1, 1.0f, false, 49, 36, 24, 11, 2f), small = true),
-    BUS_X(SpriteDef("city/bus-x", 1, 1.0f, false, 93, 79, 43, 23, 2f), small = true),
-    BUS_Y(SpriteDef("city/bus-y", 1, 1.0f, false, 107, 71, 50, 19, 2f), small = true),
+    SLAB_BLOCK_1(SpriteDef("city/slab-block-1", 1, 1.0f, false, 303, 230, 149, 71, 1.45f), 2),
+    SLAB_BLOCK_2(SpriteDef("city/slab-block-2", 1, 1.0f, false, 280, 207, 149, 65, 1.45f), 2),
+    OFFICE_TOWER_1(SpriteDef("city/office-tower-1", 1, 1.0f, false, 279, 276, 147, 82, 1.45f), 2),
+    OFFICE_TOWER_2(SpriteDef("city/office-tower-2", 1, 1.0f, false, 295, 309, 163, 77, 1.45f), 2),
+    OLD_TOWN_1(SpriteDef("city/old-town-1", 1, 1.0f, false, 314, 217, 155, 64, 1.45f), 2),
+    OLD_TOWN_2(SpriteDef("city/old-town-2", 1, 1.0f, false, 314, 207, 155, 54, 1.45f), 2),
+    OLD_TOWN_3(SpriteDef("city/old-town-3", 1, 1.0f, false, 314, 209, 155, 56, 1.45f), 2),
+    OLD_TOWN_4(SpriteDef("city/old-town-4", 1, 1.0f, false, 314, 199, 155, 46, 1.45f), 2),
+    SUPERMARKET_1(SpriteDef("city/supermarket-1", 1, 1.0f, false, 299, 178, 133, 62, 1.45f), 2),
+    SUPERMARKET_2(SpriteDef("city/supermarket-2", 1, 1.0f, false, 299, 178, 133, 62, 1.45f), 2),
+    CHURCH(SpriteDef("city/church", 1, 1.0f, false, 254, 211, 115, 68, 1.45f), 2),
+    PARKING_GARAGE(SpriteDef("city/parking-garage", 1, 1.0f, false, 294, 202, 143, 74, 1.45f), 2),
+    GAS_STATION(SpriteDef("city/gas-station", 1, 1.0f, false, 231, 168, 100, 68, 1.45f), 2),
+    BUILDING_SITE(SpriteDef("city/building-site", 1, 1.0f, false, 280, 223, 125, 49, 1.45f), 2),
+    DEBRIS_1(SpriteDef("city/debris-1", 1, 1.0f, false, 224, 209, 108, 75, 1.45f), 2),
+    DEBRIS_2(SpriteDef("city/debris-2", 1, 1.0f, false, 275, 184, 126, 58, 1.45f), 2),
+    DEBRIS_3(SpriteDef("city/debris-3", 1, 1.0f, false, 248, 125, 132, 52, 1.45f), 2),
+    DEBRIS_4(SpriteDef("city/debris-4", 1, 1.0f, false, 266, 146, 115, 70, 1.45f), 2),
+    DEBRIS_5(SpriteDef("city/debris-5", 1, 1.0f, false, 230, 217, 116, 71, 1.45f), 2),
+    TERRACES_1(SpriteDef("city/terraces-1", 1, 1.0f, false, 300, 187, 140, 69, 1.45f), 2),
+    TERRACES_2(SpriteDef("city/terraces-2", 1, 1.0f, false, 300, 188, 140, 70, 1.45f), 2),
+    TERRACES_3(SpriteDef("city/terraces-3", 1, 1.0f, false, 300, 187, 140, 69, 1.45f), 2),
+    TERRACES_4(SpriteDef("city/terraces-4", 1, 1.0f, false, 300, 184, 140, 69, 1.45f), 2),
+    FACTORY_1(SpriteDef("city/factory-1", 1, 1.0f, false, 273, 192, 121, 72, 1.45f), 2),
+    FACTORY_2(SpriteDef("city/factory-2", 1, 1.0f, false, 273, 197, 121, 77, 1.45f), 2),
+    TV_TOWER(SpriteDef("city/tv-tower", 1, 1.0f, false, 181, 352, 109, 68, 1.45f), 2),
+    COTTAGE_1(SpriteDef("city/cottage-1", 1, 1.0f, false, 123, 100, 56, 31, 1.45f)),
+    COTTAGE_2(SpriteDef("city/cottage-2", 1, 1.0f, false, 132, 111, 62, 35, 1.45f)),
+    COTTAGE_3(SpriteDef("city/cottage-3", 1, 1.0f, false, 137, 112, 67, 36, 1.45f)),
+    COTTAGE_4(SpriteDef("city/cottage-4", 1, 1.0f, false, 142, 105, 75, 36, 1.45f)),
+    COTTAGE_5(SpriteDef("city/cottage-5", 1, 1.0f, false, 132, 108, 62, 32, 1.45f)),
+    STADIUM(SpriteDef("city/stadium", 1, 1.0f, false, 525, 390, 263, 149, 1.45f), 4),
+    CITY_TREE(SpriteDef("city/city-tree", 1, 1.0f, false, 81, 80, 39, 10, 2f), small = true),
+    CAR_X_1(SpriteDef("city/car-x-1", 1, 1.0f, false, 47, 31, 23, 10, 2f), small = true),
+    CAR_X_2(SpriteDef("city/car-x-2", 1, 1.0f, false, 46, 31, 22, 12, 2f), small = true),
+    CAR_X_3(SpriteDef("city/car-x-3", 1, 1.0f, false, 44, 33, 21, 11, 2f), small = true),
+    CAR_X_4(SpriteDef("city/car-x-4", 1, 1.0f, false, 46, 31, 22, 10, 2f), small = true),
+    CAR_X_5(SpriteDef("city/car-x-5", 1, 1.0f, false, 45, 30, 22, 10, 2f), small = true),
+    CAR_X_6(SpriteDef("city/car-x-6", 1, 1.0f, false, 47, 35, 23, 10, 2f), small = true),
+    CAR_X_7(SpriteDef("city/car-x-7", 1, 1.0f, false, 45, 33, 22, 11, 2f), small = true),
+    CAR_X_8(SpriteDef("city/car-x-8", 1, 1.0f, false, 47, 30, 23, 10, 2f), small = true),
+    CAR_Y_1(SpriteDef("city/car-y-1", 1, 1.0f, false, 44, 33, 21, 11, 2f), small = true),
+    CAR_Y_2(SpriteDef("city/car-y-2", 1, 1.0f, false, 46, 32, 22, 10, 2f), small = true),
+    CAR_Y_3(SpriteDef("city/car-y-3", 1, 1.0f, false, 47, 30, 23, 9, 2f), small = true),
+    CAR_Y_4(SpriteDef("city/car-y-4", 1, 1.0f, false, 46, 32, 22, 10, 2f), small = true),
+    CAR_Y_5(SpriteDef("city/car-y-5", 1, 1.0f, false, 47, 32, 23, 10, 2f), small = true),
+    CAR_Y_6(SpriteDef("city/car-y-6", 1, 1.0f, false, 46, 35, 22, 10, 2f), small = true),
+    CAR_Y_7(SpriteDef("city/car-y-7", 1, 1.0f, false, 47, 31, 23, 10, 2f), small = true),
+    CAR_Y_8(SpriteDef("city/car-y-8", 1, 1.0f, false, 45, 32, 22, 10, 2f), small = true),
+    LEFT_X_1(SpriteDef("city/left-x-1", 1, 1.0f, false, 49, 30, 24, 9, 2f), small = true),
+    LEFT_X_2(SpriteDef("city/left-x-2", 1, 1.0f, false, 49, 30, 24, 9, 2f), small = true),
+    LEFT_X_3(SpriteDef("city/left-x-3", 1, 1.0f, false, 45, 32, 22, 10, 2f), small = true),
+    LEFT_X_4(SpriteDef("city/left-x-4", 1, 1.0f, false, 41, 33, 20, 12, 2f), small = true),
+    LEFT_X_5(SpriteDef("city/left-x-5", 1, 1.0f, false, 49, 29, 24, 8, 2f), small = true),
+    LEFT_X_6(SpriteDef("city/left-x-6", 1, 1.0f, false, 48, 33, 23, 9, 2f), small = true),
+    LEFT_X_7(SpriteDef("city/left-x-7", 1, 1.0f, false, 45, 33, 22, 11, 2f), small = true),
+    LEFT_Y_1(SpriteDef("city/left-y-1", 1, 1.0f, false, 35, 32, 17, 11, 2f), small = true),
+    LEFT_Y_2(SpriteDef("city/left-y-2", 1, 1.0f, false, 42, 33, 20, 11, 2f), small = true),
+    LEFT_Y_3(SpriteDef("city/left-y-3", 1, 1.0f, false, 46, 32, 22, 10, 2f), small = true),
+    LEFT_Y_4(SpriteDef("city/left-y-4", 1, 1.0f, false, 49, 30, 24, 9, 2f), small = true),
+    LEFT_Y_5(SpriteDef("city/left-y-5", 1, 1.0f, false, 36, 32, 17, 11, 2f), small = true),
+    LEFT_Y_6(SpriteDef("city/left-y-6", 1, 1.0f, false, 43, 36, 20, 11, 2f), small = true),
+    LEFT_Y_7(SpriteDef("city/left-y-7", 1, 1.0f, false, 47, 31, 23, 10, 2f), small = true),
+    BUS_X(SpriteDef("city/bus-x", 1, 1.0f, false, 91, 78, 42, 25, 2f), small = true),
+    BUS_Y(SpriteDef("city/bus-y", 1, 1.0f, false, 107, 70, 51, 21, 2f), small = true),
 }
 
 /**
  * A fortress: its picture on the map and in the profile [def], and inside the own base the headquarters [hq] (a file of its own) with a flag at
  * ([flagX], [flagY]) units from the middle of its plot. Walls, towers and gate are in assets/building/[key].atlas, [lamp] = height of the light on a
- * tower, 0 without one.
+ * tower, 0 without one. [tower] and [pillar] = where the guards are, on every tower and on both sides of the gate.
  */
-enum class FortressSprite(val key: String, val def: SpriteDef, val hq: SpriteDef, val flagX: Float, val flagY: Float, val lamp: Float) {
+enum class FortressSprite(
+    val key: String, val def: SpriteDef, val hq: SpriteDef, val flagX: Float, val flagY: Float, val lamp: Float, val gate: GateSprite, val tower: Stand, val pillar: Stand?,
+    val marks: List<Mark>, val hqMarks: List<Mark>,
+) {
     TIN(
-        "fort-tin", SpriteDef("fortress/tin", 1, 1.0f, false, 274, 192, 137, 69),
-        SpriteDef("building/fort-tin-hq", 1, 1.0f, false, 381, 423, 204, 120, 1.75f), 96.2f, 101.7f, 76.2f,
+        "fort-tin", SpriteDef("fortress/tin", 1, 1.0f, false, 272, 189, 136, 68),
+        SpriteDef("building/fort-tin-hq", 1, 1.0f, false, 377, 332, 202, 118, 1.75f), 96.2f, 101.7f, 76.2f,
+        GateSprite.TIN, Stand(0.0f, 0.088f, 79.7f, false), Stand(0.044f, 0.066f, 64.1f, true),
+        listOf(Mark(MarkKind.SMOKE, -1.4f, 73.5f, 0.69f, 0x969492)), listOf(Mark(MarkKind.SMOKE, -2.4f, 125.4f, 1.19f, 0x969492)),
     ),
     CASTLE(
-        "fort-castle", SpriteDef("fortress/castle", 1, 1.0f, false, 270, 221, 135, 68),
-        SpriteDef("building/fort-castle-hq", 1, 1.0f, false, 396, 569, 230, 79, 1.75f), -1.4f, 270.3f, 74.5f,
+        "fort-castle", SpriteDef("fortress/castle", 1, 1.0f, false, 270, 218, 135, 67),
+        SpriteDef("building/fort-castle-hq", 1, 1.0f, false, 391, 566, 229, 77, 1.75f), -1.4f, 270.3f, 74.5f,
+        GateSprite.CASTLE, Stand(0.155f, 0.287f, 64.1f, false), Stand(-0.022f, 0.022f, 79.7f, true),
+        emptyList(), emptyList(),
     ),
     CITADEL(
-        "fort-citadel", SpriteDef("fortress/citadel", 1, 1.0f, false, 244, 174, 122, 60),
-        SpriteDef("building/fort-citadel-hq", 1, 1.0f, false, 618, 456, 309, 156, 1.75f), -2.4f, 160.8f, 0.0f,
+        "fort-citadel", SpriteDef("fortress/citadel", 1, 1.0f, false, 242, 171, 121, 60),
+        SpriteDef("building/fort-citadel-hq", 1, 1.0f, false, 614, 452, 307, 154, 1.75f), -2.4f, 160.8f, 0.0f,
+        GateSprite.CITADEL, Stand(-0.221f, 0.287f, 54.6f, true), null,
+        emptyList(), emptyList(),
     ),
     MINE(
-        "fort-mine", SpriteDef("fortress/mine", 1, 1.0f, false, 262, 267, 131, 66),
-        SpriteDef("building/fort-mine-hq", 1, 1.0f, false, 456, 705, 224, 125, 1.75f), 58.2f, 63.6f, 86.6f,
+        "fort-mine", SpriteDef("fortress/mine", 1, 1.0f, false, 260, 220, 130, 65),
+        SpriteDef("building/fort-mine-hq", 1, 1.0f, false, 451, 581, 221, 123, 1.75f), 58.2f, 63.6f, 86.6f,
+        GateSprite.MINE, Stand(0.088f, 0.088f, 88.3f, false), null,
+        listOf(Mark(MarkKind.SMOKE, 8.0f, 157.1f, 0.66f, 0x969492)), listOf(Mark(MarkKind.SMOKE, 12.3f, 264.9f, 1.13f, 0x969492)),
     ),
     POWER_PLANT(
-        "fort-power-plant", SpriteDef("fortress/power-plant", 1, 1.0f, false, 270, 237, 135, 67),
-        SpriteDef("building/fort-power-plant-hq", 1, 1.0f, false, 440, 561, 217, 81, 1.75f), 71.4f, 61.8f, 100.5f,
+        "fort-power-plant", SpriteDef("fortress/power-plant", 1, 1.0f, false, 268, 188, 134, 65),
+        SpriteDef("building/fort-power-plant-hq", 1, 1.0f, false, 433, 430, 214, 78, 1.75f), 71.4f, 61.8f, 100.5f,
+        GateSprite.POWER_PLANT, Stand(0.199f, 0.199f, 50.2f, false), Stand(0.066f, 0.11f, 68.4f, true),
+        listOf(Mark(MarkKind.SMOKE, -1.9f, 116.8f, 1.19f, 0xecece8), Mark(MarkKind.SMOKE, 47.8f, 85.8f, 1.19f, 0xecece8), Mark(MarkKind.SMOKE, 11.5f, 92.2f, 0.48f, 0xaaa8a6)), listOf(Mark(MarkKind.SMOKE, -4.2f, 195.4f, 2.03f, 0xecece8), Mark(MarkKind.SMOKE, 80.5f, 142.5f, 2.03f, 0xecece8), Mark(MarkKind.SMOKE, 18.7f, 153.4f, 0.81f, 0xaaa8a6)),
     ),
     ROCKET_BASE(
-        "fort-rocket-base", SpriteDef("fortress/rocket-base", 1, 1.0f, false, 264, 222, 132, 65),
-        SpriteDef("building/fort-rocket-base-hq", 1, 1.0f, false, 354, 586, 211, 118, 1.75f), 77.4f, 73.3f, 83.1f,
+        "fort-rocket-base", SpriteDef("fortress/rocket-base", 1, 1.0f, false, 262, 221, 131, 64),
+        SpriteDef("building/fort-rocket-base-hq", 1, 1.0f, false, 350, 581, 209, 114, 1.75f), 77.4f, 73.3f, 83.1f,
+        GateSprite.ROCKET_BASE, Stand(0.155f, 0.155f, 83.1f, false), Stand(0.044f, 0.088f, 69.3f, true),
+        emptyList(), emptyList(),
     ),
     RESEARCH_CENTER(
-        "fort-research-center", SpriteDef("fortress/research-center", 1, 1.0f, false, 258, 185, 129, 65),
-        SpriteDef("building/fort-research-center-hq", 1, 1.0f, false, 464, 417, 231, 119, 1.75f), 73.7f, 61.3f, 76.2f,
+        "fort-research-center", SpriteDef("fortress/research-center", 1, 1.0f, false, 258, 184, 129, 65),
+        SpriteDef("building/fort-research-center-hq", 1, 1.0f, false, 423, 412, 228, 117, 1.75f), 73.7f, 61.3f, 76.2f,
+        GateSprite.RESEARCH_CENTER, Stand(0.088f, 0.088f, 83.1f, false), Stand(0.0f, 0.066f, 72.7f, true),
+        listOf(Mark(MarkKind.ROTOR, 61.1f, 66.2f, 0.86f, 0xffffff)), listOf(Mark(MarkKind.ROTOR, 104.2f, 112.6f, 1.49f, 0xffffff)),
     ),
     FUSION_FORTRESS(
-        "fort-fusion-fortress", SpriteDef("fortress/fusion-fortress", 1, 1.0f, false, 272, 205, 136, 69),
-        SpriteDef("building/fort-fusion-fortress-hq", 1, 1.0f, false, 360, 489, 180, 84, 1.75f), 27.2f, 221.7f, 110.9f,
+        "fort-fusion-fortress", SpriteDef("fortress/fusion-fortress", 1, 1.0f, false, 272, 202, 136, 68),
+        SpriteDef("building/fort-fusion-fortress-hq", 1, 1.0f, false, 344, 487, 172, 84, 1.75f), 27.2f, 221.7f, 110.9f,
+        GateSprite.FUSION_FORTRESS, Stand(0.0f, 0.0f, 110.9f, false), Stand(0.022f, 0.066f, 78.8f, true),
+        emptyList(), emptyList(),
     ),
 }
 
 /** Both looks of an outpost, one file each: assets/<region>.png. The flag flies at ([flagX], [flagY]) units from the middle of its tiles. */
 enum class OutpostSprite(val ruin: SpriteDef, val held: SpriteDef, val flagX: Float, val flagY: Float) {
-    FARM(SpriteDef("building/outpost-farm-ruin", 1, 1.0f, false, 704, 427, 350, 176, 2f),
-        SpriteDef("building/outpost-farm-held", 1, 1.0f, false, 704, 427, 350, 176, 2f), 0.0f, -21.6f),
-    TIMBER_PORT(SpriteDef("building/outpost-timber-port-ruin", 1, 1.0f, false, 706, 414, 350, 176, 2f),
-        SpriteDef("building/outpost-timber-port-held", 1, 1.0f, false, 706, 414, 350, 176, 2f), 0.0f, -21.6f),
-    STEEL_WORKS(SpriteDef("building/outpost-steel-works-ruin", 1, 1.0f, false, 706, 411, 350, 176, 2f),
-        SpriteDef("building/outpost-steel-works-held", 1, 1.0f, false, 706, 477, 350, 176, 2f), 0.0f, -21.6f),
-    FIELD_HOSPITAL(SpriteDef("building/outpost-field-hospital-ruin", 1, 1.0f, false, 706, 431, 350, 176, 2f),
-        SpriteDef("building/outpost-field-hospital-held", 1, 1.0f, false, 706, 437, 350, 176, 2f), 0.0f, -21.6f),
-    BUILDERS_YARD(SpriteDef("building/outpost-builders-yard-ruin", 1, 1.0f, false, 706, 389, 350, 176, 2f),
-        SpriteDef("building/outpost-builders-yard-held", 1, 1.0f, false, 706, 477, 350, 176, 2f), 0.0f, -21.6f),
-    UNIVERSITY(SpriteDef("building/outpost-university-ruin", 1, 1.0f, false, 565, 372, 243, 125, 2f),
-        SpriteDef("building/outpost-university-held", 1, 1.0f, false, 582, 430, 255, 168, 2f), 0.0f, -21.6f),
-    BARRACKS(SpriteDef("building/outpost-barracks-ruin", 1, 1.0f, false, 706, 388, 350, 176, 2f),
-        SpriteDef("building/outpost-barracks-held", 1, 1.0f, false, 706, 393, 350, 176, 2f), -9.9f, 57.7f),
-    AIRFIELD(SpriteDef("building/outpost-airfield-ruin", 1, 1.0f, false, 579, 314, 223, 112, 2f),
-        SpriteDef("building/outpost-airfield-held", 1, 1.0f, false, 579, 373, 223, 112, 2f), 63.6f, 10.3f),
-    GOVERNMENT(SpriteDef("building/outpost-government-ruin", 1, 1.0f, false, 613, 426, 301, 138, 2f),
-        SpriteDef("building/outpost-government-held", 1, 1.0f, false, 602, 518, 301, 138, 2f), 0.0f, 181.8f),
+    FARM(SpriteDef("building/outpost-farm-ruin", 1, 1.0f, false, 701, 425, 348, 174, 2f),
+        SpriteDef("building/outpost-farm-held", 1, 1.0f, false, 701, 425, 348, 174, 2f), 0.0f, -21.6f),
+    TIMBER_PORT(SpriteDef("building/outpost-timber-port-ruin", 1, 1.0f, false, 703, 412, 348, 174, 2f),
+        SpriteDef("building/outpost-timber-port-held", 1, 1.0f, false, 703, 412, 348, 174, 2f), 0.0f, -21.6f),
+    STEEL_WORKS(SpriteDef("building/outpost-steel-works-ruin", 1, 1.0f, false, 703, 407, 348, 174, 2f),
+        SpriteDef("building/outpost-steel-works-held", 1, 1.0f, false, 703, 472, 348, 174, 2f), 0.0f, -21.6f),
+    FIELD_HOSPITAL(SpriteDef("building/outpost-field-hospital-ruin", 1, 1.0f, false, 703, 426, 348, 174, 2f),
+        SpriteDef("building/outpost-field-hospital-held", 1, 1.0f, false, 703, 437, 348, 174, 2f), 0.0f, -21.6f),
+    BUILDERS_YARD(SpriteDef("building/outpost-builders-yard-ruin", 1, 1.0f, false, 703, 384, 348, 174, 2f),
+        SpriteDef("building/outpost-builders-yard-held", 1, 1.0f, false, 703, 472, 348, 174, 2f), 0.0f, -21.6f),
+    UNIVERSITY(SpriteDef("building/outpost-university-ruin", 1, 1.0f, false, 569, 370, 247, 124, 2f),
+        SpriteDef("building/outpost-university-held", 1, 1.0f, false, 592, 426, 263, 166, 2f), 0.0f, -21.6f),
+    BARRACKS(SpriteDef("building/outpost-barracks-ruin", 1, 1.0f, false, 703, 383, 348, 174, 2f),
+        SpriteDef("building/outpost-barracks-held", 1, 1.0f, false, 703, 390, 348, 174, 2f), -9.9f, 57.7f),
+    AIRFIELD(SpriteDef("building/outpost-airfield-ruin", 1, 1.0f, false, 575, 309, 220, 110, 2f),
+        SpriteDef("building/outpost-airfield-held", 1, 1.0f, false, 575, 369, 220, 110, 2f), 63.6f, 10.3f),
+    GOVERNMENT(SpriteDef("building/outpost-government-ruin", 1, 1.0f, false, 616, 422, 302, 136, 2f),
+        SpriteDef("building/outpost-government-held", 1, 1.0f, false, 603, 515, 302, 136, 2f), 0.0f, 181.8f),
 }
 
 /** Special places, one file each: assets/<region>.png. The names are those of `WorldPlace`. */
-enum class PlaceSprite(val def: SpriteDef) {
-    PLANE_WRECK(SpriteDef("building/place-plane-wreck", 1, 1.0f, false, 563, 356, 295, 142, 2f)),
-    FUNFAIR(SpriteDef("building/place-funfair", 1, 1.0f, false, 490, 448, 231, 134, 2f)),
-    SHIP(SpriteDef("building/place-ship", 1, 1.0f, false, 468, 343, 212, 118, 2f)),
-    TRAIN(SpriteDef("building/place-train", 1, 1.0f, false, 504, 288, 261, 85, 2f)),
-    BRIDGE(SpriteDef("building/place-bridge", 1, 1.0f, false, 754, 379, 370, 185, 2f)),
-    VILLAGE(SpriteDef("building/place-village", 1, 1.0f, false, 597, 343, 277, 130, 2f)),
-    WIND_FARM(SpriteDef("building/place-wind-farm", 1, 1.0f, false, 480, 564, 224, 176, 2f)),
-    CHECKPOINT(SpriteDef("building/place-checkpoint", 1, 1.0f, false, 560, 387, 233, 106, 2f)),
-    PIT_EXCAVATOR(SpriteDef("building/place-pit-excavator", 1, 1.0f, false, 529, 408, 234, 148, 2f)),
-    RADIO_TELESCOPE(SpriteDef("building/place-radio-telescope", 1, 1.0f, false, 704, 507, 350, 176, 2f)),
-    CAMP_SITE(SpriteDef("building/place-camp-site", 1, 1.0f, false, 503, 283, 318, 82, 2f)),
+enum class PlaceSprite(val def: SpriteDef, val marks: List<Mark> = emptyList()) {
+    PLANE_WRECK(SpriteDef("building/place-plane-wreck", 1, 1.0f, false, 560, 361, 293, 147, 2f), listOf(Mark(MarkKind.SMOKE, -29.7f, 20.2f, 0.8f, 0x5c5856))),
+    FUNFAIR(SpriteDef("building/place-funfair", 1, 1.0f, false, 491, 444, 230, 132, 2f)),
+    SHIP(SpriteDef("building/place-ship", 1, 1.0f, false, 465, 339, 210, 116, 2f)),
+    TRAIN(SpriteDef("building/place-train", 1, 1.0f, false, 502, 291, 259, 89, 2f)),
+    BRIDGE(SpriteDef("building/place-bridge", 1, 1.0f, false, 750, 375, 368, 183, 2f)),
+    VILLAGE(SpriteDef("building/place-village", 1, 1.0f, false, 595, 343, 275, 131, 2f)),
+    WIND_FARM(SpriteDef("building/place-wind-farm", 1, 1.0f, false, 476, 506, 222, 174, 2f), listOf(Mark(MarkKind.ROTOR, -7.1f, 159.2f, 1.6f, 0xffffff))),
+    CHECKPOINT(SpriteDef("building/place-checkpoint", 1, 1.0f, false, 557, 382, 231, 104, 2f)),
+    PIT_EXCAVATOR(SpriteDef("building/place-pit-excavator", 1, 1.0f, false, 528, 405, 232, 148, 2f)),
+    RADIO_TELESCOPE(SpriteDef("building/place-radio-telescope", 1, 1.0f, false, 702, 503, 348, 174, 2f)),
+    CAMP_SITE(SpriteDef("building/place-camp-site", 1, 1.0f, false, 518, 279, 326, 81, 2f)),
+}
+
+/** The blades of the wind turbine that still turns, frames next to each other. The anchor is the hub. */
+val ROTOR = SpriteDef("building/place-wind-farm-rotor", 12, 0.11f, true, 120, 160, 49, 84, 2f)
+
+enum class GateMove { SWING, SLIDE, LIFT }
+
+/**
+ * Leaves of a gate, the region is `leaf` in the atlas of a fortress and `leaf-<key>` in the one of the base. The hinge is [half] tiles beside the middle and
+ * [back] tiles behind the wall, the leaf reaches from there to the middle and is [height] high (in units, before the projection).
+ */
+enum class GateSprite(val key: String, val move: GateMove, val half: Float, val back: Float, val height: Float) {
+    SCRAP("scrap", GateMove.SWING, 1.0717f, 0.0f, 58.0f),
+    CONCRETE("concrete", GateMove.SWING, 1.0717f, 0.0f, 58.0f),
+    FORT6("fort6", GateMove.SWING, 1.0717f, 0.0f, 58.0f),
+    FORT7("fort7", GateMove.SWING, 1.0717f, 0.0f, 58.0f),
+    FORT8("fort8", GateMove.SWING, 1.0717f, 0.0f, 58.0f),
+    TIN("tin", GateMove.SWING, 1.2706f, 0.221f, 56.0f),
+    CASTLE("castle", GateMove.LIFT, 1.3369f, 0.2873f, 66.0f),
+    CITADEL("citadel", GateMove.SWING, 1.2816f, 0.2983f, 72.0f),
+    MINE("mine", GateMove.SWING, 1.3479f, 0.232f, 48.0f),
+    POWER_PLANT("power_plant", GateMove.SWING, 1.2816f, 0.2983f, 50.0f),
+    ROCKET_BASE("rocket_base", GateMove.SLIDE, 1.37f, 0.2652f, 54.0f),
+    RESEARCH_CENTER("research_center", GateMove.SLIDE, 1.5247f, 0.2762f, 48.0f),
+    FUSION_FORTRESS("fusion_fortress", GateMove.SLIDE, 1.37f, 0.3425f, 66.0f),
 }
 
 /** Overlays for one tile. */
@@ -386,14 +456,14 @@ enum class TileSprite(val def: SpriteDef) {
 }
 
 enum class DecoSprite(val def: SpriteDef) {
-    FLAG(SpriteDef("deco/flag", 4, 0.2f, true, 52, 51, 5, 29, 2f)),
-    PINE(SpriteDef("deco/pine", 1, 1.0f, false, 58, 101, 29, 13, 2f)),
-    TREE(SpriteDef("deco/tree", 1, 1.0f, false, 56, 90, 28, 14, 2f)),
-    DEAD_TREE(SpriteDef("deco/dead_tree", 1, 1.0f, false, 40, 72, 20, 8, 2f)),
-    ROCK(SpriteDef("deco/rock", 1, 1.0f, false, 54, 44, 27, 20, 2f)),
-    BUSH(SpriteDef("deco/bush", 1, 1.0f, false, 52, 40, 26, 13, 2f)),
-    WRECK(SpriteDef("deco/wreck", 1, 1.0f, false, 84, 63, 42, 19, 2f)),
-    TROPHY(SpriteDef("deco/trophy", 1, 1.0f, false, 76, 90, 38, 8, 2f)),
+    FLAG(SpriteDef("deco/flag", 8, 0.1f, true, 48, 43, 4, 27, 2f)),
+    PINE(SpriteDef("deco/pine", 1, 1.0f, false, 70, 108, 35, 18, 2f)),
+    TREE(SpriteDef("deco/tree", 1, 1.0f, false, 80, 81, 40, 5, 2f)),
+    DEAD_TREE(SpriteDef("deco/dead_tree", 1, 1.0f, false, 78, 110, 39, 7, 2f)),
+    ROCK(SpriteDef("deco/rock", 1, 1.0f, false, 58, 42, 29, 18, 2f)),
+    BUSH(SpriteDef("deco/bush", 1, 1.0f, false, 40, 34, 20, 15, 2f)),
+    WRECK(SpriteDef("deco/wreck", 1, 1.0f, false, 96, 68, 48, 24, 2f)),
+    TROPHY(SpriteDef("deco/trophy", 1, 1.0f, false, 120, 91, 60, 3, 2f)),
 }
 
 enum class IconSprite(val def: SpriteDef) {
@@ -437,5 +507,8 @@ enum class IconSprite(val def: SpriteDef) {
 }
 
 enum class FxSprite(val def: SpriteDef) {
+    CLOTH(SpriteDef("fx/cloth", 8, 0.1f, true, 48, 43, 4, 27, 2f)),
     EXPLOSION(SpriteDef("fx/explosion", 6, 0.07f, false, 96, 96, 48, 24)),
+    PUFF(SpriteDef("fx/puff", 4, 1.0f, true, 72, 72, 36, 36, 2f)),
+    FIRE(SpriteDef("fx/fire", 10, 0.075f, true, 84, 124, 42, 12, 2f)),
 }

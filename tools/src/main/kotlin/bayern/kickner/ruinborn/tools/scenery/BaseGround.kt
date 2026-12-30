@@ -9,7 +9,6 @@ import java.awt.image.BufferedImage
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.pow
 import kotlin.math.sign
 import kotlin.math.sin
@@ -25,7 +24,7 @@ const val GROUND_PX = 1.0
 val DARKNESS: Color = rgb(21, 23, 27)
 
 /** Paints the ground of the base in one stage: wasteland, land inside the wall, yards, roads and the gloom outside. */
-class BaseGround(private val layout: BaseLayout, private val decos: Decos, private val stage: Stage) {
+class BaseGround(private val layout: BaseLayout, private val decos: Decos, private val stage: Stage, private val surface: Surface) {
     private val r = Random(11 + stage.number)
     private val wall: Path2D.Double = path(layout.wall, closed = true)
     private val paint = Paint(((GROUND_SIDE * 2) * GROUND_PX).toInt(), ((GROUND_UP + GROUND_DOWN) * GROUND_PX).toInt(), opaque = true)
@@ -35,16 +34,19 @@ class BaseGround(private val layout: BaseLayout, private val decos: Decos, priva
             fill(rect(0.0, 0.0, image.width.toDouble(), image.height.toDouble()), rgb(52, 53, 45))
             inTiles(GROUND_SIDE, GROUND_UP, GROUND_PX)
             wasteland()
-            road(if (stage.hq < 20) "old" else stage.main, curve(layout.paths[0].points))
+            val roads = BaseRoads(layout, stage)
+            roads.outside(this)
             saved {
                 g.clip(wall)
                 grass()
                 layout.zones.forEach { zone(it) }
-                layout.paths.mapIndexed { i, p -> kindOf(p.type, i) to p }.reversed().forEach { (kind, p) -> road(kind, curve(p.points)) }
-                puddles()
+                roads.bodies(this)
                 layout.props.filter { it.type == "pad" && stage.number >= 5 }.forEach { landingPad(it.x, it.y) }
                 for (w in listOf(1.6, 1.1, 0.7)) stroke(wall, rgb(26, 24, 28, 0.13), w)
             }
+            surface.lay(image, stage.number * 31)
+            roads.edges(this)
+            wallShadow()
             inUnits(GROUND_SIDE, GROUND_UP, GROUND_PX)
             ruinsOutside()
             gloom()
@@ -53,11 +55,33 @@ class BaseGround(private val layout: BaseLayout, private val decos: Decos, priva
         return paint.image
     }
 
-    /** Roads get better with every stage. The main road is path 0. */
-    private fun kindOf(type: String, index: Int): String = when (type) {
-        "asphalt" -> if (index > 0 && stage.main == "foot") "foot" else stage.main
-        "gravel" -> stage.side
-        else -> type
+    /** The sun stands to the front left, so the wall throws its shadow to the back. The gate stays open. */
+    private fun Paint.wallShadow() {
+        val height = when {
+            stage.fort != null -> stage.fort.height
+            stage.tower == 3 -> 50.0
+            else -> 40.0
+        } / TILE_LENGTH
+        val steps = 9
+        val mask = Paint(image.width / 2, image.height / 2).apply {
+            inTiles(GROUND_SIDE, GROUND_UP, GROUND_PX / 2)
+            for (i in 0..steps) saved {
+                val d = height * i / steps
+                g.translate(-d * SUN_X, -d * SUN_Y)
+                val pts = layout.wall
+                for (k in pts.indices) {
+                    val a = pts[k]
+                    val b = pts[(k + 1) % pts.size]
+                    val gate = a.y == layout.gateY && b.y == layout.gateY
+                    val parts = if (gate) listOf(minOf(a.x, b.x) to layout.gateFrom, layout.gateTo to maxOf(a.x, b.x)).map { (u, v) -> P(u, a.y) to P(v, a.y) } else listOf(a to b)
+                    parts.forEach { (u, v) -> stroke(line(u, v), Color.BLACK, 0.26, round = false) }
+                }
+            }
+        }
+        saved {
+            g.transform = java.awt.geom.AffineTransform()
+            image(mask.image, 0.0, 0.0, 2.0, alpha = 0.42)
+        }
     }
 
     private fun Paint.wasteland() {
@@ -78,52 +102,6 @@ class BaseGround(private val layout: BaseLayout, private val decos: Decos, priva
         val k = 0.05 + r.nextDouble() * 0.05
         val c = if (r.nextBoolean()) rgb(70, 88, 44, 0.75) else rgb(150, 152, 92, 0.6)
         stroke(line(P(x - k, y - k * 1.2), P(x, y), P(x - k * 1.2, y - k * 0.6)), c, 0.018)
-    }
-
-    private fun Paint.road(type: String, pts: List<P>) {
-        val w = when (type) {
-            "gravel" -> 0.72
-            "foot" -> 0.34
-            else -> 1.15
-        }
-        val s = path(pts)
-        val paved = type == "asphalt" || type == "old"
-        stroke(s, rgb(112, 98, 70, 0.28), w + 0.5)
-        stroke(s, rgb(116, 101, 72, 0.45), w + 0.26)
-        stroke(
-            s,
-            when (type) {
-                "asphalt" -> rgb(76, 77, 82)
-                "old" -> rgb(85, 83, 79)
-                "gravel" -> rgb(143, 132, 104)
-                else -> rgb(142, 124, 88, 0.85)
-            },
-            w,
-        )
-        pts.forEachIndexed { i, (x, y) ->
-            val a = pts[maxOf(0, i - 1)]
-            val b = pts[minOf(pts.size - 1, i + 1)]
-            val d = hypot(b.x - a.x, b.y - a.y).coerceAtLeast(1e-6)
-            val nx = (a.y - b.y) / d
-            val ny = (b.x - a.x) / d
-            repeat(if (type == "foot") 2 else 5) {
-                val o = (if (r.nextBoolean()) -1 else 1) * (w / 2 + (r.nextDouble() - 0.6) * 0.14)
-                blob(r, x + nx * o + r.nextDouble() * 0.2, y + ny * o, 0.04 + r.nextDouble() * 0.09, if (paved) rgb(112, 102, 76, 0.75) else rgb(120, 122, 78, 0.8))
-            }
-            if (type == "gravel") {
-                repeat(9) {
-                    val o = (r.nextDouble() - 0.5) * w
-                    blob(r, x + nx * o + r.nextDouble() * 0.15, y + ny * o, 0.015 + r.nextDouble() * 0.03, if (r.nextBoolean()) rgb(66, 60, 48, 0.4) else rgb(190, 180, 152, 0.45))
-                }
-                for (o in listOf(-0.17, 0.17)) blob(r, x + nx * o, y + ny * o, 0.07, rgb(80, 70, 50, 0.22))
-            }
-            if (paved && r.nextDouble() < (if (type == "old") 0.5 else 0.14)) {
-                val c = if (type == "old" && r.nextBoolean()) rgb(124, 108, 78, 0.55) else rgb(40, 40, 46, 0.4)
-                blob(r, x + nx * (r.nextDouble() - 0.5) * w, y + ny * (r.nextDouble() - 0.5) * w, 0.06 + r.nextDouble() * 0.2, c)
-            }
-            if (paved && r.nextDouble() < 0.22) crack(x + nx * (r.nextDouble() - 0.5) * w, y + ny * (r.nextDouble() - 0.5) * w, 4, 0.35, rgb(22, 22, 26, 0.6))
-        }
-        if (type == "asphalt") stroke(s, rgb(226, 190, 92, 0.75), 0.05, round = false, dash = listOf(0.32, 0.4))
     }
 
     private fun Paint.crack(x0: Double, y0: Double, steps: Int, length: Double, c: Color): P {
@@ -217,14 +195,6 @@ class BaseGround(private val layout: BaseLayout, private val decos: Decos, priva
         }
     }
 
-    private fun Paint.puddles() = repeat(12) { i ->
-        val (px, py) = curve(layout.paths[i % 3].points).random(r)
-        val x = px + (r.nextDouble() - 0.5) * 1.4
-        val y = py + (r.nextDouble() - 0.5) * 1.4
-        repeat(4) { blob(r, x + r.nextDouble() * 0.22, y + r.nextDouble() * 0.16, 0.1 + r.nextDouble() * 0.1, rgb(58, 70, 80, 0.5)) }
-        stroke(line(P(x, y), P(x + 0.16, y - 0.08)), rgb(190, 206, 216, 0.5), 0.025)
-    }
-
     private fun Paint.landingPad(x: Double, y: Double) {
         val c = rgb(232, 228, 214, 0.85)
         fill(oval(x, y, 1.05, 1.05), rgb(82, 84, 90, 0.8))
@@ -233,32 +203,9 @@ class BaseGround(private val layout: BaseLayout, private val decos: Decos, priva
         stroke(line(P(x - 0.3, y), P(x + 0.3, y)), c, 0.15)
     }
 
-    /** Dead trees, wrecks and rubble outside. Close to the front walls nothing stands, because the wall is drawn over the ground. */
-    private fun Paint.ruinsOutside() {
-        val spots = List(420) { P(-9 + r.nextDouble() * 38, -9 + r.nextDouble() * 40) }.filter { (x, y) ->
-            val d = distance(layout.wall, x, y)
-            val inFront = inside(layout.wall, x - 1.6, y) || inside(layout.wall, x, y - 1.6)
-            d in 0.9..8.0 && inFront.not() && (abs(x - layout.gateCenter) < 1.6 && y > layout.gateY).not()
-        }
-        spots.sortedBy { it.x + it.y }.forEach { (x, y) ->
-            val k = r.nextDouble()
-            when {
-                k < 0.5 -> decos.draw(this, "dead_tree", x, y, 1.4 + r.nextDouble() * 0.9)
-                k < 0.68 -> decos.draw(this, "rock", x, y, 1 + r.nextDouble() * 0.7)
-                k < 0.76 -> decos.draw(this, "wreck", x, y, 1.3)
-                k < 0.82 -> decos.draw(this, "bush", x, y, 1.2)
-                k < 0.9 && distance(layout.wall, x, y) > 1.8 -> brokenWalls(x, y)
-            }
-        }
-    }
-
-    private fun Paint.brokenWalls(x: Double, y: Double) {
-        val c = rgb(112, 108, 100)
-        val w = 0.5 + r.nextDouble() * 0.5
-        box(x - w, y - 0.1, 0.0, x - w + 0.5, y + 0.06, 22 + r.nextDouble() * 40, c)
-        box(x - w + 0.5, y - 0.1, 0.0, x + w * 0.6, y + 0.06, 10 + r.nextDouble() * 18, c)
-        box(x - w, y + 0.06, 0.0, x - w + 0.12, y + w, 12 + r.nextDouble() * 30, c)
-        box(x, y + 0.3, 0.0, x + 0.22, y + 0.5, 7.0, c)
+    private fun Paint.ruinsOutside() = outside(layout, stage, RUINS.size).forEach { t ->
+        if (t.ruin < 0) decos.draw(this, t.name, t.x, t.y, t.size)
+        else iso(t.x, t.y).let { p -> RUINS[t.ruin].let { image(it, p.x - it.width / SPRITE_PX / 2, p.y - it.height / SPRITE_PX / 2, 1 / SPRITE_PX) } }
     }
 
     /** It is dark outside of the wall, softly at the edge. */
@@ -293,5 +240,14 @@ class BaseGround(private val layout: BaseLayout, private val decos: Decos, priva
         edge(GROUND_SIDE, 0.0, GROUND_SIDE - 260, 0.0, 260.0, height, GROUND_SIDE - 260, -GROUND_UP)
         edge(0.0, -GROUND_UP, 0.0, -GROUND_UP + 200, GROUND_SIDE * 2, 200.0, -GROUND_SIDE, -GROUND_UP)
         edge(0.0, GROUND_DOWN, 0.0, GROUND_DOWN - 220, GROUND_SIDE * 2, 220.0, -GROUND_SIDE, GROUND_DOWN - 220)
+    }
+
+    companion object {
+        /** Edge of a tile in units, and where the shadow of something one unit high falls (see LIGHT in the sprite tools). */
+        const val TILE_LENGTH = 90.51
+        const val SUN_X = 0.3 / 1.1
+        const val SUN_Y = 0.7 / 1.1
+
+        val RUINS by lazy { pictures(java.io.File("assets-raw/ground")).filterKeys { it.startsWith("ruin_") }.values.toList() }
     }
 }

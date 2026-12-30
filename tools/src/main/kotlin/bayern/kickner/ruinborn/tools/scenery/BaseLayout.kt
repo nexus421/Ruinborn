@@ -28,6 +28,11 @@ class BaseLayout(root: JsonValue, balance: JsonValue) {
     val homes = points(root["homes"])
     val trees = points(root["trees"])
     val walkers = root["walkers"].map { it.getString(0) to it.getInt(1) }
+
+    /** Way of the soldiers who look around outside, and the place where the jeep turns: middle and radius. */
+    val patrol = points(root["patrol"])
+    val turn = root["turn"].let { P(it.getDouble(0), it.getDouble(1)) }
+    val turnRadius = root["turn"].getDouble(2)
     val standing = root["standing"].map { Standing(it.getString(0), it.getDouble(1), it.getDouble(2), it.getString(3)) }
 
     val gateCenter get() = (gateFrom + gateTo) / 2

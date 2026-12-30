@@ -4,11 +4,9 @@ city/bus-x 1 true ALWAYS
 city/bus-y 1 true ALWAYS
 city/car-x-1 1 true HELD
 city/car-x-1 1 true RUIN
-city/car-x-2 1 true HELD
-city/car-x-3 1 true HELD
 city/car-x-4 1 true HELD
-city/car-x-5 1 true HELD
 city/car-x-5 1 true RUIN
+city/car-x-6 1 true HELD
 city/car-x-7 1 true HELD
 city/car-x-8 1 true HELD
 city/car-y-1 1 true ALWAYS
@@ -19,12 +17,10 @@ city/car-y-2 1 true HELD
 city/car-y-3 1 true ALWAYS
 city/car-y-3 1 true HELD
 city/car-y-4 1 true ALWAYS
-city/car-y-4 1 true HELD
 city/car-y-5 1 true ALWAYS
 city/car-y-5 1 true HELD
 city/car-y-5 1 true RUIN
 city/car-y-6 1 true ALWAYS
-city/car-y-6 1 true HELD
 city/car-y-7 1 true ALWAYS
 city/car-y-7 1 true HELD
 city/car-y-8 1 true ALWAYS

@@ -6,27 +6,33 @@ import math
 import random
 import zlib
 
+import numpy as np
 from PIL import Image, ImageDraw
+from scipy import ndimage
 
+import effects
+import figures
+import gait
 import iso3d
 import zombies
-from iso3d import (SS, TILE, Rx, Ry, Rz, S, Scene, T, fwd, mix, project, shade, ss_canvas, ss_finish)
+from iso3d import (Col, SS, TILE, Rx, Ry, Rz, S, Scene, T, fwd, live, made, mix, of, project, shade, ss_canvas, ss_finish)
 
 # ---------------------------------------------------------------- Palette
-P = dict(
-    concrete=(176, 170, 156), concrete_dk=(142, 138, 128), concrete_lt=(196, 192, 184),
-    dirt=(150, 124, 88), dirt_grass=(128, 128, 82), soil=(104, 78, 56),
-    wall=(210, 196, 166), wall2=(192, 178, 150), roof_dk=(86, 90, 98), roof_red=(166, 72, 58),
-    barn=(168, 64, 50), barn_door=(116, 42, 34), white=(236, 234, 226), white_wall=(228, 226, 218),
-    wood=(160, 116, 74), wood_dk=(108, 76, 50), wood_lt=(206, 164, 110), log_end=(222, 184, 128),
-    metal=(132, 140, 150), metal_dk=(82, 88, 98), metal_lt=(196, 200, 204), steel_wall=(122, 136, 152),
-    olive=(104, 118, 64), olive_dk=(78, 90, 48), sand=(206, 186, 140), sand_dk=(178, 158, 114),
-    window=(58, 88, 118), window_lit=(252, 214, 118), cyan=(110, 226, 236), door=(90, 70, 56),
-    blue=(46, 118, 206), red=(200, 50, 44), yellow=(236, 188, 52), black=(40, 40, 44), orange=(236, 128, 40),
-    crop=(112, 166, 58), crop_lt=(150, 196, 74), glass=(150, 196, 222), rust=(150, 88, 52),
-    pine=(58, 108, 62), leaf=(86, 146, 64), bush=(74, 132, 58), rock=(132, 130, 124), bark=(96, 72, 52),
-    skin=(226, 180, 138), zskin=(142, 164, 118), bskin=(170, 176, 150),
-)
+P = {k: Col(rgb, mat, *par) for k, (rgb, mat, *par) in dict(
+    concrete=((168, 163, 152), "concrete"), concrete_dk=((136, 132, 123), "concrete"), concrete_lt=((190, 186, 178), "concrete"),
+    dirt=((144, 120, 88), "dirt"), dirt_grass=((122, 120, 80), "dirt"), soil=((98, 76, 56), "dirt"),
+    wall=((198, 184, 156), "plaster"), wall2=((182, 168, 142), "plaster"), roof_dk=((88, 90, 96), "tiles"), roof_red=((150, 78, 58), "tiles", 4, 4, 1),
+    barn=((146, 66, 50), "wood"), barn_door=((104, 48, 38), "door"), white=((222, 220, 212), "panel"), white_wall=((214, 211, 202), "plaster"),
+    wood=((150, 112, 76), "wood"), wood_dk=((106, 78, 54), "wood"), wood_lt=((188, 152, 106), "wood"), log_end=((206, 170, 120), "logend"),
+    metal=((132, 138, 145), "metal"), metal_dk=((84, 88, 95), "metal"), metal_lt=((188, 192, 195), "metal"), steel_wall=((124, 134, 146), "sheet", 3.4),
+    olive=((104, 112, 70), "paint"), olive_dk=((80, 88, 54), "paint"), sand=((188, 170, 130), "sand"), sand_dk=((164, 146, 108), "sand"),
+    window=((62, 86, 108), "window"), window_lit=((255, 206, 122), "window"), cyan=((120, 208, 218), "glass"), door=((96, 76, 60), "door"),
+    blue=((52, 98, 158), "paint"), red=((172, 52, 44), "paint"), yellow=((208, 164, 56), "paint"), black=((44, 44, 47), "rubber"),
+    orange=((206, 114, 46), "paint"), crop=((98, 138, 54), "leaf"), crop_lt=((128, 160, 66), "leaf"), glass=((144, 178, 196), "glass", 7),
+    rust=((138, 86, 58), "paint"), pine=((78, 106, 68), "leaf"), leaf=((112, 142, 68), "leaf"), bush=((106, 134, 68), "leaf"),
+    rock=((132, 129, 122), "rock"), bark=((100, 78, 60), "bark"), skin=((206, 160, 126), "skin"), zskin=((134, 150, 112), "dead"),
+    bskin=((160, 164, 140), "dead"),
+).items()}
 B = TILE
 
 
@@ -39,50 +45,89 @@ def plate(sc, N, color):
     sc.box(t(0.05), t(0.05), 0, t(N - 0.05), t(N - 0.05), 3, color, ground=True, casts=False)
 
 
-def flag(sc, x, y, z0, z_top, color, frame, frames, length=24.0, height=14.0, segs=5):
-    sc.box(x - 1.2, y - 1.2, z0, x + 1.2, y + 1.2, z_top + 3, (96, 96, 104))
-    sc.sphere(x, y, z_top + 4, 1.8, P["yellow"], n=6, rings=3)
+FLAG_LENGTH = 28.0       # of the cloth the app draws, see outposts.cloth
+
+
+def flag(sc, x, y, z0, z_top, color, frame, frames, length=24.0, height=14.0, segs=16):
+    sc.prism(x, y, z0, z_top + 3, 1.1, (108, 108, 112))
+    sc.sphere(x, y, z_top + 4, 1.7, (196, 164, 84))
+    if "flag" in live.now:
+        return sc.mark("flag", (x, y, z_top), length / FLAG_LENGTH, color)
     phase = 2 * math.pi * frame / max(frames, 1)
-    top, bot = [], []
-    for i in range(segs + 1):
-        u = i / segs
-        yy = y - 1.2 - u * length
-        xx = x + math.sin(phase - u * 4.0) * 3.2 * u
-        droop = u * 1.5
-        top.append((xx, yy, z_top - droop))
-        bot.append((xx, yy, z_top - height - droop))
-    part = sc.new_part()
+    cloth = of(color, "cloth")
+
+    def at(u, v):
+        """Point of the cloth, u along it, v from the top edge down."""
+        wave = math.sin(phase - u * 5.2 + v * 0.7) * 3.4 * u ** 0.8
+        return x + wave, y - 1.0 - u * length * (1 - 0.05 * u), z_top - u * u * 3.2 - v * height + math.sin(phase - u * 5.2 + 0.8) * 0.7 * u
+    rows = 5
     for i in range(segs):
-        sc.quad2([top[i], top[i + 1], bot[i + 1], bot[i]], color, part=part)
+        for j in range(rows):
+            q = [at(i / segs, j / rows), at((i + 1) / segs, j / rows), at((i + 1) / segs, (j + 1) / rows), at(i / segs, (j + 1) / rows)]
+            nn = []
+            for u, v in ((i, j), (i + 1, j), (i + 1, j + 1), (i, j + 1)):
+                p, a, b = (np.array(at(*c)) for c in ((u / segs, v / rows), (u / segs + 0.01, v / rows), (u / segs, v / rows + 0.01)))
+                n = np.cross(a - p, b - p)
+                nn.append(sc.M[:3, :3] @ (n / np.linalg.norm(n)))
+            sc.quad2(q, cloth, normals=nn, seed=0.3)
 
 
 def sandbags(sc, x0, y0, x1, y1, z0=3, rows=2, along="y"):
-    """Row of sandbags as small boxes."""
-    h = 5.0
+    """Row of sandbags."""
+    h = 4.4
     L = (y1 - y0) if along == "y" else (x1 - x0)
+    w = (x1 - x0) if along == "y" else (y1 - y0)
     n = max(1, int(L // 9))
     for r in range(rows):
         off = 4.5 if r % 2 else 0.0
         for i in range(n - (1 if r % 2 else 0)):
-            a = (y0 if along == "y" else x0) + off + i * (L / n)
-            b = a + L / n - 1.0
+            a = (y0 if along == "y" else x0) + off + (i + 0.5) * (L / n)
             c = P["sand"] if (i + r) % 2 == 0 else P["sand_dk"]
-            if along == "y":
-                sc.box(x0, a, z0 + r * h, x1, b, z0 + (r + 1) * h, c)
-            else:
-                sc.box(a, y0, z0 + r * h, b, y1, z0 + (r + 1) * h, c)
+            x, y = ((x0 + x1) / 2, a) if along == "y" else (a, (y0 + y1) / 2)
+            sandbag(sc, x, y, z0 + r * h, 90 if along == "y" else 0, L / n * 1.1, max(5.0, w * 0.92), h * 1.25, c)
+
+
+def sandbag(sc, x, y, z, turn, length, width, height, color=None):
+    sc._thing("bag", sc.M @ T(x + sc.rnd.uniform(-.3, .3), y + sc.rnd.uniform(-.3, .3), z + height * 0.46) @ Rz(turn + sc.rnd.uniform(-5, 5)) @ S(length, width, height), color or P["sand"])
+
+
+def furnace(sc, x, y0, y1, z0, z1, off=0.5):
+    """An opening on the right side behind which steel is melted: dark at the edge, brightest at the bottom."""
+    for i, (side, top, c) in enumerate(((0, 0, (92, 36, 18)), (0.10, 0.14, (150, 58, 22)), (0.22, 0.34, (206, 94, 32)), (0.34, 0.58, (244, 150, 62)))):
+        w, h = y1 - y0, z1 - z0
+        sc.decal_x(x, y0 + w * side, y1 - w * side, z0, z1 - h * top, of(c, 'paint'), off=off + i * 0.15, emissive=True)
 
 
 def barrel(sc, x, y, z0=3, r=6, h=17, color=None, band=None):
-    color = color or P["black"]
-    sc.prism(x, y, z0, z0 + h, r, color, n=10, top=shade(color, 1.25))
-    band = band or P["orange"]
-    sc.prism(x, y, z0 + h * 0.3, z0 + h * 0.42, r + 0.35, band, n=10)
-    sc.prism(x, y, z0 + h * 0.62, z0 + h * 0.74, r + 0.35, band, n=10)
+    """Oil drum with two rolled rings."""
+    color = of(color or P["black"], "paint")
+    rings = [(0, r)]
+    for z in (0.02, 0.34, 0.66, 0.97):
+        rings += [(z - 0.018, r), (z, r * 1.06), (z + 0.018, r)]
+    rings = [(x, y, z0 + max(0, q) * h, a) for q, a in rings] + [(x, y, z0 + h, r * 0.97)]
+    body = [color] * (len(rings) - 1)
+    if band:
+        body[6] = of(band, "paint")
+    sc._lathe(rings, body, (color, None))
+    sc.prism(x, y, z0 + h * 0.90, z0 + h * 0.955, r * 0.94, shade(color, 0.85))
+    sc.prism(x + r * 0.5, y, z0 + h * 0.95, z0 + h * 0.985, r * 0.16, (120, 120, 118))
 
 
 def crate(sc, x0, y0, z0, x1, y1, z1):
-    sc.box(x0, y0, z0, x1, y1, z1, P["wood"], top=P["wood_lt"])
+    """Wooden box: boards in a frame."""
+    e, w = 0.8, max(1.5, min(x1 - x0, y1 - y0, z1 - z0) * 0.15)
+    wood, dark = P["wood"], shade(P["wood"], 0.86)
+    sc.box(x0 + e, y0 + e, z0, x1 - e, y1 - e, z1 - e, of(wood, "wood", 3.0), top=of(P["wood_lt"], "wood", 3.0))
+    for z in (z0, z1 - w):
+        sc.box(x0, y0, z, x1, y0 + w, z + w, dark)
+        sc.box(x0, y1 - w, z, x1, y1, z + w, dark)
+        sc.box(x0, y0 + w, z, x0 + w, y1 - w, z + w, dark)
+        sc.box(x1 - w, y0 + w, z, x1, y1 - w, z + w, dark)
+    for x in (x0, x1 - w):
+        for y in (y0, y1 - w):
+            sc.box(x, y, z0 + w, x + w, y + w, z1 - w, dark)
+    sc.beam((x1 - w / 2, y0 + w, z0 + w), (x1 - w / 2, y1 - w, z1 - w), w * 0.8, w * 0.8, dark)
+    sc.beam((x0 + w, y1 - w / 2, z0 + w), (x1 - w, y1 - w / 2, z1 - w), w * 0.8, w * 0.8, dark)
 
 
 # ================================================================ BUILDINGS
@@ -151,7 +196,7 @@ def building_steel_mill(frame, frames):
              [(xa, y0, 44), (xb, y0, 44), (xb, y1, 44), (xa, y1, 44)]]
         sc.solid(f, [P["roof_dk"], P["glass"], P["steel_wall"], P["steel_wall"], P["roof_dk"]])
     sc.decal_x(x1, t(.55), t(1.05), 3, 32, P["metal_dk"])
-    sc.decal_x(x1, t(.62), t(.98), 3, 13, P["orange"], off=1.0, emissive=True)
+    furnace(sc, x1, t(.62), t(.98), 3, 13, off=1.0)
     sc.decal_y(y1, t(.3), t(1.45), 24, 32, P["window"])
     cx, cy = t(.45), t(1.72)
     for i, z in enumerate(range(3, 111, 27)):
@@ -161,17 +206,7 @@ def building_steel_mill(frame, frames):
         z = 3 + k * 5
         sc.box(t(1.65), t(.3), z, t(1.9), t(1.2), z + 4, P["metal"], top=P["metal_lt"])
 
-    def smoke(draw, to_px):
-        SS = iso3d.SS * iso3d.K
-        sx, sy = to_px((cx, cy, 117))
-        for k in range(3):
-            p = (k + frame / frames) / 3.0
-            r = (5 + p * 11) * SS
-            px_, py_ = sx + p * 16 * SS, sy - p * 64 * SS
-            a = int(200 * (1 - p) ** 1.3)
-            g = int(150 + 70 * p)
-            draw.ellipse([px_ - r, py_ - r, px_ + r, py_ + r], fill=(g, g, g + 6, a))
-    sc.overlay(smoke)
+    sc.mark("smoke", (cx, cy, 116), 1.0, (120, 118, 116))
     return sc
 
 
@@ -349,118 +384,45 @@ SOLDIER_KINDS = {"soldier", "shooter", "hero_rhea", "hero_viktor", "hero_kaya", 
 HUMAN_KINDS = SOLDIER_KINDS | {"worker", "settler", "settler_b"}
 
 HUMAN_COLORS = {
-    "soldier": dict(pants=(74, 86, 48), boots=(58, 48, 38), shirt=(98, 114, 60), belt=(66, 56, 40),
-                    skin=P["skin"], sleeve=(98, 114, 60), hat=(78, 92, 50), hat_top=(88, 102, 56)),
+    "soldier": dict(pants=(112, 108, 78), boots=(70, 56, 42), shirt=(122, 118, 86), belt=(78, 66, 48),
+                    skin=P["skin"], sleeve=(122, 118, 86), hat=(108, 106, 76), hat_top=(108, 106, 76)),
     # Shooters: dark blue-gray with a red beret
-    "shooter": dict(pants=(58, 64, 78), boots=(40, 40, 44), shirt=(76, 86, 104), belt=(48, 44, 40),
-                    skin=P["skin"], sleeve=(76, 86, 104), hat=(150, 44, 40), hat_top=(170, 54, 48)),
+    "shooter": dict(pants=(72, 78, 90), boots=(46, 44, 46), shirt=(88, 97, 112), belt=(58, 52, 46),
+                    skin=P["skin"], sleeve=(88, 97, 112), hat=(132, 48, 42), hat_top=(132, 48, 42)),
     # Heroes: one signature color each
-    "hero_rhea": dict(pants=(74, 86, 48), boots=(58, 48, 38), shirt=(60, 120, 70), belt=(66, 56, 40),
-                      skin=(236, 196, 160), sleeve=(60, 120, 70), hat=(176, 70, 44), hat_top=(196, 86, 54)),
+    "hero_rhea": dict(pants=(74, 86, 48), boots=(58, 48, 38), shirt=(84, 108, 80), belt=(66, 56, 40),
+                      skin=(214, 172, 140), sleeve=(84, 108, 80), hat=(134, 66, 46), hat_top=(134, 66, 46)),
     "hero_viktor": dict(pants=(50, 50, 56), boots=(36, 34, 34), shirt=(88, 60, 50), belt=(40, 36, 34),
                         skin=P["skin"], sleeve=(88, 60, 50), hat=(40, 40, 44), hat_top=(58, 58, 62)),
-    "hero_kaya": dict(pants=(70, 98, 132), boots=(70, 54, 40), shirt=(60, 170, 180), belt=(70, 98, 132),
-                      skin=(210, 160, 120), sleeve=(60, 170, 180), hat=(236, 188, 52), hat_top=(246, 208, 80)),
-    "hero_brock": dict(pants=(92, 80, 60), boots=(58, 48, 38), shirt=(206, 120, 44), belt=(66, 56, 40),
-                       skin=(196, 150, 112), sleeve=(206, 120, 44), hat=(104, 118, 64), hat_top=(118, 132, 72)),
-    "hero_nova": dict(pants=(52, 58, 92), boots=(40, 40, 50), shirt=(70, 110, 200), belt=(40, 44, 70),
-                      skin=(236, 200, 170), sleeve=(70, 110, 200), hat=(210, 214, 226), hat_top=(230, 232, 240)),
+    "hero_kaya": dict(pants=(70, 98, 132), boots=(70, 54, 40), shirt=(78, 124, 130), belt=(70, 98, 132),
+                      skin=(190, 144, 110), sleeve=(78, 124, 130), hat=(186, 150, 70), hat_top=(186, 150, 70)),
+    "hero_brock": dict(pants=(92, 80, 60), boots=(58, 48, 38), shirt=(158, 104, 62), belt=(66, 56, 40),
+                       skin=(176, 134, 102), sleeve=(158, 104, 62), hat=(104, 118, 64), hat_top=(118, 132, 72)),
+    "hero_nova": dict(pants=(52, 58, 92), boots=(40, 40, 50), shirt=(82, 102, 146), belt=(40, 44, 70),
+                      skin=(214, 176, 146), sleeve=(82, 102, 146), hat=(210, 214, 226), hat_top=(230, 232, 240)),
     "hero_hermes": dict(pants=(214, 208, 194), boots=(214, 164, 62), shirt=(236, 232, 220), belt=(214, 164, 62),
                         skin=(226, 180, 142), sleeve=(226, 180, 142), hat=(214, 164, 62), hat_top=(238, 194, 92)),
-    "hero_zeus": dict(pants=(206, 200, 214), boots=(150, 112, 50), shirt=(246, 244, 250), belt=(120, 84, 190),
-                      skin=(224, 178, 146), sleeve=(120, 84, 190), hat=(238, 190, 70), hat_top=(255, 222, 120)),
+    "hero_zeus": dict(pants=(206, 200, 214), boots=(150, 112, 50), shirt=(222, 218, 210), belt=(100, 82, 134),
+                      skin=(200, 156, 126), sleeve=(222, 218, 210), hat=(238, 190, 70), hat_top=(255, 222, 120)),
     # People of the base
     "settler": dict(pants=(96, 70, 50), boots=(58, 48, 38), shirt=(92, 124, 150), belt=(66, 56, 40),
                     skin=P["skin"], sleeve=(92, 124, 150), hat=None),
     "settler_b": dict(pants=(78, 82, 70), boots=(58, 48, 38), shirt=(150, 92, 82), belt=(60, 48, 40),
                       skin=(196, 150, 112), sleeve=(150, 92, 82), hat=None),
-    "worker": dict(pants=(70, 98, 132), boots=(70, 54, 40), shirt=(232, 132, 40), belt=(70, 98, 132),
+    "worker": dict(pants=(70, 98, 132), boots=(70, 54, 40), shirt=(210, 120, 56), belt=(70, 98, 132),
                    skin=P["skin"], sleeve=(70, 98, 132), hat=P["yellow"], hat_top=(246, 208, 80)),
-    "zombie": dict(pants=(62, 72, 96), boots=(52, 46, 42), shirt=(118, 88, 74), belt=(84, 64, 54),
-                   skin=P["zskin"], sleeve=P["zskin"], hat=None),
-    "brute": dict(pants=(70, 60, 54), boots=(48, 42, 38), shirt=(96, 104, 92), belt=(60, 50, 44),
-                  skin=P["bskin"], sleeve=P["bskin"], hat=None),
 }
 
 
-def rifle(sc, p0, p1):
-    import numpy as np
-    p0, p1 = np.array(p0, float), np.array(p1, float)
-    sc.beam(p0, p1, 1.8, 2.6, (46, 46, 50))
-    sc.beam(p0, p0 + (p1 - p0) * 0.3, 2.2, 3.8, P["wood_dk"])
-
-
-def muzzle_flash(sc, tip, d):
-    """Star-shaped, self-illuminated muzzle flash at position tip in direction d (local +x)."""
-    x, y, z = tip
-    for (w, L, col) in ((4.5, 9, P["orange"]), (2.4, 6, (255, 244, 170))):
-        sc.quad2([(x, y, z - w * .3), (x + L * .5, y, z - w), (x + L, y, z), (x + L * .5, y, z + w)], col, emissive=True)
-        sc.quad2([(x, y - w * .3, z), (x + L * .5, y - w, z), (x + L, y, z), (x + L * .5, y + w, z)], col, emissive=True)
-
-
 def humanoid(sc, kind, pose):
-    c = HUMAN_COLORS[kind]
-    g = pose.get
-    root = Rz(g("yaw", 0))
-    fall = g("fall", 0)
-    if fall:
-        px = 3.0 if fall > 0 else -3.0
-        root = root @ T(px, 0, 0) @ Ry(fall) @ T(-px, 0, 0)
-    root = root @ T(0, 0, g("bob", 0))
-    with sc.push(root):
-        for side, ang in ((+1, g("legL", 0)), (-1, g("legR", 0))):
-            with sc.push(T(0, side * 2.6, 14) @ fwd(ang)):
-                sc.box(-2.3, -2.0, -11, 2.3, 2.0, 0, c["pants"])
-                sc.box(-2.5, -2.2, -14, 3.3, 2.2, -11, c["boots"])
-        with sc.push(T(0, 0, 14) @ Ry(g("lean", 0)) @ Rx(g("roll", 0))):
-            sc.box(-2.8, -5, 0, 2.8, 5, 13, c["shirt"])
-            sc.box(-2.9, -5.1, 0, 2.9, 5.1, 2, c["belt"])
-            if kind == "zombie":
-                sc.decal_x(2.8, -4, -1, 3, 7, (150, 60, 50))
-            with sc.push(T(0, 0, 13.4) @ Rx(g("head_roll", 0)) @ Ry(g("head_pitch", 0))):
-                sc.box(-3.2, -3.2, 0, 3.2, 3.2, 6.5, c["skin"])
-                eye = (30, 30, 34) if kind in HUMAN_KINDS else (220, 60, 40)
-                sc.decal_x(3.2, -2.3, -0.9, 3.4, 4.6, eye, off=0.3, emissive=kind not in HUMAN_KINDS)
-                sc.decal_x(3.2, 0.9, 2.3, 3.4, 4.6, eye, off=0.3, emissive=kind not in HUMAN_KINDS)
-                if kind in SOLDIER_KINDS:
-                    sc.box(-3.9, -3.9, 4.8, 3.9, 3.9, 8.4, c["hat"], top=c["hat_top"])
-                    sc.box(-4.4, -4.4, 4.8, 4.4, 4.4, 5.6, c["hat"])
-                    if kind == "hero_hermes":                 # winged helmet
-                        for side in (-1, 1):
-                            for i, z in enumerate((5.4, 7.6, 9.8)):
-                                sc.box(-3.6 - i * 1.6, side * 4.6 - 0.5, z, 2.2 - i * 1.4, side * 4.6 + 0.5, z + 2, P["white"])
-                    if kind == "hero_zeus":                   # crown and white beard
-                        for u, v in ((-3.4, -3.4), (3.4, -3.4), (3.4, 3.4), (-3.4, 3.4), (3.4, 0), (0, 3.4)):
-                            sc.box(u - 0.8, v - 0.8, 8.4, u + 0.8, v + 0.8, 11, c["hat_top"])
-                        sc.box(2.6, -2.9, -3.4, 4.2, 2.9, 2.6, P["white"])
-                elif kind == "worker":
-                    sc.box(-3.7, -3.7, 5.2, 3.7, 3.7, 8.6, c["hat"], top=c["hat_top"])
-                    sc.box(-4.0, -4.3, 5.2, 5.8, 4.3, 6.0, c["hat"])
-                else:
-                    sc.box(-3.3, -3.3, 6.5, 2.0, 3.3, 7.4, (58, 50, 44))
-            for side, ang, ab in ((+1, g("armL", 0), g("armL_side", 8)), (-1, g("armR", 0), g("armR_side", 8))):
-                with sc.push(T(0, side * 6.6, 12.5) @ fwd(ang) @ Rx(side * ab)):
-                    sc.box(-1.6, -1.6, -10, 1.6, 1.6, 0.5, c["sleeve"])
-                    sc.box(-1.5, -1.5, -12.5, 1.5, 1.5, -10, c["skin"])
-                    if side == -1 and g("tool") == "hammer":
-                        sc.beam((-1, 0, -11.3), (9, 0, -11.3), 1.6, 1.6, P["wood"])
-                        sc.box(8, -1.5, -14.5, 11.5, 1.5, -8.5, P["metal_dk"], top=P["metal"])
-            w = g("weapon")
-            if w == "carry":
-                rifle(sc, (3.8, -4.5, 3.5), (5.2, 4.2, 17.5))
-            elif w == "aim":
-                rifle(sc, (-1, -3.2, 11.5), (22, -3.2, 12))
-                if g("flash"):
-                    muzzle_flash(sc, (22.5, -3.2, 12), 1)
-    if g("weapon") == "dropped":
-        # outside the fall rotation: the rifle lies flat on the ground next to the figure
-        with sc.push(Rz(g("yaw", 0) - 25)):
-            rifle(sc, (4, 5, 1.3), (26, 5, 1.3))
+    if kind == "brute":
+        figures.zombie(sc, kind, zombies.LOOKS[kind], pose)
+    else:
+        figures.person(sc, kind, pose, HUMAN_COLORS[kind], kind in SOLDIER_KINDS)
 
 
 def pose_default(kind):
-    if kind in ("zombie", "brute"):
-        return dict(armL=78, armR=66, armL_side=4, armR_side=4, lean=9, head_roll=12)
+    """How a hero stands in its portrait. Everybody else moves, see gait.py."""
     if kind in SOLDIER_KINDS:
         return dict(armL=38, armR=34, armL_side=-12, armR_side=-4, weapon="carry")
     if kind.startswith("settler"):
@@ -468,68 +430,16 @@ def pose_default(kind):
     return dict(armL=10, armR=12, tool="hammer")
 
 
-def human_frames(kind, action):
-    base = pose_default(kind)
-    out = []
-
-    def P_(**kw):
-        d = dict(base)
-        d.update(kw)
-        return d
-
-    zombie = kind in ("zombie", "brute")
-    if action == "idle":
-        if zombie:
-            out = [P_(roll=-3, armL=74), P_(roll=3, armL=80, armR=70, bob=-0.4)]
-        else:
-            out = [P_(), P_(bob=-0.7)]
-    elif action == "walk":
-        a = 14 if zombie else 26
-        for i, (l, b) in enumerate(((a, 0), (0, 1), (-a, 0), (0, 1))):
-            kw = dict(legL=l, legR=-l, bob=b)
-            if zombie:
-                kw.update(roll=(-4, 0, 4, 0)[i], armL=78 + (5, 0, -5, 0)[i], armR=66 - (5, 0, -5, 0)[i])
-            elif kind == "worker":
-                kw.update(armL=-l * 0.8, armR=l * 0.8 + 10)
-            else:
-                kw.update(lean=4)
-            out.append(P_(**kw))
-    elif action == "attack":
-        if zombie:
-            out = [P_(armL=160, armR=150, lean=-6, legL=10, legR=-6),
-                   P_(armL=95, armR=85, lean=12, legL=14, legR=-8),
-                   P_(armL=30, armR=24, lean=18, legL=14, legR=-8)]
-        else:
-            aim = dict(weapon="aim", armL=84, armR=88, armL_side=-26, armR_side=-14, legL=12, legR=-10)
-            out = [P_(**aim), P_(**aim, flash=True, lean=-3), P_(**aim, lean=-1)]
-    elif action == "work":
-        for arm, lean in ((160, -3), (110, 2), (36, 12), (80, 6)):
-            out.append(P_(armR=arm, armR_side=2, armL=30, lean=lean, legL=12, legR=-8))
-    elif action == "die":
-        if zombie:
-            for f, arms in ((20, 90), (50, 110), (76, 150), (90, 170)):
-                out.append(P_(fall=f, armL=arms, armR=arms - 10, lean=4))
-        else:
-            for f, arms in ((-15, 60), (-45, 110), (-75, 150), (-90, 170)):
-                kw = dict(fall=f, armL=arms, armR=arms + 6, armL_side=20, armR_side=20, legL=6, legR=-4)
-                if kind in SOLDIER_KINDS:
-                    kw["weapon"] = "dropped" if f < -15 else "carry"
-                out.append(P_(**kw))
-    return out
-
-
-def jeep(sc, yaw, frame, action, frames, wreck_colors=False, deco=False):
-    body = P["olive"] if not wreck_colors else (62, 58, 52)
-    dark = P["olive_dk"] if not wreck_colors else (44, 42, 40)
-    if deco:
-        body, dark = P["rust"], (112, 72, 50)
-    bob = 0.0
-    if action == "idle":
-        bob = (0.0, 0.5)[frame % 2]
-    elif action == "drive":
-        bob = (0.0, 0.8, 0.0, -0.4)[frame % 4]
-    wr = 22.5 * frame if action == "drive" else 0.0
+@made("paint")
+def jeep(sc, yaw, frame, action, frames, wreck_colors=False, deco=False, crew=0.0):
+    """Open military off-road car with a machine gun. As a wreck rusty and without a wheel. [crew]: size of the people in it, 0 = parked."""
     wreck = action == "wreck"
+    body = of((112, 72, 52), "paint") if deco else of((70, 58, 50), "paint") if wreck_colors else of((108, 110, 76), "paint")
+    dark = shade(body, 0.72)
+    black = of((42, 42, 44), "rubber")
+    seat = of((74, 66, 54), "cloth")
+    bob = 0.35 * (frame % 2) if action == "drive" else 0.0
+    turn = 72.0 / frames * frame if action == "drive" else 0.0                                 # five bolts, so that is one step of the wheel
     root = Rz(yaw)
     if wreck:
         root = root @ Rx(6) @ T(0, 0, -1.5)
@@ -538,174 +448,143 @@ def jeep(sc, yaw, frame, action, frames, wreck_colors=False, deco=False):
             for side in (1, -1):
                 if wreck and wx > 0 and side < 0:
                     continue
-                wy = side * 9.6
-                with sc.push(T(wx, wy, 5.5) @ Rx(-90) @ Rz(wr)):
-                    hub = (150, 150, 140) if not (wreck or deco) else (70, 64, 58)
-                    sc.prism(0, 0, -1.8, 1.8, 5.5, (40, 40, 44), n=8, top=hub, bottom=hub)
-                    sc.box(2.2, -0.8, 1.8, 4.2, 0.8, 2.2, (70, 70, 74))
-                    sc.box(2.2, -0.8, -2.2, 4.2, 0.8, -1.8, (70, 70, 74))
+                if not wreck or side > 0:
+                    sc.wheel(wx, side * 8.2, 5.2, 3.8, (126, 126, 112) if not wreck else (84, 66, 54))
+                    with sc.push(T(wx, side * 10.1, 5.2) @ Ry(turn)):                       # bolts show that it turns
+                        for k in range(5):
+                            a = 2 * math.pi * k / 5
+                            sc.box(1.7 * math.cos(a) - 0.35, -0.2, 1.7 * math.sin(a) - 0.35, 1.7 * math.cos(a) + 0.35, 0.25, 1.7 * math.sin(a) + 0.35, (62, 62, 60))
         with sc.push(T(0, 0, bob)):
-            sc.box(-16, -8, 5, 16, 8, 9, dark)
-            sc.box(-15, -8.5, 9, 8, 8.5, 15, body)
-            sc.box(8, -7.5, 8, 17, 7.5, 14, body, top=shade(body, 1.06))
-            sc.decal_x(17, -5, 5, 8.5, 12.5, (50, 52, 50))
-            sc.box(-14, -7, 15, -9, 7, 18, (54, 50, 44))
-            sc.box(-4, -7, 15, 0, -1, 19, (54, 50, 44))
-            sc.box(-4, 1, 15, 0, 7, 19, (54, 50, 44))
+            sc.box(-16, -6.0, 4.2, 16, 6.0, 7.4, black)
+            sc.box(-16, -7.6, 7.0, 7.0, 7.6, 10.2, body)                                     # floor
+            for s in (-1, 1):
+                sc.box(-16, s * 7.6 - 0.6, 10, -3.2, s * 7.6 + 0.6, 15.0, body)              # sides, open at the seats
+                sc.box(-3.4, s * 7.6 - 0.6, 10, 4.6, s * 7.6 + 0.6, 12.0, body)
+                for x0, x1 in ((-16.2, -4.8), (4.8, 16.6)):                                  # mudguards
+                    sc.box(x0, s * 8.9 - 2.0, 11.2, x1, s * 8.9 + 2.0, 12.2, body)
+                    sc.box(x1 - 1.0, s * 8.9 - 2.0, 8.4, x1, s * 8.9 + 2.0, 11.4, body)
+            sc.box(-16.2, -7.6, 9, -15.2, 7.6, 15.0, body)
+            sc.hull([(5.2, 8.0), (5.0, 15.4), (15.6, 14.3), (17.0, 13.2), (17.2, 8.0)], lambda z: 6.3, body)   # bonnet
+            sc.box(5.8, -0.5, 15.2, 15.2, 0.5, 15.7, dark)
+            for y in range(-3, 4):                                                           # radiator
+                sc.box(17.1, y * 0.95 - 0.24, 8.8, 17.5, y * 0.95 + 0.24, 12.8, black)
+            sc.box(17.2, -7.8, 5.6, 18.6, 7.8, 7.4, dark)
+            for y in (-3.6, 3.6):
+                sc.box(-4.6, y - 2.4, 10, 0.4, y + 2.4, 12.4, seat)
+                sc.box(-5.6, y - 2.4, 11.5, -4.2, y + 2.4, 17.4, seat)
+            sc.box(-14.8, -6.6, 10, -8.4, 6.6, 12.2, seat)
+            for y, c in ((-4.9, (96, 92, 70)), (4.4, (104, 88, 64))) if crew else ((-4.2, (96, 92, 70)), (3.2, (104, 88, 64))):
+                sc.box(-14.6, y - 2.2, 12.2, -10.6, y + 2.4, 15.2, of(c, "cloth"))
             if not wreck:
-                sc.box(4, -8, 15, 5.5, 8, 24, dark)
-                sc.box(5.5, -7, 16, 5.9, 7, 23, P["glass"])
-                for yy in (-7.5, 7.5):
-                    sc.beam((-10, yy, 15), (-10, yy, 26), 1.6, 1.6, (60, 62, 60))
-                sc.beam((-10, -7.5, 26), (-10, 7.5, 26), 1.6, 1.6, (60, 62, 60))
+                with sc.push(T(5.0, 0, 15.2) @ Ry(-14)):                                     # windscreen
+                    for y in (-7.0, 0.0, 7.0):
+                        sc.box(-0.4, y - 0.4, 0, 0.4, y + 0.4, 8.2, dark)
+                    sc.box(-0.4, -7.2, 7.6, 0.4, 7.2, 8.4, dark)
+                    sc.quad2([(0, -6.7, 0.4), (0, 6.7, 0.4), (0, 6.7, 7.6), (0, -6.7, 7.6)], of((120, 142, 150), "glass"))
+                steel = of((62, 64, 62), "metal")
+                for y in (-7.0, 7.0):
+                    sc.beam((-8.6, y, 14), (-8.6, y, 25.4), 1.1, 1.1, steel)
+                    sc.beam((-8.6, y, 25.4), (-15.4, y, 15), 1.0, 1.0, steel)
+                sc.beam((-8.6, -7.0, 25.4), (-8.6, 7.0, 25.4), 1.1, 1.1, steel)
+                with sc.push(T(2.4, 3.6, 15.4) @ Ry(-60)):
+                    sc.prism(0, 0, -0.25, 0.25, 2.1, black)
             if not (wreck or deco):
-                sc.beam((-6, 0, 15), (-6, 0, 22), 1.6, 1.6, (60, 62, 60))
-                sc.box(-9, -1.4, 22, 9, 1.4, 24.6, (46, 46, 50))
-                for yy in (-5.5, 5.5):
-                    sc.box(17, yy - 1.5, 10.5, 17.6, yy + 1.5, 12.5, (255, 244, 190), emissive=True)
-            with sc.push(T(-17.5, 0, 11) @ Ry(90)):
-                sc.prism(0, 0, -1.6, 1.6, 5, (40, 40, 44), n=8, top=(70, 70, 74), bottom=(70, 70, 74))
+                gun = of((52, 54, 58), "metal")
+                sc.beam((-8.6, 0, 25), (-8.6, 0, 27.4), 1.2, 1.2, gun)
+                with sc.push(T(3.4 if crew else 0, 0, 0)):                                   # the gunner needs room behind it
+                    sc.box(-13.4, -0.9, 27.0, -5.0, 0.9, 29.2, gun)
+                    with sc.push(T(-5.2, 0, 28.2) @ Ry(90)):
+                        sc.prism(0, 0, 0, 13, 0.55, gun)
+                        sc.prism(0, 0, 0, 5.5, 0.95, gun)
+                    sc.box(-10.8, 0.9, 25.6, -7.4, 3.2, 28.2, of((92, 92, 62), "paint"))
+                for y in (-5.2, 5.2):
+                    with sc.push(T(17.1, y, 11.2) @ Ry(90)):
+                        sc.prism(0, 0, 0, 0.6, 1.35, (255, 240, 196), emissive=True)
+                sc.beam((-15.5, -6.5, 14), (-16.8, -6.8, 34), 0.35, 0.35, black)
+            with sc.push(T(-17.0, 1.5, 11.6) @ Rz(90)):
+                sc.wheel(0, 0, 4.6, 3.0)
+            sc.box(-17.6, -6.4, 9.4, -16.0, -3.4, 14.2, of((92, 94, 64), "paint"))            # jerrycan
+            if crew:
+                p = frame / frames
+                for x, y, z, pose in ((-2.7, 3.6, 14.1, gait.sit("soldier", p, True)), (-2.7, -3.6, 14.1, gait.sit("soldier", p + 0.4, False)),
+                                      (-13.0, 0.0, 10.2, dict(armL=74, armR=74, armL_side=-10, armR_side=-10, lean=6, legL=6, legR=-6))):
+                    with sc.push(T(x, y, z) @ S(crew)):
+                        humanoid(sc, "soldier", pose)
             if wreck and not deco:
-                for (x, y, z) in ((2, 3, 15), (-6, -4, 15), (10, 0, 14.2)):
-                    sc.box(x - 1.5, y - 1.5, z, x + 1.5, y + 1.5, z + 1.5, P["orange"], emissive=True)
+                for x, y, z in ((8, 1, 14.6), (-5, -4, 13)):
+                    sc.flame(x, y, z, 9 if x > 0 else 6)
 
 
+JEEP = 1.5
+# Zombies on the map: they stand and look around, turn, fight and fall. The largest ones need fewer pixels per unit, see SHARPNESS.
+HORDE = [("idle", 4, 0.42, True, 4), ("turn", 1, 1.0, False, 16), ("attack", 4, 0.16, True, 4), ("die", 4, 0.15, False, 4)]
 UNITS = [
-    # name, kind, scale, actions: (action, frames, duration, loop)
-    ("soldier", "soldier", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("attack", 3, 0.09, True)]),
-    ("worker", "worker", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("work", 4, 0.12, True)]),
-    ("settler", "settler", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True)]),
-    ("settler_b", "settler_b", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True)]),
-    ("zombie", "zombie", 1.0, [("idle", 2, 0.45, True), ("walk", 4, 0.2, True), ("attack", 3, 0.13, True)]),
-    ("brute", "brute", 1.35, [("idle", 2, 0.5, True)]),
-    # Stronger zombies only stand on the map or fight there.
-    *[(name, name, zombies.LOOKS[name]["scale"], [("idle", 2, 0.5, True), ("attack", 3, 0.15, True)]) for name in ("biter", "armored", "basher", "mutant", "nightmare")],
-    ("jeep", "jeep", 1.5, [("idle", 2, 0.12, True), ("drive", 4, 0.08, True), ("wreck", 1, 1.0, False)]),
+    # name, kind, scale, actions: (action, pictures, duration, loop, headings)
+    ("soldier", "soldier", 1.0, [("idle", 4, 0.6, True, 4), ("walk", 8, 0.1, True, 16), ("attack", 3, 0.09, True, 16), ("die", 5, 0.13, False, 4)]),
+    ("worker", "worker", 1.0, [("idle", 4, 0.6, True, 4), ("walk", 8, 0.1, True, 16), ("work", 6, 0.11, True, 4), ("hoe", 6, 0.2, True, 4), ("chop", 6, 0.13, True, 4)]),
+    ("settler", "settler", 1.0, [("idle", 4, 0.7, True, 4), ("walk", 8, 0.1, True, 16)]),
+    ("settler_b", "settler_b", 1.0, [("idle", 4, 0.7, True, 4), ("walk", 8, 0.1, True, 16)]),
+    ("zombie", "zombie", 1.0, [("idle", 4, 0.42, True, 4), ("turn", 1, 1.0, False, 16), ("walk", 8, 0.16, True, 16), ("attack", 4, 0.16, True, 4), ("die", 5, 0.13, False, 8)]),
+    ("brute", "brute", zombies.LOOKS["brute"]["scale"], HORDE),
+    *[(name, name, zombies.LOOKS[name]["scale"], HORDE) for name in ("biter", "armored", "basher", "mutant", "nightmare")],
+    ("jeep", "jeep", JEEP, [("idle", 1, 1.0, False, 4), ("drive", 2, 0.06, True, 16)]),
+    ("shooter", "shooter", 1.0, [("idle", 4, 0.6, True, 4), ("attack", 3, 0.09, True, 4)]),
+    ("crow", "crow", 1.0, [("fly", effects.WINGS, 0.1, True, 8), ("sit", 1, 1.0, False, 8)]),
 ]
+# Pixels per unit where 2 would be too much for one page of the atlas.
+SHARPNESS = {"basher": 1.65, "mutant": 1.65, "nightmare": 1.65}
+# What the atlas `world` holds as well, for the saver mode and for a map seen from far away: (action, pictures), four headings each.
+SIMPLE = {"soldier": [("walk", 4)], "worker": [("walk", 4), ("work", 4), ("hoe", 4), ("chop", 4)], **{n: [("idle", 2)] for n in ("zombie", "brute", "biter", "armored", "basher", "mutant", "nightmare")}}
+# Work on a field is always seen from the same side (`FieldWork` in the app), the page has no room for the others.
+ONE_SIDE = {"hoe": "sw", "chop": "sw"}
 
 
 def unit_scene(kind, scale, action, frame, frames, yaw):
+    if kind == "crow":
+        return effects.crow(yaw, effects.wings(frame) if action == "fly" else None)
     sc = Scene()
     with sc.push(S(scale)):
         if kind == "jeep":
-            jeep(sc, yaw, frame, action, frames, wreck_colors=(action == "wreck"))
-        elif kind in zombies.LOOKS:
-            zombies.figure(sc, kind, dict(human_frames("zombie", action)[frame], yaw=yaw))
-        else:
-            pose = human_frames(kind, action)[frame]
-            pose["yaw"] = yaw
-            humanoid(sc, kind, pose)
+            jeep(sc, yaw, frame, action, frames, crew=1 / JEEP if action == "drive" else 0.0)
+            return sc
+        body = "zombie" if kind == "boss" else kind
+        p = 0.0 if action == "turn" else 0.25 + 0.5 * frame if (action, frames) == ("idle", 2) else gait.phases(action, frames)[frame]
+        pose = dict(gait.pose(body, "idle" if action == "turn" else action, p), yaw=yaw)
+        (zombies.figure if kind in zombies.LOOKS else humanoid)(sc, kind, pose)
     return sc
-
-
-def unit_shadow(kind, scale, yaw):
-    import numpy as np
-
-    def draw(dr, to_px):
-        if kind == "jeep":
-            pts = [(-17, -10), (17, -10), (18, 10), (-17, 10)]
-            M = Rz(yaw)
-            poly = []
-            for x, y in pts:
-                p = M @ [x * scale, y * scale, 0, 1]
-                poly.append(to_px(p[:3]))
-        else:
-            r = (7 * zombies.LOOKS[kind]["wide"] if kind in zombies.LOOKS else 8.5) * scale
-            poly = [to_px((r * math.cos(a), r * math.sin(a), 0)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
-        dr.polygon(poly, fill=(0, 0, 0, 72))
-    return draw
 
 
 # ================================================================ DECORATION (anchor = center on the ground)
 def deco_scene(name):
     sc = Scene()
     if name == "pine":
-        sc.prism(0, 0, 0, 10, 2.6, P["bark"], n=6)
-        sc.cone(0, 0, 7, 28, 13, P["pine"], n=8)
-        sc.cone(0, 0, 19, 39, 10, shade(P["pine"], 1.08), n=8, rot=22)
-        sc.cone(0, 0, 30, 49, 7, shade(P["pine"], 1.15), n=8)
+        sc.thing("fir", 0, 0, 0, 51, P["pine"])
     elif name == "tree":
-        sc.prism(0, 0, 0, 16, 2.8, P["bark"], n=6)
-        sc.sphere(0, 0, 27, 13, P["leaf"], n=9, rings=5)
-        sc.sphere(5, 6, 22, 8, shade(P["leaf"], 0.92), n=8, rings=4)
+        sc.thing("tree", 0, 0, 0, 33, P["leaf"], height=43)
     elif name == "dead_tree":
-        sc.prism(0, 0, 0, 30, 3.2, (104, 92, 80), n=6, r_top=1.4)
-        sc.beam((0, 0, 16), (8, 3, 28), 1.8, 1.8, (104, 92, 80))
-        sc.beam((0, 0, 21), (-7, -2, 31), 1.6, 1.6, (104, 92, 80))
-        sc.beam((0, 0, 11), (-3, 8, 18), 1.5, 1.5, (104, 92, 80))
+        sc.thing("dead", 0, 0, 0, 25, P["bark"], height=40)
+        for i in range(3):
+            sc.thing("grass", 3 * math.cos(i * 2.2), 3 * math.sin(i * 2.2), 0, 3, (112, 108, 70), height=4)
     elif name == "rock":
-        sc.prism(0, 0, 0, 9, 12, P["rock"], n=6, r_top=6, rot=15)
-        sc.prism(9, 6, 0, 5, 6, shade(P["rock"], 0.9), n=5, r_top=3, rot=40)
+        sc.thing("rock", 0, 0, 1.5, 10.5, P["rock"], height=9)
+        sc.thing("rock", 9, 6, 0.8, 5.5, P["rock"], height=5)
+        sc.thing("rock", -6, 9, 0.4, 3, P["rock"], height=3)
+        for x, y in ((11, -2), (3, 12), (-9, 3)):
+            sc.thing("grass", x, y, 0, 3.2, (108, 114, 68), height=4.5)
     elif name == "bush":
-        sc.sphere(0, 0, 6, 8, P["bush"], n=8, rings=4, z_scale=0.8)
-        sc.sphere(6, 5, 5, 6, shade(P["bush"], 1.1), n=8, rings=4, z_scale=0.8)
-        sc.sphere(-4, 6, 4, 5, shade(P["bush"], 0.95), n=7, rings=3, z_scale=0.8)
+        sc.thing("bush", 0, 0, 0, 9.5, P["bush"], height=10)
+        sc.thing("bush", 8, 5, 0, 6, P["bush"], height=6.5)
     elif name == "trophy":
         zombies.skull(sc)
     elif name == "wreck":
         with sc.push(Rz(-20)):
             jeep(sc, 0, 0, "wreck", 1, deco=True)
+        for x, y in ((15, 12), (-14, 13), (20, -6)):
+            sc.thing("grass", x, y, 0, 3.6, (108, 112, 68), height=5)
     return sc
-
-
-def deco_shadow(name):
-    r = {"pine": 11, "tree": 12, "dead_tree": 6, "rock": 12, "bush": 10, "wreck": 16, "trophy": 6}[name]
-
-    def draw(dr, to_px):
-        import numpy as np
-        pts = [to_px((r * math.cos(a), r * math.sin(a), 0)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
-        dr.polygon(pts, fill=(0, 0, 0, 60))
-    return draw
 
 
 DECOS = ["pine", "tree", "dead_tree", "rock", "bush", "wreck", "trophy"]
-
-
-# ================================================================ ICONS (3D mini objects)
-def icon_scene(name, scale=1.0):
-    """Icon object. generate.py chooses scale so the icon fills 64x64 well."""
-    sc = Scene()
-    with sc.push(S(scale)):
-        _icon_body(sc, name)
-    return sc
-
-
-def _icon_body(sc, name):
-    if name == "food":
-        sc.sphere(0, 0, 15, 15, (206, 52, 44), n=12, rings=6, z_scale=0.92)
-        sc.beam((0, 0, 27), (1.5, 0.5, 34), 1.8, 1.8, P["bark"])
-        sc.quad2([(1.5, 0.5, 31), (9, -3, 35), (12, -4, 31), (5, -1, 29)], (92, 168, 64))
-    elif name == "wood":
-        with sc.push(T(0, -15, 0) @ Rx(-90)):
-            for x, h in ((-8, 7.5), (8, 7.5), (0, 20.5)):
-                sc.prism(x, -h, 0, 30, 7.5, P["bark"], n=8, top=P["log_end"], bottom=P["log_end"])
-    elif name == "steel":
-        def ingot(M):
-            with sc.push(M):
-                lo = [(-12, -6, 0), (12, -6, 0), (12, 6, 0), (-12, 6, 0)]
-                hi = [(-9, -4, 7), (9, -4, 7), (9, 4, 7), (-9, 4, 7)]
-                f = [lo[::-1], hi] + [[lo[i], lo[(i + 1) % 4], hi[(i + 1) % 4], hi[i]] for i in range(4)]
-                sc.solid(f, [(150, 164, 184), (206, 216, 230)] + [(150, 164, 184)] * 4)
-        ingot(T(0, -7, 0))
-        ingot(T(0, 7, 0))
-        ingot(T(0, 0, 7) @ Rz(90))
-    elif name == "oil":
-        sc.prism(0, 0, 0, 32, 12, (46, 50, 56), n=14, top=(70, 74, 80))
-        for z in (7, 22):
-            sc.prism(0, 0, z, z + 3, 12.4, P["orange"], n=14)
-        sc.prism(5, 3, 32, 34, 2.5, (140, 140, 140), n=8)
-    elif name == "speedup":
-        sc.prism(0, 0, 0, 3, 12, P["wood"], n=10, top=P["wood_lt"])
-        sc.prism(0, 0, 3, 11, 9, P["sand"], n=10, r_top=5.5)
-        sc.prism(0, 0, 11, 17, 5.5, P["glass"], n=10, r_top=1.4)
-        sc.prism(0, 0, 17, 31, 1.4, P["glass"], n=10, r_top=9)
-        sc.prism(0, 0, 31, 34, 12, P["wood"], n=10, top=P["wood_lt"])
-        for a in (30, 150, 270):
-            x, y = 10 * math.cos(math.radians(a)), 10 * math.sin(math.radians(a))
-            sc.beam((x, y, 3), (x, y, 31), 1.6, 1.6, P["wood_dk"])
-
-
-ICONS = ["food", "wood", "steel", "oil", "speedup"]
 
 
 # ================================================================ TILES (2D, 128x64)
@@ -795,50 +674,63 @@ TILES = [("select", 1), ("valid", 1)]
 
 
 # ================================================================ EFFECTS
+def _clouds(shape, seed, cells=((26, 0.5), (13, 0.28), (6, 0.15), (3, 0.07)), shift=0.0):
+    """Smooth noise between 0 and 1 that rises with [shift]."""
+    h, w = shape
+    out = np.zeros(shape)
+    for i, (c, k) in enumerate(cells):
+        rnd = np.random.default_rng(seed + i)
+        d = int(shift * (1 + 0.35 * i))
+        g = ndimage.zoom(rnd.random(((h + 160) // c + 4, w // c + 4)), c, order=3)
+        out += k * g[d:d + h, :w]
+    return np.clip(out, 0, 1)
+
+
 def explosion_frames():
-    W, H, gx, gy = 96, 96, 48, 72       # (gx, gy) = ground point
-    specs = [
-        dict(r=9, cy=64, fire=1.0, smoke=0.0, flash=True),
-        dict(r=17, cy=58, fire=1.0, smoke=0.15),
-        dict(r=23, cy=50, fire=0.8, smoke=0.45),
-        dict(r=26, cy=44, fire=0.35, smoke=0.8),
-        dict(r=28, cy=38, fire=0.1, smoke=0.75),
-        dict(r=30, cy=32, fire=0.0, smoke=0.4),
-    ]
+    """A ball of fire that turns into smoke. Computed, not drawn: density and heat from noise, lit from the front left like everything else."""
+    W, H, gx, gy, k = 96, 96, 48, 72, 2                                   # (gx, gy) = ground point, k = pixels per unit
+    yy, xx = np.mgrid[0:H * k, 0:W * k] / k
+    specs = [(9, 64, 1.0, 0.0), (18, 57, 1.0, 0.25), (24, 50, 0.8, 0.6), (27, 44, 0.45, 0.9), (29, 38, 0.18, 0.85), (30, 33, 0.05, 0.55)]
     frames = []
-    for i, s in enumerate(specs):
-        im, dr = ss_canvas(W, H)
-        rnd = random.Random(1234)
-        if i >= 1:
-            a = int(110 * min(1.0, 0.4 + i * 0.2))
-            dr.ellipse([(gx - 24) * SS, (gy - 9) * SS, (gx + 24) * SS, (gy + 9) * SS], fill=(30, 26, 22, a))
-        blobs = [(rnd.uniform(-1, 1), rnd.uniform(-1, 1), rnd.uniform(0.45, 0.75)) for _ in range(9)]
-        if s["smoke"] > 0:
-            for bx, by, br in blobs:
-                r = s["r"] * br * 1.1
-                x, y = gx + bx * s["r"] * 0.7, s["cy"] + by * s["r"] * 0.55 - 4
-                g = int(92 + 60 * (i / 5))
-                dr.ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS],
-                           fill=(g, g - 4, g - 8, int(230 * s["smoke"])))
-        if s.get("flash"):
-            r = s["r"] * 1.7
-            dr.ellipse([(gx - r) * SS, (s["cy"] - r) * SS, (gx + r) * SS, (s["cy"] + r) * SS], fill=(255, 214, 120, 150))
-        if s["fire"] > 0:
-            for k, (bx, by, br) in enumerate(blobs[:6]):
-                r = s["r"] * br * 0.9
-                x, y = gx + bx * s["r"] * 0.5, s["cy"] + by * s["r"] * 0.4
-                c = mix((236, 96, 36), (255, 208, 80), (k % 3) / 2)
-                dr.ellipse([(x - r) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=c + (int(255 * s["fire"]),))
-            r = s["r"] * 0.45
-            dr.ellipse([(gx - r) * SS, (s["cy"] - r) * SS, (gx + r) * SS, (s["cy"] + r) * SS],
-                       fill=(255, 246, 190, int(255 * s["fire"])))
-        if 1 <= i <= 3:
-            for _ in range(7):
-                a = rnd.uniform(-math.pi, 0)
-                d = s["r"] * rnd.uniform(1.0, 1.5)
-                x, y = gx + math.cos(a) * d, s["cy"] + math.sin(a) * d * 0.8
-                dr.ellipse([(x - 1.3) * SS, (y - 1.3) * SS, (x + 1.3) * SS, (y + 1.3) * SS], fill=(60, 50, 40, 255))
-        frames.append(ss_finish(im))
+    for i, (r, cy, heat, smoke) in enumerate(specs):
+        n = _clouds(xx.shape, 11, shift=i * 9)
+        fine = _clouds(xx.shape, 31, ((9, 0.6), (4, 0.4)), shift=i * 14)
+        d = np.hypot((xx - gx) * 1.02, (yy - cy) * (1.0 if i < 3 else 1.12)) / r
+        dens = np.clip((1.12 - d + (n - 0.5) * 1.25) * 2.6, 0, 1)
+        core = np.clip((1.0 - d * 1.05 + (fine - 0.5) * 1.1) * 1.7, 0, 1) * heat
+        gradient = np.gradient(ndimage.gaussian_filter(dens * n, 3))
+        light = np.clip(0.62 + (gradient[1] * 0.7 - gradient[0] * 0.7) * 13, 0.25, 1.15)
+        gray = np.array([98, 90, 84]) * (0.55 + 0.75 * n)[..., None] * light[..., None]
+        t1 = np.clip(core * 1.5, 0, 1)[..., None]
+        fire = np.array([150, 34, 8]) * (1 - t1) + np.array([255, 150, 42]) * t1
+        t2 = np.clip(core * 2.2 - 1.05, 0, 1)[..., None]
+        fire = fire * (1 - t2) + np.array([255, 240, 190]) * t2
+        f = np.clip(core * 2.4, 0, 1)
+        a = np.clip(dens * max(smoke, heat * 0.55), 0, 1)
+        a = np.maximum(a, f)
+        rgb = gray * (1 - f[..., None]) + fire * f[..., None]
+        glow = np.exp(-(d / 1.15) ** 2 * 1.6) * heat * 0.55
+        rest = np.clip(1 - a, 0, 1) * glow
+        alpha = a + rest
+        rgb = (rgb * a[..., None] + np.array([255, 178, 90]) * rest[..., None]) / np.maximum(alpha, 1e-6)[..., None]
+        if i:                                                             # scorched ground
+            s = np.clip(1.15 - np.hypot((xx - gx) / 25, (yy - gy) / 10) + (fine - 0.5) * 0.7, 0, 1) * min(0.55, 0.2 + 0.1 * i)
+            under = s * (1 - alpha)
+            total = alpha + under
+            rgb = (rgb * alpha[..., None] + np.array([24, 20, 17]) * under[..., None]) / np.maximum(total, 1e-6)[..., None]
+            alpha = total
+        rnd = random.Random(5)
+        im = Image.fromarray(np.dstack([np.clip(rgb, 0, 255), np.clip(alpha, 0, 1) * 255]).astype(np.uint8), "RGBA")
+        if 1 <= i <= 4:                                                   # splinters
+            dr = ImageDraw.Draw(im)
+            for _ in range(16):
+                q, v = rnd.uniform(-math.pi * 0.95, -math.pi * 0.05), rnd.uniform(0.75, 1.5)
+                t = i * 0.8
+                x, y = gx + math.cos(q) * v * 13 * t, 66 + math.sin(q) * v * 16 * t + 3.2 * t * t
+                s = rnd.uniform(0.5, 1.2)
+                if y < gy:
+                    dr.ellipse([(x - s) * k, (y - s) * k, (x + s) * k, (y + s) * k], fill=(255, 190, 90, 255) if i < 3 and rnd.random() < 0.6 else (44, 36, 30, 255))
+        frames.append(im.resize((W, H), Image.LANCZOS))
     return frames, W, H, gx, H - gy
 
 
@@ -867,31 +759,6 @@ def building_factory(frame, frames):
         jeep(sc, 0, 0, "idle", 1)
     barrel(sc, t(1.75), t(.3))
     crate(sc, t(1.6), t(.55), 3, t(1.85), t(.8), 14)
-    return sc
-
-
-def building_range(frame, frames):
-    """Shooting range: covered shooter booth, firing lane and targets."""
-    sc = Scene()
-    plate(sc, 2, P["dirt"])
-    # Lanes
-    for k in range(3):
-        y = t(.35 + k * .5)
-        sc.box(t(.2), y - 3, 3, t(1.8), y + 3, 4, P["sand"], ground=True, casts=False)
-    # Shooter booth with roof
-    sc.box(t(1.35), t(.2), 3, t(1.85), t(1.8), 14, P["wood"], top=P["wood_lt"])
-    for x, y in ((1.4, .25), (1.8, .25), (1.4, 1.75), (1.8, 1.75)):
-        sc.box(t(x) - 1.5, t(y) - 1.5, 14, t(x) + 1.5, t(y) + 1.5, 40, P["wood_dk"])
-    sc.gable(t(1.32), t(.18), t(1.88), t(1.82), 40, 10, P["olive"], P["wood_dk"], ridge="y")
-    sandbags(sc, t(1.25), t(.2), t(1.34), t(1.8), rows=1, along="y")
-    # Targets
-    for k in range(3):
-        y = t(.35 + k * .5)
-        sc.beam((t(.3), y, 3), (t(.3), y, 26), 1.5, 1.5, P["wood_dk"])
-        with sc.push(T(t(.32), y, 26) @ Ry(90)):
-            sc.prism(0, 0, -1, 1, 9, P["white"], n=14, top=P["white"], bottom=P["white"])
-            sc.prism(0, 0, 1, 1.4, 6, P["red"], n=14)
-            sc.prism(0, 0, 1.4, 1.8, 2.6, P["white"], n=10)
     return sc
 
 
@@ -934,158 +801,3 @@ def building_alliance_center(frame, frames):
     flag(sc, t(1.75), t(.3), 3, 60, P["blue"], frame, frames, length=20, height=12)
     flag(sc, t(1.75), t(1.7), 3, 60, P["blue"], (frame + 1) % max(frames, 1), frames, length=20, height=12)
     return sc
-
-
-UNITS += [
-    ("shooter", "shooter", 1.0, [("idle", 2, 0.5, True), ("walk", 4, 0.13, True), ("attack", 3, 0.09, True),
-                                 ("die", 4, 0.14, False)]),
-]
-
-
-_icon_body_base = _icon_body
-
-
-def _hero_icon(sc, kind):
-    pose = pose_default(kind)
-    pose["yaw"] = 20
-    humanoid(sc, kind, pose)
-
-
-def _icon_body(sc, name):  # noqa: F811 (extends the base set with Ruinborn icons)
-    if name.startswith("hero_"):
-        _hero_icon(sc, name)
-    elif name == "shield":
-        pts = [(0, -12, 30), (0, 12, 30), (0, 12, 14), (0, 0, 0), (0, -12, 14)]
-        with sc.push(Rz(20)):
-            sc.solid([pts, [(2, p[1] * 0.8, p[2] * 0.85 + 2.5) for p in pts][::-1]], [P["blue"], P["blue"]])
-            sc.box(-1, -12, 12, 3, 12, 31, P["blue"], top=(90, 150, 230))
-            sc.decal_x(3, -3, 3, 8, 26, P["white"], off=0.5)
-            sc.decal_x(3, -9, 9, 18, 22, P["white"], off=0.6)
-    elif name == "crate":
-        sc.box(-12, -12, 0, 12, 12, 20, P["wood"], top=P["wood_lt"])
-        for z in (0, 17):
-            sc.box(-12.5, -12.5, z, 12.5, 12.5, z + 3, P["wood_dk"])
-        sc.box(-3, -12.6, 3, 3, 12.6, 17, P["wood_dk"])
-    elif name == "book":
-        sc.box(-10, -14, 0, 10, 14, 6, (140, 50, 44), top=(236, 226, 200))
-        sc.box(-10, -14, 6, 10, 14, 8, (160, 60, 50))
-        sc.decal_z(8, [(-4, -6), (4, -6), (4, 6), (-4, 6)], P["yellow"])
-    elif name == "relocate":
-        sc.box(-10, -10, 0, 10, 10, 16, P["wall"], top=P["roof_dk"])
-        sc.gable(-11, -11, 11, 11, 16, 10, P["roof_red"], P["wall"], ridge="x")
-        sc.beam((12, 0, 10), (24, 0, 10), 4, 4, P["yellow"])
-        sc.quad2([(24, -7, 10), (32, 0, 10), (24, 7, 10), (24, 0, 10)], P["yellow"])
-    elif name == "sword":
-        with sc.push(Rx(35)):
-            sc.box(-1.4, -1.4, 10, 1.4, 1.4, 40, P["metal_lt"])
-            sc.box(-7, -2, 8, 7, 2, 11, P["yellow"])
-            sc.box(-1.8, -1.8, 0, 1.8, 1.8, 8, P["wood_dk"])
-    elif name == "clock":
-        with sc.push(Ry(90)):
-            sc.prism(0, 0, -3, 3, 14, P["metal"], n=16, top=P["white"], bottom=P["metal"])
-        sc.beam((3.5, 0, 0), (3.5, 0, 8), 1.4, 1.4, P["black"])
-        sc.beam((3.5, 0, 0), (3.5, 6, 0), 1.4, 1.4, P["black"])
-    elif name == "scout":
-        for y in (-6, 6):
-            with sc.push(T(0, y, 6) @ Ry(90)):
-                sc.prism(0, 0, -8, 8, 5, P["black"], n=12, top=P["glass"], bottom=(60, 60, 64))
-        sc.box(-3, -3, 2, 3, 3, 10, (60, 60, 64))
-    elif name == "chat":
-        sc.box(-14, -3, 6, 14, 3, 26, P["white"], top=P["white"])
-        sc.quad2([(-6, 3, 6), (0, 3, 6), (-8, 3, -2)], P["white"])
-        for x in (-7, 0, 7):
-            sc.decal_y(3, x - 2, x + 2, 14, 18, P["blue"], off=0.5)
-    elif name == "report":
-        sc.box(-14, -10, 0, 14, 10, 3, P["white"], top=P["white"])
-        sc.quad2([(-14, -10, 3.2), (0, 0, 3.2), (14, -10, 3.2)], (206, 204, 196))
-        sc.decal_z(3.3, [(-14, 10), (0, 0), (14, 10)], (216, 214, 206))
-    elif name == "alliance":
-        for y, col in ((-6, P["blue"]), (6, P["red"])):
-            sc.beam((0, y, 0), (0, y, 34), 1.4, 1.4, P["metal_dk"])
-            sc.quad2([(0, y, 34), (0, y + (9 if y > 0 else -9), 30), (0, y, 24)], col)
-        sc.prism(0, 0, 0, 3, 12, P["concrete"], n=10)
-    elif name == "gear":
-        sc.prism(0, 0, 0, 6, 11, P["metal"], n=16, top=P["metal_lt"])
-        for k in range(8):
-            a = math.radians(k * 45)
-            x, y = 12 * math.cos(a), 12 * math.sin(a)
-            sc.box(x - 3, y - 3, 0, x + 3, y + 3, 6, P["metal"], top=P["metal_lt"])
-        sc.prism(0, 0, 6, 6.4, 4, P["metal_dk"], n=12)
-    elif name == "lock":
-        sc.box(-9, -4, 0, 9, 4, 16, P["yellow"], top=(246, 208, 80))
-        with sc.push(T(0, 0, 16) @ Rx(90)):
-            for k in range(7):
-                a0, a1 = math.radians(k * 180 / 7), math.radians((k + 1) * 180 / 7)
-                sc.beam((6.5 * math.cos(a0), 6.5 * math.sin(a0), 0), (6.5 * math.cos(a1), 6.5 * math.sin(a1), 0), 2.4, 2.4, P["metal"])
-        sc.decal_y(4, -1.5, 1.5, 5, 11, P["black"], off=0.4)
-    elif name == "research":
-        sc.prism(0, 0, 0, 14, 11, P["glass"], n=12, r_top=4)
-        sc.prism(0, 0, 14, 26, 4, P["glass"], n=10)
-        sc.prism(0, 0, 0, 7, 10.5, P["cyan"], n=12, r_top=7, emissive=True)
-    elif name == "hospital":
-        sc.box(-14, -14, 0, 14, 14, 4, P["white"], top=P["white"])
-        sc.decal_z(4, [(-4, -11), (4, -11), (4, -4), (11, -4), (11, 4), (4, 4), (4, 11), (-4, 11), (-4, 4), (-11, 4), (-11, -4), (-4, -4)], P["red"])
-    elif name == "gift":
-        sc.box(-11, -11, 0, 11, 11, 18, P["red"], top=(220, 70, 60))
-        sc.box(-2, -11.4, 0, 2, 11.4, 18.4, P["yellow"])
-        sc.box(-11.4, -2, 0, 11.4, 2, 18.4, P["yellow"])
-        sc.sphere(-3, 0, 21, 3.5, P["yellow"], n=8, rings=3)
-        sc.sphere(3, 0, 21, 3.5, P["yellow"], n=8, rings=3)
-    elif name == "star":
-        pts = []
-        for i in range(10):
-            r = 15 if i % 2 == 0 else 6.5
-            a = math.pi / 2 + i * math.pi / 5
-            pts.append((0, r * math.cos(a), 15 + r * math.sin(a)))
-        with sc.push(Rz(25)):
-            sc.poly(pts, P["yellow"], inside=(-1, 0, 15), casts=False)
-            sc.poly([(2, y, z) for _, y, z in pts][::-1], (246, 208, 80), inside=(3, 0, 15), casts=False)
-    elif name == "trophy":
-        sc.box(-8, -8, 0, 8, 8, 4, P["wood_dk"])
-        sc.prism(0, 0, 4, 12, 2.5, P["yellow"], n=10)
-        sc.prism(0, 0, 12, 28, 5, P["yellow"], n=12, r_top=10)
-    elif name == "skull":
-        zombies.skull(sc, pole=False)
-    elif name == "task":
-        sc.box(-10, -13, 0, 10, 13, 2, P["wood"], top=P["wood_lt"])
-        sc.box(-8, -11, 2, 8, 11, 2.6, P["white"], top=P["white"])
-        for k in range(3):
-            sc.decal_z(2.7, [(-5, -7 + k * 6), (5, -7 + k * 6), (5, -5 + k * 6), (-5, -5 + k * 6)], P["metal_dk"])
-        sc.box(-4, -14, 2, 4, -10, 5, P["metal"])
-    elif name == "map":
-        sc.sphere(0, 0, 14, 14, P["blue"], n=14, rings=7)
-        sc.sphere(4, -3, 18, 7, P["leaf"], n=8, rings=4, z_scale=0.6)
-        sc.sphere(-5, 5, 10, 6, P["leaf"], n=8, rings=4, z_scale=0.6)
-    elif name == "base":
-        sc.box(-12, -12, 0, 12, 12, 18, P["wall"], top=P["roof_dk"])
-        sc.box(-5, -5, 18, 5, 5, 28, P["wall2"], top=P["roof_dk"])
-        sc.decal_x(12, -3, 3, 0, 10, P["door"])
-    elif name == "troops":
-        with sc.push(S(1.25)):
-            _hero_icon(sc, "soldier")
-    elif name == "help":
-        sc.box(-6, -9, 0, 6, 9, 10, P["skin"], top=P["skin"])
-        for k in range(4):
-            y = -7 + k * 4.6
-            sc.box(-2, y - 1.8, 10, 2, y + 1.8, 20 - abs(k - 1.5) * 2, P["skin"])
-        sc.box(-5, 9, 2, 5, 14, 12, P["skin"])
-    elif name == "siren":
-        sc.prism(0, 0, 0, 5, 13, P["metal_dk"], n=16, top=P["metal"])
-        sc.prism(0, 0, 5, 20, 9.5, P["red"], n=16, r_top=8.5, emissive=True)
-        sc.sphere(0, 0, 20, 8.5, (232, 84, 70), n=16, rings=6, z_scale=0.75)
-        # Rays to both sides and to the top.
-        for y, z, dy, dz in ((14, 14, 8, 0), (12, 24, 6, 5), (-14, 14, -8, 0), (-12, 24, -6, 5), (0, 31, 0, 7)):
-            sc.beam((0, y, z), (0, y + dy, z + dz), 2.6, 2.6, P["yellow"])
-    elif name == "power":
-        with sc.push(Rz(45)):
-            for sgn in (-1, 1):
-                with sc.push(Rx(sgn * 35)):
-                    sc.box(-1.4, -1.4, 6, 1.4, 1.4, 34, P["metal_lt"])
-                    sc.box(-6, -1.8, 6, 6, 1.8, 9, P["yellow"])
-    else:
-        _icon_body_base(sc, name)
-
-
-ICONS += ["shield", "crate", "book", "relocate", "sword", "clock", "scout", "chat", "report", "alliance", "gear",
-          "lock", "research", "hospital", "gift", "star", "trophy", "skull", "task", "map", "base", "troops", "help", "power", "siren",
-          "hero_rhea", "hero_viktor", "hero_kaya", "hero_brock", "hero_nova", "hero_hermes", "hero_zeus"]

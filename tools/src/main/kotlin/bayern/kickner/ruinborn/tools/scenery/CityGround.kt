@@ -5,35 +5,35 @@ import java.awt.geom.Path2D
 import kotlin.math.hypot
 import kotlin.random.Random
 
-/** Streets, squares, parks and lots of the city, painted flat on the ground. Nature takes it back, so a third of it is green. */
+/** Boulevards, squares, parks and lots of the city, painted flat on the ground, with the other streets of [CityStreets]. Nature takes it back, so a third of it is green. */
 class CityGround(private val city: CityPlan) {
     private val r = Random(9)
     private val tiles = (0 until MAP).flatMap { x -> (0 until MAP).map { y -> x to y } }.filter { (x, y) -> city.contains(x, y) }
-    private val streets = tiles.filter { (x, y) -> city.isStreet(x, y) }
+    private val wide = tiles.filter { (x, y) -> city.isStreet(x, y) && (x in CityPlan.BOULEVARD || y in CityPlan.BOULEVARD) }
 
-    private fun inX(x: Int) = x in CityPlan.STREETS
     private fun square(x: Int, y: Int) = x in CityPlan.BOULEVARD && y in CityPlan.BOULEVARD
-    private fun boulevard(x: Int, y: Int) = (x in CityPlan.BOULEVARD) != (y in CityPlan.BOULEVARD)
 
     /** All rectangles in one shape: where two of them touch no seam shines through. */
-    private fun shape(rects: List<DoubleArray>): Path2D = Path2D.Double().apply { rects.forEach { (x, y, w, h) -> append(rect(x, y, w, h), false) } }
-    private fun box(x: Double, y: Double, w: Double, h: Double) = doubleArrayOf(x, y, w, h)
-    private operator fun DoubleArray.component4() = this[3]
+    private fun shape(tiles: List<Pair<Int, Int>>): Path2D = Path2D.Double().apply { tiles.forEach { (x, y) -> append(rect(x.toDouble(), y.toDouble(), 1.0, 1.0), false) } }
 
     fun paint(p: Paint) = with(p) {
-        fill(shape(tiles.filterNot { it in streets.toSet() }.map { (x, y) -> box(x.toDouble(), y.toDouble(), 1.0, 1.0) }), LOTS)
-        fill(shape(streets.map { (x, y) -> box(x.toDouble(), y.toDouble(), 1.0, 1.0) }), WALK)
-        val side = streets.filterNot { (x, y) -> boulevard(x, y) && crossing(x, y).not() || square(x, y) }
-        fill(shape(side.flatMap { (x, y) -> asphalt(x, y) }), ASPHALT)
-        side.forEach { (x, y) -> if (boulevard(x, y).not()) lane(x, y) }
-        streets.filter { (x, y) -> boulevard(x, y) }.let { all -> all.forEach { (x, y) -> boulevard(this, x, y) } }
-        side.forEach { (x, y) -> wear(x, y) }
+        fill(shape(tiles.filterNot { (x, y) -> city.isStreet(x, y) }), LOTS)
+        CityStreets(city, Random(12)).paint(this)
+        val (crossed, open) = wide.filterNot { (x, y) -> square(x, y) }.partition { (x, y) -> crossing(x, y) }
+        fill(shape(wide), CityStreets.WALK)
+        fill(shape(crossed), ASPHALT)
+        (open + crossed).forEach { (x, y) -> boulevard(this, x, y) }
         plaza()
         city.lots.forEach { lot(it) }
     }
 
-    /** A boulevard is crossed by a side street here. */
-    private fun crossing(x: Int, y: Int) = CityPlan.isSideStreet(if (x in CityPlan.BOULEVARD) y else x)
+    /** Another street crosses the boulevard here. An alley only ends at it, the green strip goes on. */
+    private fun crossing(x: Int, y: Int): Boolean {
+        val alongY = x in CityPlan.BOULEVARD
+        if (CityPlan.isSideStreet(if (alongY) y else x).not()) return false
+        val ends = if (alongY) listOf(48 to y, 52 to y) else listOf(x to 48, x to 52)
+        return ends.any { (a, b) -> city.kindOf(a, b).let { it != null && it != StreetKind.ALLEY } }
+    }
 
     /** Grass and earth between the city and the dead land, so that it does not end at a straight line. Comes before the main roads. */
     fun surroundings(p: Paint) = repeat(1500) {
@@ -43,28 +43,13 @@ class CityGround(private val city: CityPlan) {
         if (near < 2.2) p.blob(r, x, y, r.between(0.3, 1.3) * (1.3 - near / 3), EARTH.random(r).times(1.0, 0.3))
     }
 
-    private fun asphalt(x: Int, y: Int): List<DoubleArray> = buildList {
-        if (boulevard(x, y)) return listOf(box(x.toDouble(), y.toDouble(), 1.0, 1.0))
-        if (inX(x)) add(box(x + CURB, y - 0.01, 1 - 2 * CURB, 1.02))
-        if (y in CityPlan.STREETS) add(box(x - 0.01, y + CURB, 1.02, 1 - 2 * CURB))
-    }
-
-    private fun Paint.lane(x: Int, y: Int) {
-        val alongY = inX(x)
-        val alongX = y in CityPlan.STREETS
-        if (alongX && alongY) for (i in 0..4) {
-            val a = 0.24 + i * 0.12
-            listOf(0.02, 0.88).forEach { b -> fill(rect(x + a, y + b, 0.06, 0.1), ZEBRA); fill(rect(x + b, y + a, 0.1, 0.06), ZEBRA) }
-        } else listOf(0.1, 0.6).forEach { k -> fill(if (alongY) rect(x + 0.485, y + k, 0.03, 0.22) else rect(x + k, y + 0.485, 0.22, 0.03), LINE) }
-    }
-
     /** Two lanes with a green strip and a path between them. */
     private fun boulevard(p: Paint, x: Int, y: Int) = with(p) {
         val alongY = x in CityPlan.BOULEVARD
         val across = (if (alongY) x else y) - CENTER.x.toInt()
         fun strip(a: Double, b: Double, w: Double, l: Double, c: Color) = fill(if (alongY) rect(x + a, y + b, w, l) else rect(x + b, y + a, l, w), c)
         if (crossing(x, y)) {
-            if (across != 0) for (i in 0..4) listOf(0.03, 0.87).forEach { k -> strip(0.12 + i * 0.16, k, 0.08, 0.1, ZEBRA) }
+            if (across != 0) for (i in 0..4) listOf(0.03, 0.87).forEach { k -> strip(0.12 + i * 0.16, k, 0.08, 0.1, CityStreets.ZEBRA) }
         } else if (across == 0) {
             strip(0.0, -0.01, 1.0, 1.02, rgb(124, 121, 112))
             strip(0.05, -0.01, 0.9, 1.02, GRASS)
@@ -72,23 +57,16 @@ class CityGround(private val city: CityPlan) {
             strip(0.44, -0.01, 0.12, 1.02, rgb(140, 129, 106, 0.75))
         } else {
             strip(0.0, -0.01, 1.0, 1.02, ASPHALT)
-            strip(if (across < 0) 0.0 else 1 - CURB, -0.01, CURB, 1.02, WALK)
-            listOf(0.1, 0.6).forEach { k -> strip(if (across < 0) 0.56 else 0.42, k, 0.03, 0.22, LINE) }
-            repeat(3) { blob(r, x + r.nextDouble(), y + r.nextDouble(), r.between(0.05, 0.2), STAINS.random(r).times(1.0, 0.31)) }
-            if (r.nextDouble() < 0.5) blob(r, x + listOf(0.1, 0.9).random(r), y + r.nextDouble(), r.between(0.1, 0.24), TUFTS.random(r).times(1.0, 0.75))
+            val out = if (across < 0) 0.0 else 1 - CURB
+            strip(out, -0.01, CURB, 1.02, CityStreets.WALK)
+            for (k in 0..7) strip(out, k / 8.0, CURB, 0.012, rgb(74, 72, 66, 0.42))
+            // The kerb and what collects along it, on both sides of the lanes.
+            listOf(if (across < 0) CURB - 0.022 else 1 - CURB, if (across < 0) 0.978 else 0.0).forEach { strip(it, -0.01, 0.022, 1.02, CityStreets.STONE) }
+            listOf(if (across < 0) CURB else 1 - CURB - 0.03, if (across < 0) 0.948 else 0.022).forEach { strip(it, -0.01, 0.03, 1.02, rgb(48, 46, 44, 0.42)) }
+            listOf(0.1, 0.6).forEach { k -> strip(if (across < 0) 0.56 else 0.42, k, 0.025, 0.22, LINE) }
+            repeat(3) { blob(r, x + r.nextDouble(), y + r.nextDouble(), r.between(0.05, 0.2), CityStreets.STAINS.random(r).times(1.0, 0.31)) }
+            if (r.nextDouble() < 0.5) weeds(r, x + listOf(0.1, 0.9).random(r), y + r.nextDouble(), r.between(0.1, 0.24), CityStreets.TUFTS.random(r).times(1.0, 0.6))
         }
-    }
-
-    /** Stains, cracks and grass that breaks through. */
-    private fun Paint.wear(x: Int, y: Int) {
-        repeat(3) { blob(r, x + r.nextDouble(), y + r.nextDouble(), r.between(0.05, 0.22), STAINS.random(r).times(1.0, 0.35)) }
-        if (r.nextDouble() < 0.55) {
-            var q = P(x + r.nextDouble(), y + r.nextDouble())
-            val points = mutableListOf(q)
-            repeat(5) { q = P(q.x + r.between(-0.22, 0.22), q.y + r.between(-0.22, 0.22)); points += q }
-            stroke(path(points), rgb(48, 48, 52, 0.67), 0.018)
-        }
-        if (r.nextDouble() < 0.7) blob(r, x + listOf(0.1, 0.9).random(r), y + r.nextDouble(), r.between(0.1, 0.28), TUFTS.random(r).times(1.0, 0.78))
     }
 
     /** The square in front of the government. */
@@ -106,8 +84,10 @@ class CityGround(private val city: CityPlan) {
                 fill(rect(x + 0.06, y + 0.06, 1.88, 1.88), rgb(96, 108, 68, 0.94))
                 repeat(9) { blob(r, x + r.between(0.2, 1.8), y + r.between(0.2, 1.8), r.between(0.15, 0.5), MEADOW.random(r).times(1.0, 0.43)) }
                 if (l.use == Use.PARK) {
-                    stroke(path(curve(listOf(P(x + 0.1, y + 0.4 + 0.2 * (l.variant % 3)), P(x + 0.9, y + 1), P(x + 1.9, y + 1.3)), 8)), rgb(142, 130, 106, 0.82), 0.13)
-                    if (l.variant % 3 == 0) blob(r, x + 1.35, y + 0.6, 0.38, rgb(74, 92, 96, 0.94))
+                    // With a pond in the middle the path goes around it.
+                    val path = if (l.pond != null) listOf(P(x + 0.1, y + 0.4), P(x + 0.75, y + 0.33), P(x + 1.45, y + 0.42), P(x + 1.7, y + 0.95), P(x + 1.62, y + 1.9))
+                    else listOf(P(x + 0.1, y + 0.4 + 0.2 * (l.variant % 3)), P(x + 0.9, y + 1), P(x + 1.9, y + 1.3))
+                    stroke(path(curve(path, 8)), rgb(142, 130, 106, 0.82), 0.12)
                 }
             }
             Use.CAR_PARK -> {
@@ -126,15 +106,11 @@ class CityGround(private val city: CityPlan) {
         const val CURB = 0.15
         val EARTH = listOf(rgb(92, 98, 68), rgb(104, 106, 74), rgb(82, 88, 62))
         val LOTS = rgb(102, 104, 88, 0.92)
-        val WALK = rgb(118, 115, 108)
         val ASPHALT = rgb(84, 86, 82)
-        val ZEBRA = rgb(190, 188, 180, 0.47)
-        val LINE = rgb(196, 184, 132, 0.59)
+        val LINE = rgb(204, 201, 188, 0.62)
         val GRASS = rgb(92, 108, 62)
         val LAWN = listOf(rgb(86, 100, 60), rgb(104, 116, 72), rgb(112, 106, 78))
         val MEADOW = listOf(rgb(86, 100, 60), rgb(108, 116, 74), rgb(118, 108, 78))
         val YARD = listOf(rgb(88, 84, 78), rgb(114, 108, 98), rgb(92, 98, 70))
-        val STAINS = listOf(rgb(58, 58, 62), rgb(100, 98, 94), rgb(70, 66, 60))
-        val TUFTS = listOf(rgb(88, 108, 60), rgb(100, 116, 66))
     }
 }

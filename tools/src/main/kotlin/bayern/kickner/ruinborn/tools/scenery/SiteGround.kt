@@ -123,8 +123,8 @@ class SiteGround {
                 repeat(26) { spot(P(x + r.between(-0.3, 3.3), y + r.between(0.4, 3.0)), r.between(0.08, 0.3), rgb(88, 73, 57), 0.5) }
             }
             WorldPlace.RADIO_TELESCOPE -> court(x, y, 3.0, 3.0, rgb(122, 118, 106))
-            WorldPlace.CAMP_SITE -> listOf(1.42 to rgb(150, 138, 104), 1.25 to rgb(92, 122, 128), 1.05 to rgb(78, 108, 118), 0.7 to rgb(68, 98, 110))
-                .forEach { (q, c) -> fill(Land.wobbly(P(x + 3.0, y + 1.15), q), c) }
+            // Sand around the lake, its water comes from [Waters].
+            WorldPlace.CAMP_SITE -> listOf(1.62 to 0.35, 1.52 to 0.8).forEach { (q, a) -> fill(Land.wobbly(P(x + 3.0, y + 1.15), q), rgb(150, 138, 104, a)) }
             // The ship lies in the river, the bridge crosses it. The others stand on open land.
             WorldPlace.SHIP, WorldPlace.BRIDGE, WorldPlace.TRAIN, WorldPlace.VILLAGE -> {}
         }

@@ -6,12 +6,16 @@ import java.awt.geom.Arc2D
 import java.awt.geom.Area
 import java.awt.geom.Point2D
 import java.awt.image.BufferedImage
+import java.io.File
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.random.Random
 
-/** Shapes for map labels, light and hints. Most are white and get their color when they are drawn. Anchor = center of the image. */
+/**
+ * Shapes for map labels, light and hints. Most are white and get their color when they are drawn. Anchor = center of the image. The flames come
+ * from the sprite tools.
+ */
 fun uiShapes(): Map<String, BufferedImage> = mapOf(
     "glow_0" to shape(128) { glow(64.0) },
     "hex_0" to shape(48) { fill(hexagon(19.0), Color.WHITE) },
@@ -26,7 +30,7 @@ fun uiShapes(): Map<String, BufferedImage> = mapOf(
     "trample_0" to shape(160) { trample() },
     "white_0" to shape(4) { fill(rect(-2.0, -2.0, 4.0, 4.0), Color.WHITE) },
     "check_0" to shape(32) { stroke(line(P(-8.0, 0.0), P(-2.0, 6.0), P(9.0, -7.0)), Color.WHITE, 4.5) },
-) + (0 until FLAMES).associate { i -> "flame_$i" to shape(72) { flame(i) } }
+) + pictures(File("assets-raw/shapes"))
 
 private fun shape(size: Int, draw: Paint.() -> Unit): BufferedImage = Paint((size * SPRITE_PX).toInt(), (size * SPRITE_PX).toInt()).apply {
     inUnits(size / 2.0, size / 2.0, SPRITE_PX)

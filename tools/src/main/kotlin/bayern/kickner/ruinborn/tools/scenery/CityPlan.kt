@@ -1,6 +1,7 @@
 package bayern.kickner.ruinborn.tools.scenery
 
 import kotlin.math.cos
+import kotlin.math.floor
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
@@ -8,9 +9,15 @@ import kotlin.random.Random
 /** What a lot of the city is used for. */
 enum class Use { BUILDING, COTTAGES, PARK, CAR_PARK }
 
+/** What a street looks like. For the rules all of them are roads. The strongest one comes last: it goes through where two of them meet. */
+enum class StreetKind { ALLEY, RESIDENTIAL, MAIN, BOULEVARD }
+
 /** A square of [size] tiles with its back corner at ([x], [y]). [sprite] stands on it, [variant] changes parks and car parks. */
 class Lot(val x: Int, val y: Int, val size: Int, val use: Use, val variant: Int = 0, val sprite: CitySprite? = null) {
     val tiles: List<Pair<Int, Int>> get() = (0 until size).flatMap { a -> (0 until size).map { b -> x + a to y + b } }
+
+    /** Middle of the pond in a third of the parks: where the four tiles meet, so whatever stands on one of them stands beside the water. */
+    val pond: P? get() = if (use == Use.PARK && variant % 3 == 0) P(x + 1.0, y + 1.0) else null
 }
 
 /**
@@ -37,6 +44,31 @@ class CityPlan(private val sprites: CitySprites, seed: Int = SEED) {
     }
 
     fun isStreet(x: Int, y: Int) = x to y in streets
+
+    /** Two streets meet here, or a street and a boulevard. */
+    fun isCrossing(x: Int, y: Int) = x in STREETS && y in STREETS
+
+    /** Pieces of street between two crossings into which a main road from outside leads. */
+    private val entrances: Set<Triple<Boolean, Int, Int>> = Land.roads.flatMap { listOf(it.points.first(), it.points.last()) }.map { floor(it.x).toInt() to floor(it.y).toInt() }
+        .filter { (x, y) -> isStreet(x, y) && isCrossing(x, y).not() }.map { (x, y) -> piece(x in STREETS, x, y) }.toSet()
+
+    /** The piece of street a tile belongs to: whether it runs along y, its column or row, and the tile where it begins. */
+    private fun piece(alongY: Boolean, x: Int, y: Int): Triple<Boolean, Int, Int> = if (alongY) Triple(true, x, STREETS.filter { it < y }.max()) else Triple(false, y, STREETS.filter { it < x }.max())
+
+    /** What the street on a tile between two crossings looks like. `null` where none is. */
+    fun kindOf(x: Int, y: Int): StreetKind? {
+        if (isStreet(x, y).not() || isCrossing(x, y)) return null
+        val alongY = x in STREETS
+        val v = if (alongY) x else y
+        val piece = piece(alongY, x, y)
+        if (v in BOULEVARD) return StreetKind.BOULEVARD
+        if (v in RING || piece in entrances) return StreetKind.MAIN
+        // Alleys only lead past houses, whoever needs a truck or many cars stands at a real street.
+        val beside = (1..4).flatMap { i -> listOf(-1, 1).mapNotNull { s -> if (alongY) lotAt(v + s, piece.third + i) else lotAt(piece.third + i, v + s) } }.distinct()
+        val busy = beside.any { l -> l.use == Use.CAR_PARK || l.sprite?.let { s -> BUSY.any { s.name.startsWith(it) } } == true }
+        val quiet = Random(piece.hashCode() * 31 + SEED).nextDouble() < if (v in INNER_STREETS) 0.85 else 0.45
+        return if (busy.not() && quiet) StreetKind.ALLEY else StreetKind.RESIDENTIAL
+    }
     fun contains(x: Int, y: Int) = isStreet(x, y) || x to y in built
 
     private fun block(bx: Int, by: Int): List<Lot> {
@@ -76,6 +108,13 @@ class CityPlan(private val sprites: CitySprites, seed: Int = SEED) {
         /** Columns and rows of tiles with a street. */
         val STREETS = setOf(29, 34, 39, 44, 49, 50, 51, 56, 61, 66, 71)
         val BOULEVARD = 49..51
+
+        /** The main streets around the inner city, and the two old streets on both sides of every boulevard. */
+        private val RING = setOf(39, 61)
+        private val INNER_STREETS = setOf(44, 56)
+
+        /** Pictures of buildings that many cars drive to. */
+        private val BUSY = listOf("gas_station", "supermarket", "factory", "parking_garage", "building_site", "stadium")
         private val BLOCKS = listOf(30, 35, 40, 45, 52, 57, 62, 67)
         private const val GREEN = 0.3
         private const val COTTAGES = "cottages"

@@ -4,18 +4,19 @@ Growing buildings (E-72): every building changes its look in steps. Same primiti
 """
 import math
 import iso3d
-from iso3d import Rx, Ry, Rz, S, Scene, T, shade
-from models import P, barrel, crate, flag, plate, sandbags, t
+from iso3d import Rx, Ry, Rz, S, Scene, T, live, of, shade
+from models import P, barrel, crate, flag, furnace, plate, sandbags, t
 import models as M
 import random
 
-GOLD = (226, 176, 70)
-NIGHT = (70, 74, 88)
-STEEL = (112, 122, 136)
-BRICK = (150, 92, 72)
+GOLD = of((196, 156, 76), 'metal')
+NIGHT = of((74, 78, 90), 'panel', 16, 12)
+STEEL = of((114, 123, 134), 'panel', 16, 12)
+BRICK = of((146, 92, 72), 'masonry', 5.6, 2.4)
 LIT = P['window_lit']
 
 def tent(sc, x0, y0, x1, y1, h, c, ridge='x'):
+    c = of(c, 'cloth', 13)
     sc.gable(t(x0), t(y0), t(x1), t(y1), 3, h, c, shade(c, 0.82), ridge=ridge)
     ym, xm = ((y0 + y1) / 2, (x0 + x1) / 2)
     if ridge == 'x':
@@ -61,7 +62,7 @@ def rows(sc, x0, y0, x1, y1, n):
 
 def green(sc, x0, y0, x1, y1, r, lit=False):
     """Greenhouse: glass tunnel with frames and plants shining through."""
-    g = (150, 206, 190) if not lit else (196, 232, 178)
+    g = of((150, 190, 176) if not lit else (190, 214, 160), 'glass', 7)
     cy = (y0 + y1) / 2
     sc.box(t(x0), t(y0), 3, t(x1), t(y1), 9, P['concrete_lt'])
     sc.halfcyl(t(x0), t(x1), t(cy), 9, t(y1 - y0) / 2 - 1, g, end_color=shade(g, 0.9), n=10)
@@ -87,8 +88,13 @@ def fire(sc, x, y):
     for i in range(7):
         a = i / 7 * 2 * math.pi
         sc.sphere(t(x) + 9 * math.cos(a), t(y) + 9 * math.sin(a), 4, 3, P['rock'], n=6, rings=3)
-    sc.cone(t(x), t(y), 3, 20, 5, P['orange'], n=6, emissive=True)
-    sc.cone(t(x) + 1, t(y) + 1, 3, 13, 4, P['yellow'], n=6, emissive=True)
+    for i in range(4):
+        a = i * 0.8
+        sc.beam((t(x) - 6 * math.cos(a), t(y) - 6 * math.sin(a), 3.5), (t(x) + 6 * math.cos(a), t(y) + 6 * math.sin(a), 6), 2, 2, P['bark'])
+    if "fire" in live.now:
+        sc.mark("fire", (t(x), t(y), 4.5), 0.52)
+    else:
+        sc.flame(t(x), t(y), 4, 19)
 
 def farm(s, f=0, n=1):
     sc = Scene()
@@ -130,7 +136,7 @@ def farm(s, f=0, n=1):
         for i, z in enumerate((3, 33, 63, 93)):
             a = 0.55 + i * 0.05
             b = 1.6 - i * 0.05
-            sc.box(t(a), t(a), z, t(b), t(b), z + 24, (170, 226, 176), emissive=False)
+            sc.box(t(a), t(a), z, t(b), t(b), z + 24, of((150, 188, 150), 'glass', 6), emissive=False)
             sc.box(t(a - 0.06), t(a - 0.06), z + 24, t(b + 0.06), t(b + 0.06), z + 30, P['white'], top=P['crop'])
             for k in range(5):
                 q = t(a + (b - a) * (k + 0.5) / 5)
@@ -138,7 +144,7 @@ def farm(s, f=0, n=1):
                 sc.decal_y(t(b), q - 1, q + 1, z, z + 24, P['white'])
                 sc.box(q - 5, t(b) + 1, z + 24, q + 5, t(b + 0.05), z + 33, P['crop_lt'])
                 sc.box(t(b) + 1, q - 5, z + 24, t(b + 0.05), q + 5, z + 33, P['crop'])
-        sc.dome(t(1.08), t(1.08), 123, 34, (190, 236, 214), n=14)
+        sc.dome(t(1.08), t(1.08), 123, 34, of((172, 206, 190), 'glass', 7), n=14)
         rows(sc, 1.72, 0.1, 1.93, 1.9, 9)
         silo(sc, 0.25, 0.3, 60)
         silo(sc, 0.25, 1.75, 60)
@@ -296,7 +302,7 @@ def factory(s, f=0, n=1):
         hut(sc, 0.2, 0.25, 1.15, 0.95, 34, 14, (120, 126, 130), P['rust'])
         sc.decal_x(t(1.15), t(0.35), t(0.85), 3, 28, P['metal_dk'])
         hut(sc, 0.2, 1.1, 0.9, 1.7, 24, 11, P['wood'], P['rust'])
-        with sc.push(T(t(1.45), t(1.35), 3) @ S(0.62)):
+        with sc.push(T(t(1.48), t(1.35), 3) @ S(1.4)):
             M.jeep(sc, 0, 0, 'idle', 1)
         barrel(sc, t(1.5), t(0.4))
         barrel(sc, t(1.65), t(0.5))
@@ -307,7 +313,7 @@ def factory(s, f=0, n=1):
             sc.gable(t(0.11), t(y), t(1.34), t(y + 0.625), 40, 14, P['rust'], P['steel_wall'], ridge='x')
         sc.decal_x(t(1.3), t(0.45), t(1.15), 3, 33, P['metal_dk'])
         sc.box(t(1.31), t(0.4), 33, t(1.36), t(1.2), 37, P['yellow'])
-        with sc.push(T(t(1.62), t(1.2), 3) @ S(0.62)):
+        with sc.push(T(t(1.67), t(1.2), 3) @ S(1.4)):
             M.jeep(sc, 0, 0, 'idle', 1)
         barrel(sc, t(0.35), t(1.68))
         barrel(sc, t(0.52), t(1.72))
@@ -319,7 +325,7 @@ def factory(s, f=0, n=1):
                 sc.gable(t(0.08), t(y + k * 0.4), t(1.44), t(y + k * 0.4 + 0.4), 48, 14, P['metal'], P['steel_wall'], ridge='x')
             sc.decal_x(t(1.4), t(y + 0.12), t(y + 0.68), 3, 38, P['metal_dk'])
             sc.box(t(1.41), t(y + 0.1), 38, t(1.46), t(y + 0.7), 42, P['yellow'])
-        with sc.push(T(t(1.7), t(0.55), 3) @ S(0.62)):
+        with sc.push(T(t(1.75), t(0.6), 3) @ S(1.4)):
             M.jeep(sc, 0, 0, 'idle', 1)
         mast(sc, 0.3, 0.95, 48, 104)
         crate(sc, t(1.62), t(1.3), 3, t(1.86), t(1.54), 16)
@@ -334,9 +340,9 @@ def factory(s, f=0, n=1):
             sc.decal_x(t(1.35), t(y), t(y + 0.38), 3, 44, P['metal_dk'])
             sc.decal_x(t(1.35), t(y), t(y + 0.38), 44, 48, P['yellow'])
         house(sc, 1.45, 0.12, 1.85, 0.52, 3, 84, STEEL, P['roof_dk'], n=1, rows=3, lit=True, trim=P['red'])
-        with sc.push(T(t(1.65), t(1.02), 3) @ S(0.66)):
+        with sc.push(T(t(1.66), t(0.98), 3) @ S(1.4)):
             M.jeep(sc, 0, 0, 'idle', 1)
-        with sc.push(T(t(1.65), t(1.58), 3) @ S(0.66)):
+        with sc.push(T(t(1.66), t(1.56), 3) @ S(1.4)):
             M.jeep(sc, 0, 0, 'idle', 1)
         mast(sc, 0.25, 0.25, 72, 132)
     if s == 8:
@@ -350,66 +356,113 @@ def factory(s, f=0, n=1):
         house(sc, 0.2, 0.2, 0.7, 0.7, 92, 136, NIGHT, (52, 52, 62), n=2, rows=1, lit=True, trim=GOLD)
         mast(sc, 0.45, 0.45, 142, 178)
         for y in (0.65, 1.35):
-            with sc.push(T(t(1.68), t(y), 3) @ S(0.7)):
+            with sc.push(T(t(1.71), t(y), 3) @ S(1.4)):
                 M.jeep(sc, 0, 0, 'idle', 1)
     return sc
 
-def targets(sc, xs, y, h=26, c=None):
-    """Row of targets on posts, facing the front."""
-    for x in xs:
-        sc.box(t(x) - 1.5, t(y) - 1, 3, t(x) + 1.5, t(y) + 1, h, c or P['metal_dk'])
-        sc.box(t(x) - 9, t(y), h - 8, t(x) + 9, t(y) + 3, h + 12, P['white'])
-        sc.decal_y(t(y) + 3, t(x) - 5, t(x) + 5, h - 4, h + 8, P['red'])
-        sc.decal_y(t(y) + 3, t(x) - 2, t(x) + 2, h, h + 4, P['white'], off=1)
+# The shooters stand at the right edge of the range and shoot along x, one lane each (`standing` in base_layout.json). The third target stays free.
+LANES = (0.8, 1.2, 1.6)
+AIM = 30             # height of the muzzle and of the middle of every target
+
+def targets(sc, x=0.24, post=None, face=None, w=9, h=10, ring=P['red']):
+    """A target per lane on posts, facing the shooters. The app and the tests get to know where they are."""
+    for y in LANES:
+        sc.box(t(x) - 1, t(y) - 1.5, 3, t(x) + 1, t(y) + 1.5, AIM - h + 2, post or P['metal_dk'])
+        sc.box(t(x), t(y) - w, AIM - h, t(x) + 3, t(y) + w, AIM + h, face or P['white'])
+        sc.decal_x(t(x) + 3, t(y) - w * 0.56, t(y) + w * 0.56, AIM - h * 0.6, AIM + h * 0.6, ring)
+        if face is None:
+            sc.decal_x(t(x) + 3, t(y) - 2, t(y) + 2, AIM - 2, AIM + 2, P['white'], off=1)
+        sc.mark('target', (t(x) + 3, t(y), AIM), 1)
+
+def bullet_stop(sc, h, c, cap=None, x0=0.05, x1=0.13):
+    """Wall behind the targets that catches whatever misses them."""
+    sc.box(t(x0), t(0.62), 3, t(x1), t(1.86), h, c)
+    if cap:
+        sc.box(t(x0 - 0.01), t(0.6), h, t(x1 + 0.01), t(1.88), h + 3, cap)
+
+def firing_line(sc, c=None, x=1.46, h=15):
+    """What the shooters stand behind, low enough to shoot over it: a bench, or sandbags without [c]."""
+    if c is None:
+        sandbags(sc, t(x), t(0.6), t(x + 0.12), t(1.84), along='y')
+    else:
+        sc.box(t(x), t(0.6), 3, t(x + 0.08), t(1.84), h, c, top=shade(c, 1.15))
 
 def shooting_range(s, f=0, n=1):
-    """Shooting range, one look per troop tier."""
-    if s == 1:
-        return early('range')(1, f, n)
-    if s == 4:
-        return M.building_range(f, n)
-    if s == 6:
-        return late('range')(1, f, n)
+    """
+    Shooting range, one look per troop tier. Targets on the left with a wall behind them, the lanes in front, buildings only along the back: nothing
+    stands between a shooter and his target (`test_range.py`).
+    """
     sc = Scene()
     plate(sc, 2, P['dirt'] if s < 5 else P['concrete'])
+    W, WD = (P['wood'], P['wood_dk'])
+    if s == 1:
+        targets(sc, post=WD, face=W, w=7, h=8)
+        sandbags(sc, t(0.04), t(0.62), t(0.16), t(1.84), rows=3, along='y')
+        firing_line(sc)
+        crate(sc, t(1.2), t(0.3), 3, t(1.38), t(0.48), 13)
     if s == 2:
-        targets(sc, (0.35, 0.8, 1.25), 0.3, 20, P['wood_dk'])
-        for x, y in ((0.3, 1.3), (1.3, 1.3), (0.3, 1.75), (1.3, 1.75)):
-            sc.box(t(x) - 2, t(y) - 2, 3, t(x) + 2, t(y) + 2, 30, P['wood_dk'])
-        sc.gable(t(0.24), t(1.24), t(1.36), t(1.81), 30, 10, P['olive'], P['wood_dk'], ridge='x')
-        sandbags(sc, t(0.3), t(1.1), t(1.3), t(1.2), along='x')
-        crate(sc, t(1.5), t(1.4), 3, t(1.7), t(1.6), 14)
+        targets(sc, post=WD)
+        sandbags(sc, t(0.04), t(0.62), t(0.16), t(1.84), rows=4, along='y')
+        for x, y in ((0.5, 0.12), (1.5, 0.12), (0.5, 0.5), (1.5, 0.5)):
+            sc.box(t(x) - 2, t(y) - 2, 3, t(x) + 2, t(y) + 2, 30, WD)
+        sc.gable(t(0.44), t(0.06), t(1.56), t(0.56), 30, 10, P['olive'], WD, ridge='x')
+        crate(sc, t(0.7), t(0.2), 3, t(0.9), t(0.4), 16)
+        crate(sc, t(1.0), t(0.22), 3, t(1.16), t(0.38), 13)
+        firing_line(sc)
     if s == 3:
-        targets(sc, (0.35, 0.8, 1.25), 0.25, 24, P['wood_dk'])
-        hut(sc, 0.2, 1.3, 1.4, 1.8, 26, 11, P['wood'], P['olive'])
-        sandbags(sc, t(0.2), t(1.1), t(1.4), t(1.22), along='x')
-        sc.box(t(1.6), t(0.2), 3, t(1.68), t(1.8), 18, P['wood_dk'], top=P['wood'])
-        barrel(sc, t(1.85), t(0.4), r=5, h=14)
-        crate(sc, t(1.75), t(1.4), 3, t(1.92), t(1.57), 13)
+        targets(sc, post=WD)
+        bullet_stop(sc, 36, WD)
+        hut(sc, 0.45, 0.1, 1.6, 0.52, 26, 11, W, P['olive'])
+        firing_line(sc, WD)
+        barrel(sc, t(1.78), t(0.4), r=5, h=14)
+    if s == 4:
+        for y in LANES:
+            sc.box(t(0.3), t(y) - 3, 3, t(1.42), t(y) + 3, 4, P['sand'], ground=True, casts=False)
+        targets(sc, post=WD)
+        bullet_stop(sc, 40, WD, W)
+        firing_line(sc, W, x=1.44)
+        # The roof is higher than the shooters and only stands on posts behind the bench: in front of them one would see a post across the shot.
+        for y in (0.54, 1.9):
+            sc.box(t(1.42) - 2, t(y) - 2, 3, t(1.42) + 2, t(y) + 2, 58, WD)
+            sc.beam((t(1.43), t(y), 36), (t(1.88), t(y), 57), 2.6, 2.6, WD)
+        sc.beam((t(1.42), t(0.48), 57), (t(1.42), t(1.94), 57), 3, 3, WD)
+        sc.gable(t(1.4), t(0.46), t(2.0), t(1.96), 58, 9, P['olive'], WD, ridge='y')
+        crate(sc, t(1.0), t(0.24), 3, t(1.2), t(0.44), 15)
+        crate(sc, t(0.74), t(0.28), 3, t(0.9), t(0.44), 12)
     if s == 5:
-        targets(sc, (0.35, 0.8, 1.25), 0.25)
-        house(sc, 0.15, 1.3, 1.45, 1.8, 3, 36, P['olive'], P['roof_dk'], n=4)
-        sandbags(sc, t(0.2), t(1.1), t(1.4), t(1.22), along='x')
-        for x, y in ((1.58, 1.0), (1.88, 1.0), (1.58, 1.3), (1.88, 1.3)):
-            sc.box(t(x) - 1.6, t(y) - 1.6, 3, t(x) + 1.6, t(y) + 1.6, 50, P['wood_dk'])
-        sc.box(t(1.53), t(0.95), 50, t(1.93), t(1.35), 54, P['wood'])
-        sc.gable(t(1.5), t(0.92), t(1.96), t(1.38), 72, 9, P['olive'], P['wood_dk'], ridge='x')
-        for x, y in ((1.56, 0.98), (1.9, 0.98), (1.56, 1.32), (1.9, 1.32)):
-            sc.box(t(x) - 1, t(y) - 1, 54, t(x) + 1, t(y) + 1, 72, P['wood_dk'])
+        targets(sc)
+        bullet_stop(sc, 42, WD, W)
+        house(sc, 0.56, 0.09, 1.84, 0.52, 3, 36, P['olive'], P['roof_dk'], n=4)
+        for x, y in ((0.1, 0.1), (0.42, 0.1), (0.1, 0.42), (0.42, 0.42)):
+            sc.box(t(x) - 1.6, t(y) - 1.6, 3, t(x) + 1.6, t(y) + 1.6, 50, WD)
+            sc.box(t(x) - 1, t(y) - 1, 54, t(x) + 1, t(y) + 1, 72, WD)
+        sc.box(t(0.06), t(0.06), 50, t(0.46), t(0.46), 54, W)
+        sc.gable(t(0.03), t(0.03), t(0.49), t(0.49), 72, 9, P['olive'], WD, ridge='x')
+        firing_line(sc, W)
+    if s == 6:
+        c = (128, 134, 122)
+        targets(sc)
+        bullet_stop(sc, 44, P['concrete_dk'])
+        house(sc, 0.56, 0.09, 1.84, 0.52, 3, 40, c, P['roof_dk'], n=5)
+        house(sc, 0.09, 0.09, 0.45, 0.45, 3, 80, c, P['roof_dk'], n=1, rows=2, lit=True)
+        firing_line(sc, P['concrete_dk'])
     if s == 7:
-        targets(sc, (0.3, 0.66, 1.02, 1.38), 0.22, 30)
-        house(sc, 0.12, 1.2, 1.4, 1.85, 3, 62, STEEL, P['roof_dk'], n=5, rows=2, trim=P['red'])
-        house(sc, 1.5, 0.8, 1.88, 1.2, 3, 104, STEEL, P['roof_dk'], n=1, rows=3, lit=True, trim=P['red'])
-        mast(sc, 1.69, 1.0, 110, 148)
-        sandbags(sc, t(0.2), t(1.04), t(1.36), t(1.14), along='x')
-        flag(sc, t(1.7), t(1.65), 3, 66, P['red'], f, n, length=20, height=12)
+        targets(sc)
+        bullet_stop(sc, 46, STEEL, P['red'])
+        house(sc, 0.56, 0.09, 1.84, 0.52, 3, 62, STEEL, P['roof_dk'], n=5, rows=2, trim=P['red'])
+        house(sc, 0.09, 0.09, 0.45, 0.45, 3, 104, STEEL, P['roof_dk'], n=1, rows=3, lit=True, trim=P['red'])
+        mast(sc, 0.27, 0.27, 110, 148)
+        firing_line(sc, STEEL)
+        flag(sc, t(1.94), t(0.3), 3, 66, P['red'], f, n, length=20, height=12)
     if s == 8:
-        targets(sc, (0.3, 0.66, 1.02, 1.38), 0.22, 32)
-        house(sc, 0.12, 1.12, 1.4, 1.88, 3, 58, NIGHT, (52, 52, 62), n=5, rows=2, lit=True, trim=GOLD)
-        house(sc, 0.35, 1.26, 1.15, 1.74, 64, 92, NIGHT, (52, 52, 62), n=3, lit=True, trim=GOLD)
-        house(sc, 1.5, 0.75, 1.88, 1.15, 3, 124, NIGHT, (52, 52, 62), n=1, rows=4, lit=True, trim=GOLD)
-        sc.dome(t(1.69), t(0.95), 130, 15, GOLD, n=12)
-        flag(sc, t(1.7), t(1.65), 3, 70, GOLD, f, n, length=22, height=13)
+        targets(sc)
+        bullet_stop(sc, 46, NIGHT, GOLD)
+        house(sc, 0.56, 0.09, 1.84, 0.52, 3, 58, NIGHT, (52, 52, 62), n=5, rows=2, lit=True, trim=GOLD)
+        house(sc, 0.72, 0.15, 1.6, 0.46, 64, 92, NIGHT, (52, 52, 62), n=3, lit=True, trim=GOLD)
+        house(sc, 0.09, 0.09, 0.45, 0.45, 3, 124, NIGHT, (52, 52, 62), n=1, rows=4, lit=True, trim=GOLD)
+        sc.dome(t(0.27), t(0.27), 130, 15, GOLD, n=12)
+        firing_line(sc, NIGHT)
+        flag(sc, t(1.94), t(0.3), 3, 70, GOLD, f, n, length=22, height=13)
     return sc
 
 def three(kind, today):
@@ -460,7 +513,7 @@ def early(kind):
             hut(sc, 0.35, 0.4, 1.1, 1.1, 26, 12, (128, 116, 104), P['rust'])
             sc.prism(t(0.5), t(1.45), 3, 34, 15, BRICK, n=10, r_top=9)
             sc.prism(t(0.5), t(1.45), 34, 62, 6, BRICK, n=10)
-            sc.decal_x(t(0.5) + 13, t(1.38), t(1.52), 4, 15, P['orange'], emissive=True)
+            furnace(sc, t(0.5) + 13, t(1.38), t(1.52), 4, 15)
             for k in range(2):
                 sc.box(t(1.3), t(1.1), 3 + k * 5, t(1.6), t(1.6), 7 + k * 5, P['metal'], top=P['metal_lt'])
             sc.box(t(1.35), t(0.5), 3, t(1.65), t(0.8), 12, P['rust'])
@@ -494,17 +547,12 @@ def early(kind):
             barrel(sc, t(0.7), t(1.6))
             crate(sc, t(1.4), t(1.4), 3, t(1.62), t(1.62), 15)
             sc.box(t(1.45), t(0.55), 3, t(1.75), t(1.0), 10, P['rust'])
-        if kind == 'range':
-            for x in (0.45, 0.8, 1.15):
-                sc.box(t(x) - 1, t(0.35) - 1, 3, t(x) + 1, t(0.35) + 1, 18, WD)
-                sc.box(t(x) - 7, t(0.35), 14, t(x) + 7, t(0.35) + 2, 28, W)
-                sc.decal_y(t(0.35) + 2, t(x) - 3, t(x) + 3, 18, 24, P['red'])
-            sandbags(sc, t(0.3), t(1.3), t(1.4), t(1.42), along='x')
-            crate(sc, t(1.5), t(1.3), 3, t(1.68), t(1.48), 13)
         return sc
     return b
 
 def smoke_plume(sc, cx, cy, z, frame, frames, k=1.0):
+    if "smoke" in live.now:
+        return sc.mark("smoke", (cx, cy, z), k, (120, 118, 116))
 
     def smoke(draw, to_px):
         SS = iso3d.SS * iso3d.K
@@ -542,7 +590,7 @@ def late(kind):
                 y = 0.25 + i * 0.42
                 sc.box(t(0.4), t(y), 64, t(1.1), t(y + 0.18), 74, P['glass'], emissive=False)
             sc.decal_x(t(1.3), t(0.4), t(1.0), 3, 40, P['metal_dk'])
-            sc.decal_x(t(1.3), t(0.48), t(0.92), 3, 22, P['orange'], off=1, emissive=True)
+            furnace(sc, t(1.3), t(0.48), t(0.92), 3, 22, off=1)
             for y in (1.2, 1.65):
                 for i, z in enumerate(range(3, 138, 27)):
                     sc.prism(t(1.6), t(y), z, z + 27, 9, P['red'] if i % 2 == 0 else P['white'], n=12)
@@ -572,7 +620,7 @@ def late(kind):
             house(sc, 0.15, 0.15, 1.15, 1.85, 3, 74, (200, 208, 214), P['roof_dk'], n=4, rows=2, trim=P['cyan'])
             sc.prism(t(1.5), t(0.55), 3, 60, 26, (200, 208, 214), n=16)
             sc.dome(t(1.5), t(0.55), 60, 26, P['white'], n=16)
-            sc.dome(t(1.5), t(1.45), 3, 30, (150, 220, 226), n=16)
+            sc.dome(t(1.5), t(1.45), 3, 30, of((140, 190, 196), 'glass', 7), n=16)
             sc.box(t(0.6) - 2, t(0.6) - 2, 80, t(0.6) + 2, t(0.6) + 2, 100, P['metal_dk'])
             with sc.push(T(t(0.6), t(0.6), 100) @ Rz(20) @ Ry(45)):
                 sc.prism(0, 0, 0, 6, 5, P['white'], n=14, r_top=20, top=P['metal_lt'])
@@ -591,15 +639,6 @@ def late(kind):
             barrel(sc, t(0.25), t(1.75))
             sc.box(t(1.71), t(0.8), 48, t(1.73), t(0.82), 74, P['metal_dk'])
             sc.box(t(1.62), t(0.7), 34, t(1.84), t(0.92), 48, P['olive'])
-        if kind == 'range':
-            for x in (0.35, 0.75, 1.15):
-                sc.box(t(x) - 1.5, t(0.25) - 1, 3, t(x) + 1.5, t(0.25) + 1, 26, P['metal_dk'])
-                sc.box(t(x) - 9, t(0.25), 18, t(x) + 9, t(0.25) + 3, 38, P['white'])
-                sc.decal_y(t(0.25) + 3, t(x) - 5, t(x) + 5, 22, 34, P['red'])
-                sc.decal_y(t(0.25) + 3, t(x) - 2, t(x) + 2, 26, 30, P['white'], off=1)
-            house(sc, 0.15, 1.25, 1.5, 1.8, 3, 40, (128, 134, 122), P['roof_dk'], n=5)
-            house(sc, 1.5, 0.9, 1.85, 1.3, 3, 80, (128, 134, 122), P['roof_dk'], n=1, rows=2, lit=True)
-            sandbags(sc, t(0.2), t(1.08), t(1.4), t(1.2), along='x')
         return sc
     return b
 
@@ -695,18 +734,18 @@ TROOP_STEPS = [1, 5, 9, 13, 17, 35, 60, 90]
 STAGE_STEPS = [1, 5, 10, 20, 35, 50, 75, 100]
 THREE_STEPS = [1, 10, 40]
 BUILDINGS = [
-    ('hq', 3, STAGE_STEPS, 4, 0.18, hq),
+    ('hq', 3, STAGE_STEPS, 1, 1.0, hq),
     ('farm', 2, [1, 4, 10, 20, 35, 60, 90], 1, 1.0, farm),
     ('barracks', 2, TROOP_STEPS, 1, 1.0, barracks),
     ('factory', 2, TROOP_STEPS, 1, 1.0, factory),
     ('range', 2, TROOP_STEPS, 1, 1.0, shooting_range),
     ('sawmill', 2, THREE_STEPS, 1, 1.0, three('sawmill', M.building_sawmill)),
-    ('steel_mill', 2, THREE_STEPS, 4, 0.18, three('steel_mill', M.building_steel_mill)),
+    ('steel_mill', 2, THREE_STEPS, 1, 1.0, three('steel_mill', M.building_steel_mill)),
     ('warehouse', 2, THREE_STEPS, 1, 1.0, three('warehouse', M.building_warehouse)),
     ('hospital', 2, THREE_STEPS, 1, 1.0, three('hospital', M.building_hospital)),
     ('lab', 2, THREE_STEPS, 1, 1.0, three('lab', M.building_lab)),
-    ('rally_point', 2, [1], 4, 0.18, lambda s, f=0, n=1: M.building_rally_point(f, n)),
-    ('alliance_center', 2, [1], 4, 0.18, lambda s, f=0, n=1: M.building_alliance_center(f, n)),
+    ('rally_point', 2, [1], 1, 1.0, lambda s, f=0, n=1: M.building_rally_point(f, n)),
+    ('alliance_center', 2, [1], 1, 1.0, lambda s, f=0, n=1: M.building_alliance_center(f, n)),
     ('mapbase', 2, STAGE_STEPS, 1, 1.0, mapbase),
     ('home', 1, [1, 20, 50], 1, 1.0, home),
     ('scaffold', 2, [1], 1, 1.0, scaffold(2, 74)),

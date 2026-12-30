@@ -1,5 +1,31 @@
 # Release notes
 
+## Next version
+
+Everything looks real now, and it moves. The rules have not changed, the server of 0.4.0 works with this app.
+
+**Pictures**
+
+- Buildings, people, zombies, the map and all eight fortresses are rendered with real light, shadows and surfaces.
+- Everybody walks and turns smoothly, and nobody turns at the same moment as the others.
+- The city has boulevards, main streets, quiet residential streets and cobbled alleys. The roads in your base are easy to see and get better with
+  every stage.
+
+**The world lives**
+
+- Fights are shown: both sides fight, the losers fall and lie there for a while. Whoever does not want to see that turns off "Blut und Tote" in the
+  settings.
+- The gate of your base is closed and opens for your people and your marches. Guards on the towers shoot stray zombies, at night with searchlights.
+- Builders hammer at scaffolds, shooters practise on their targets while you train some, soldiers sit in the jeeps, chimneys smoke and flags wave.
+- Whoever gathers for you has the right tool: a hoe on the acre, an axe for the wood, a hammer for the scrap. Steel fields are scrapyards now, and on the richest ones stands a real crane.
+- A thin stream winds through the dry rivers. Some wrecks still burn, crows sit on the rubble, and one wind turbine still turns.
+- Marches walk around zombies and bases instead of through them.
+- Whoever starts the app for the very first time sees a short film: how a family makes it into the fortress. A tap skips it.
+
+**Smooth and easy on the battery**
+
+- The app draws 60 pictures per second, never more. With "Akku sparen" it draws 30 and the landscape stands still.
+
 ## 0.4.0
 
 A world worth looking at, eight fortresses, a boss, troops you can upgrade, healing that takes time instead of resources, and rankings for more

@@ -878,6 +878,7 @@ Der Client ist eine LibGDX-App im Hochformat mit drei Screens und scene2d-Dialog
 
 | Screen | Inhalt |
 | --- | --- |
+| Intro (nur Android) | Film von einer halben Minute beim allerersten Start, vor der Anmeldung: Eine Familie flieht vor einer Horde, verunglückt, wird von Soldaten gerettet und in die Festung gebracht. Ohne Ton, jederzeit überspringbar, nach einem Update erscheint er nicht (E-147) |
 | LoginScreen | Server-Adresse, Anmelden oder Registrieren (Benutzername, Passwort, bei Registrierung Einladungscode); Versionsprüfung, sobald eine Server-Adresse bekannt ist |
 | BaseScreen | die eigene Basis mit 20 Bauplätzen, von der Zeltsiedlung bis zur Festung |
 | MapScreen | Weltkarte |
@@ -913,36 +914,40 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 | HQ | Name | Aussehen |
 | --- | --- | --- |
-| 1 | Lager | Zelte, Lagerfeuer, Palisade mit Lücken, Wald im Inneren |
+| 1 | Lager | Zelte, Lagerfeuer, Palisade mit Lücken, Wald im Inneren, ausgetretene Wege |
 | 5 | Siedlung | Bretterhütten, Wall aus Schrott und Holz, Schotterweg, Tor |
-| 10 | Wehrdorf | Wohnhütten statt Zelte, Wachtürme an den Ecken, Jeeps |
+| 10 | Wehrdorf | Wohnhütten statt Zelte, Wachtürme an den Ecken, Jeeps, Stege aus Brettern, Wendeplatz vor dem Hauptquartier |
 | 20 | Stützpunkt | erste Betonmauern, alte Straße, Laternen |
-| 35 | Bollwerk | geschlossene Betonmauer mit Stacheldraht, Asphalt, Landeplatz |
+| 35 | Bollwerk | geschlossene Betonmauer mit Stacheldraht, Asphalt mit Bordsteinen, Plattenwege, Landeplatz |
 | 50 | Festung | Zinnen, hohe Türme mit Fahnen, das Hauptquartier wird zur Burg |
 | 75 | Zitadelle | Stahlmauer mit rotem Streifen, Radar, Wohnblocks |
 | 100 | Letzte Bastion | dunkler Stein mit Gold, Kuppel und Leuchtfeuer |
 
 - Auch Gebäude verändern sich beim Ausbau: Das Hauptquartier hat 8 Formen im selben Takt, die Farm 7 (1, 4, 10, 20, 35, 60, 90: erst ein Beet, dann mehr Anbaufläche, Gewächshäuser, zuletzt eine Turmfarm). Kaserne, Fabrik und Schießstand haben 8 Formen, jede genau dann neu, wenn es die nächste Truppenstufe gibt. Sägewerk, Stahlwerk, Lager, Lazarett und Labor haben 3 (1, 10, 40).
-- In der Basis laufen Bewohner, Arbeiter und Soldaten auf den Wegen, Feuer flackern. Außerhalb der Mauer ist es düster, dort streifen Zombies.
+- In der Basis laufen Bewohner, Arbeiter und Soldaten auf den Wegen, Feuer flackern, Schornsteine rauchen und Fahnen wehen. An Baustellen hämmern Arbeiter. Am Schießstand üben Schützen, solange welche ausgebildet werden: Jeder schießt auf seine eigene Scheibe. Während der Schießstand gebaut wird, ist niemand dort (E-149).
+- Das Tor ist geschlossen. Es öffnet sich, wenn eine Streife, der Jeep oder ein eigener Marsch hindurch will, und geht danach wieder zu (E-141).
+- Außerhalb der Mauer ist es düster, dort streifen Zombies. Auf den Türmen stehen Wachen und erschießen ab und zu einen davon. Er bleibt eine Weile liegen. Nachts suchen Scheinwerfer das Gelände ab. All das ist nur Kulisse und ändert nichts am Spiel.
 - Licht: automatisch nach der Uhr des Geräts, von 20:00 bis 8:00 volle Nacht, davor und danach je eine halbe Stunde Dämmerung (19:30 bis 20:00 und 8:00 bis 8:30). Einstellbar: Automatisch, Tag, Nacht.
-- Akku sparen (Einstellung, normal aus): höchstens 30 Bilder pro Sekunde und keine Bewegung in der Landschaft. Ohne diese Einstellung gibt es keine Grenze außer der des Displays.
+- Die App zeichnet höchstens 60 Bilder pro Sekunde, auch wenn das Display mehr könnte. Akku sparen (Einstellung, normal aus): höchstens 30 und keine Bewegung in der Landschaft (E-144).
 
 **MapScreen**
 
 - Isometrische Ansicht mit Zoom 0,5 bis 3,0; Wischen verschiebt, zwei Finger zoomen (`GestureDetector`). Gezeichnet wird nur, was sichtbar ist.
-- Durchgehende Landschaft statt sichtbarem Raster: außen Wiesen, Äcker und Wald, dann totes Land mit Kratern, dazu Straßen und ein trockenes Flussbett. In der Mitte liegt eine Großstadt, die sich die Natur zurückholt: Straßenraster, zwei Boulevards, 15 Arten von Ruinen, Parks und Parkplätze (E-132). Was wo stehen darf, sagt Abschnitt 6. Bäume und Ruinen weichen einer Basis. Das angetippte Ziel bekommt einen weißen Ring.
+- Durchgehende Landschaft statt sichtbarem Raster: außen Wiesen, Äcker und Wald, dann totes Land mit Kratern, dazu Straßen und zwei fast trockene Flüsse, in deren Bett sich nur noch ein Rinnsal schlängelt. In der Mitte liegt eine Großstadt, die sich die Natur zurückholt: zwei Boulevards, ein Ring aus Hauptstraßen mit Markierungen, schmale Wohnstraßen mit Bäumen, gepflasterte Gassen (E-142), 15 Arten von Ruinen, Parks mit Teichen und Parkplätze (E-132). Auf dem Wasser glitzert es, manche Wracks brennen oder qualmen, an Trümmern sitzen Krähen, und im Windpark dreht sich noch ein Rad. Was wo stehen darf, sagt Abschnitt 6. Bäume und Ruinen weichen einer Basis. Das angetippte Ziel bekommt einen weißen Ring.
 - Farben für Basen und Märsche: eigene grün, Allianz blau, fremd rot. Gehaltene Gebiete haben eine gestrichelte Grenze in dieser Farbe. Außenposten zeigen ein Gelände passend zum Bonus, als Ruine oder in Betrieb.
 - Jede Basis zeigt ihre Festung oder als „Standard“ ihre Ausbaustufe, dazu HQ-Stufe, Kürzel und Name. Ein Schild ist als blaue Kuppel zu sehen, Offline-Schilde zusätzlich mit „Zz“.
 - Zombies, Nester und Felder haben ein Schild mit ihrer Stufe, das flach vor ihnen auf dem Boden liegt, und einen Ring in derselben Farbe um die Füße (E-136). Bei Zombies sagt die Farbe, wie schwer sie für die eigenen Truppen sind: grün leicht, gelb knapp, orange und rot zu stark. Alle fünf Stufen sehen die Gruppen anders aus, immer größer und böser: Schlurfer, Beißer, Gepanzerte, Schläger, Mutanten, Albträume. Der Boss ist fast so groß wie eine Basis und zeigt Reststärke und Restzeit. Nester sind rot, freie Felder grau, besetzte in der Farbe des Sammlers. Antippen lässt sich alles an der ganzen sichtbaren Figur und am Schild davor, vorn stehende Figuren gehen vor.
-- Märsche sind eine Linie mit laufenden Pfeilen in Laufrichtung, eigene zusätzlich mit Restzeit. Die Position wird linear aus Start- und Ankunftszeit berechnet.
+- Märsche sind eine Linie mit laufenden Pfeilen in Laufrichtung, eigene zusätzlich mit Restzeit. Die Position wird linear aus Start- und Ankunftszeit berechnet. Aus der Nähe laufen eine bis vier Figuren je nach Größe des Marsches, bei Sammelangriffen eine je Teilnehmer. Sie machen einen Bogen um alles, was neben der Linie steht (E-145), und verschwinden, solange sie hinter einem Haus sind.
+- Auf besetzten Feldern arbeitet jemand mit dem passenden Werkzeug: Hacke auf dem Acker, Axt am Hackklotz, Hammer am Schrott (E-149).
+- Ein entschiedener Kampf läuft als kleine Szene von vier Sekunden ab: Beide Seiten kämpfen, die Verlierer fallen. Gefallene und Flecken liegen danach noch rund zehn Sekunden da, etwas Rauch bleibt eine Minute (E-140). Die Einstellung „Blut und Tote“ (normal an) schaltet beides aus.
 - Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Angreifen und sammeln, Aufklären, Verstärken, Sammelangriff starten, Besatzung schicken, Außenposten aufgeben, Hierher umziehen. Bei Außenposten nennt es Halter, Bonus, Besatzung, Kampfzeit und nächste Horde. Der Reiter „Gebiet“ im Allianzmenü listet alle Außenposten, Tippen springt auf die Karte. Ein Knopf zentriert die eigene Basis.
 
 **Marsch-Dialog:** Auswahl eines freien Helden mit Stichwort, wofür er gut ist, darunter die genauen Boni des gewählten. Direkt unter den Helden stehen fest, ohne Scrollen, die Knöpfe „Empfehlung“ (gegen Zombies, Nester und Außenposten der Zombies: die kleinste Armee, mit der man „Überlegen“ ist, sonst die stärkste mit einem Hinweis), „Maximum“ (füllt mit höchster Stufe zuerst) und „Leeren“ (E-115). Dann ein Schieberegler je Typ und Stufe, Anzeige von Einheiten und Marschgröße, Kampfkraft beider Seiten, Traglast und Laufzeit. Bei Zombies kommen Einschätzung, Verluste und die Belohnung für den ersten Sieg dazu. Bei Spielern steht dort die Kampfkraft aus dem letzten eigenen Aufklärungsbericht mit seinem Alter oder ein Fragezeichen.
 
-**Grafik (Platzhalter)**
+**Grafik**
 
-- Alle Grafiken entstehen aus Code: Gebäude, Einheiten und Symbole rendert der Python-Generator `tools/sprites/` aus einfachen 3D-Modellen. Den Boden von Basis und Karte sowie Mauern, Türme und Kleinkram malt `./gradlew :tools:paintScenery`.
-- `./gradlew :tools:packTextures` packt die Einzelbilder mit dem TexturePacker aus gdx-tools in drei Atlanten unter `assets/atlas/`: `world.atlas` für alles, was auf der Karte still steht, `game.atlas` für alles, was sich bewegt, `ui.atlas` für die Oberfläche samt den kleinen Schriften. So zeichnet die Karte fast alles aus einem einzigen Bild. Gebäude liegen je Form einzeln unter `assets/building/`, Boden und Kleinkram unter `assets/base/` und `assets/world/`. Die App lädt davon nur, was sie braucht.
+- Alle Grafiken entstehen aus Code: Gebäude, Einheiten und Symbole rendert der Python-Generator `tools/sprites/` aus 3D-Modellen, mit einem eigenen kleinen Raytracer für echtes Licht und echte Schatten (E-138). Den Boden von Basis und Karte sowie Mauern, Türme und Kleinkram malt `./gradlew :tools:paintScenery`.
+- `./gradlew :tools:packTextures` packt die Einzelbilder mit dem TexturePacker aus gdx-tools in vier Seiten unter `assets/atlas/`: `world` für alles, was auf der Karte still steht, samt einfachen Figuren für die Ansicht von weit weg, `people` für Menschen und Jeep in allen Bewegungen, `horde` für die Zombies und `ui` für die Oberfläche samt den kleinen Schriften. `game.atlas` ist nur die Liste über die ersten drei. So zeichnet die Karte fast alles aus einem einzigen Bild. Gebäude liegen je Form einzeln unter `assets/building/`, Boden und Kleinkram unter `assets/base/` und `assets/world/`. Die App lädt davon nur, was sie braucht.
 - Schrift: Noto Sans (SIL Open Font License) als fertige Bitmap-Schriften in 16, 20 und 28 px, erzeugt in doppelter Anzeigegröße. `./gradlew :tools:generateFonts` erzeugt sie einmalig lokal mit FreeType und `BitmapFontWriter` aus gdx-tools, inklusive Umlauten, ß und €. Danach packt `packTextures` die kleinen Schriften in den Atlas der Oberfläche. Das Ergebnis liegt im Repository unter `assets/fonts/` und `assets/atlas/`, die App selbst enthält kein FreeType.
 - Der UI-Skin wird im Code definiert (ktx-style), ohne Skin-JSON.
 
@@ -953,7 +958,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Jede Befehlsantwort enthält den neuen `PlayerState`. Das WebSocket-Ereignis `state_changed` löst `GET /api/state` aus.
 - Countdowns nutzen den Versatz zwischen Serverzeit (Header `X-Server-Time`, bei jeder Antwort) und lokaler Uhr. Erreicht ein Timer 0, lädt der Client den Zustand neu.
 - Die Balance-Daten lädt der Client nach dem Login (`GET /api/balance` mit ETag). Für Kosten- und Zeitanzeigen nutzt er dieselben Formeln wie der Server.
-- Das Sitzungs-Token liegt in den LibGDX-Preferences `ruinborn`, ebenso die Anzeige-Einstellungen (Licht, Stufen am Gebäude, Akku sparen).
+- Das Sitzungs-Token liegt in den LibGDX-Preferences `ruinborn`, ebenso die Anzeige-Einstellungen (Licht, Stufen am Gebäude, Akku sparen, Blut und Tote).
 - Logging über Klogger mit `logToCustom { level, tag, msg -> Gdx.app.log(tag, msg) }`. So landet alles in Logcat bzw. auf der Konsole.
 
 **Fehlerbehandlung**

@@ -71,7 +71,7 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
     override fun renderWorld() {
         val s = game.client.state
         val rules = s.rules ?: return
-        renderer.render(batch, camera, s, rules, game.client.api.serverTime.now(), time, selected, lively = game.settings.saver.not())
+        renderer.render(batch, camera, s, rules, game.client.api.serverTime.now(), time, selected, lively = game.settings.saver.not(), dead = game.settings.dead)
     }
 
     override fun onTap(sx: Float, sy: Float) {

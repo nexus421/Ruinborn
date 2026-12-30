@@ -193,12 +193,14 @@ class RuinbornGame(
 
     fun share(text: String) = shareText?.invoke(text) ?: copy(text)
 
-    private var frameStart = 0L
+    private val pace = FramePace()
 
     override fun render() {
+        pace.begin(System.nanoTime(), settings.saver)
         assets.pictures.update()
         super.render()
-        saveEnergy()
+        val wait = pace.waitNs(System.nanoTime(), settings.saver)
+        if (wait > 0) Thread.sleep(wait / 1_000_000, (wait % 1_000_000).toInt())
         elapsed += Gdx.graphics.deltaTime
         val shot = options.screenshot
         if (shot != null && shotDone.not() && elapsed >= options.screenshotDelaySec) {
@@ -212,15 +214,6 @@ class RuinbornGame(
             Gdx.app.log("Ruinborn", "Bildschirmfoto: $shot")
             if (options.exitAfterScreenshot) Gdx.app.exit()
         }
-    }
-
-    /** Saver mode: waits after every frame until a thirtieth of a second is over. Both launchers draw as fast as the display otherwise. */
-    private fun saveEnergy() {
-        if (settings.saver) {
-            val left = SAVER_FRAME_NS - (System.nanoTime() - frameStart)
-            if (left > 0) Thread.sleep(left / 1_000_000, (left % 1_000_000).toInt())
-        }
-        frameStart = System.nanoTime()
     }
 
     /** Back from the background (Android): the connection may have dropped silently, so reload state and map. */
@@ -242,9 +235,5 @@ class RuinbornGame(
         io.cancel()
         baseRenderer.dispose()
         assets.dispose()
-    }
-
-    private companion object {
-        const val SAVER_FRAME_NS = 1_000_000_000L / 30
     }
 }

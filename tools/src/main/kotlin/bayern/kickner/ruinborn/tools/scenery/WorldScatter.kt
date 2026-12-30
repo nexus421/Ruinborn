@@ -111,11 +111,10 @@ class WorldScatter(private val land: WorldScenery, private val city: CityPlan, s
                 tree(x + 1.5, y + 0.5)
             }
             Use.PARK -> {
-                val pond = P(1.35, 0.6)
                 val placed = mutableListOf<P>()
                 repeat(60) {
                     val q = P(r.between(0.2, 1.8), r.between(0.2, 1.8))
-                    if (placed.size < 5 && inLine(q.x % 1, q.y % 1) && placed.none { distance(it, q) < 0.38 } && (l.variant % 3 != 0 || distance(q, pond) > 0.55)) {
+                    if (placed.size < 5 && inLine(q.x % 1, q.y % 1) && placed.none { distance(it, q) < 0.38 } && (l.pond?.let { distance(P(x + q.x, y + q.y), it) > 0.62 } ?: true)) {
                         placed += q
                         tree(x + q.x, y + q.y)
                     }
@@ -128,7 +127,7 @@ class WorldScatter(private val land: WorldScenery, private val city: CityPlan, s
         }
     }
 
-    private fun tree(x: Double, y: Double) = add(Thing(tree, x, y, listOf(0.7, 0.85, 1.0).random(r)))
+    private fun tree(x: Double, y: Double, size: Double = 1.0) = add(Thing(tree, x, y, size * listOf(0.7, 0.85, 1.0).random(r)))
 
     private fun boulevards() = (0 until MAP).filter { it !in CityPlan.BOULEVARD && CityPlan.isSideStreet(it).not() }.forEach { v ->
         listOf(50 to v, v to 50).forEach { (tx, ty) ->
@@ -137,14 +136,25 @@ class WorldScatter(private val land: WorldScenery, private val city: CityPlan, s
         }
     }
 
-    /** Cars and a few buses in the streets, never on the green strip. */
+    /** Trees on the green between the road and the houses of a quiet street. */
+    private fun verges() = (0 until MAP).flatMap { x -> (0 until MAP).map { y -> x to y } }.filter { (x, y) -> city.kindOf(x, y) == StreetKind.RESIDENTIAL }.forEach { (tx, ty) ->
+        listOf(0.19, 0.81).forEach { side ->
+            val along = r.between(0.25, 0.75)
+            if (r.nextDouble() < 0.38 && inLine(side, along)) if (tx in CityPlan.STREETS) tree(tx + side, ty + along, 0.75) else tree(tx + along, ty + side, 0.75)
+        }
+    }
+
+    /** Cars and a few buses in the streets, never on the green strip. In a narrow street they stand closer to its middle, in an alley there are none. */
     private fun traffic() = (0 until MAP).flatMap { x -> (0 until MAP).map { y -> x to y } }
         .filter { (x, y) -> city.isStreet(x, y) && x != 50 && y != 50 && (x in CityPlan.BOULEVARD && y in CityPlan.BOULEVARD).not() }
+        .filter { (x, y) -> x in CityPlan.BOULEVARD || y in CityPlan.BOULEVARD || (city.kindOf(x, y) ?: StreetKind.ALLEY) != StreetKind.ALLEY }
         .shuffled(r).take(70).forEach { (x, y) ->
             val alongY = x in CityPlan.STREETS
-            val picture = if (r.nextDouble() < 0.1) buses[if (alongY) 1 else 0] else (if (alongY) leftY else leftX).random(r)
-            if (alongY) add(Thing(kind(picture), x + listOf(0.32, 0.68).random(r), y + r.between(0.32, 0.68)))
-            else add(Thing(kind(picture), x + r.between(0.32, 0.68), y + listOf(0.32, 0.68).random(r)))
+            val quiet = city.kindOf(x, y) == StreetKind.RESIDENTIAL
+            val lane = if (quiet) listOf(0.385, 0.615) else listOf(0.31, 0.69)
+            val picture = if (quiet.not() && r.nextDouble() < 0.13) buses[if (alongY) 1 else 0] else (if (alongY) leftY else leftX).random(r)
+            if (alongY) add(Thing(kind(picture), x + lane.random(r), y + r.between(0.32, 0.68)))
+            else add(Thing(kind(picture), x + r.between(0.32, 0.68), y + lane.random(r)))
         }
 
     /** Fires in barrels, the only light in the city at night. */
@@ -168,6 +178,7 @@ class WorldScatter(private val land: WorldScenery, private val city: CityPlan, s
         leftOnRoads()
         city.lots.forEach { lot(it) }
         boulevards()
+        verges()
         traffic()
         fires()
         carParks()

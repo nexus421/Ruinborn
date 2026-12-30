@@ -1,8 +1,9 @@
 """World map (E-72): resource fields in three sizes and nests."""
 import math, random
-from iso3d import Rx, Scene, T, mix, shade
+from iso3d import Rx, Rz, Scene, T, mix, of, shade
 from models import P, plate, t
 import stages as L
+from scrapyard import scrapyard
 
 def field(kind):
     """Three richness steps instead of always the same picture."""
@@ -27,17 +28,14 @@ def field(kind):
             with sc.push(T(0, t(0.6), 0) @ Rx(-90)):
                 for i, (x, h) in enumerate(((0.3, 9), (0.44, 9), (0.58, 9), (0.37, 19), (0.51, 19), (0.44, 28))[:1 + s * 2 - (s == 3)]):
                     sc.prism(t(x), -h, 0, 36, 5.6, P['bark'], n=8, top=P['log_end'], bottom=P['log_end'])
+            # The block in front of whoever gathers here, with a piece of wood that he splits (`FieldWork` in the app).
+            sc.prism(t(0.81), t(0.83), 2, 8.5, 6.2, P['bark'], n=10, top=P['log_end'])
+            sc.prism(t(0.81), t(0.83), 8.5, 14.5, 3.6, P['bark'], n=8, top=P['log_end'])
+            for x, y, a in ((0.95, 0.80, 20), (0.92, 0.92, 75)):
+                with sc.push(T(t(x), t(y), 3.6) @ Rz(a) @ Rx(90)):
+                    sc.prism(0, 0, -4, 4, 2.3, P['bark'], n=6, top=P['log_end'], bottom=P['log_end'])
         if kind == 'steel':
-            for i in range(3 + s * 2):
-                x, y, a = (r.uniform(0.05, 0.75), r.uniform(0.05, 0.7), r.uniform(0.12, 0.26))
-                sc.box(t(x), t(y), 3, t(x + a), t(y + a * 0.9), 3 + r.uniform(6, 11 + s * 6), r.choice([P['rust'], P['metal'], (110, 88, 74), P['metal_dk']]))
-            for i in range(s):
-                x = r.uniform(0.1, 0.7)
-                sc.beam((t(x), t(r.uniform(0.1, 0.8)), 8), (t(x + r.uniform(0.1, 0.3)), t(r.uniform(0.1, 0.8)), 22 + s * 5), 3, 3, P['steel_wall'])
-            if s > 2:
-                sc.box(t(0.05), t(0.75), 3, t(0.09), t(0.79), 58, P['yellow'])
-                sc.beam((t(0.07), t(0.77), 56), (t(0.6), t(0.6), 56), 3.5, 3.5, P['yellow'])
-                sc.box(t(0.55), t(0.58), 36, t(0.62), t(0.64), 56, P['metal_dk'])
+            scrapyard(sc, s)
         return sc
     return b
 

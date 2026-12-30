@@ -142,15 +142,18 @@ fun inside(poly: List<P>, x: Double, y: Double): Boolean {
     return r
 }
 
+/** Distance of a point to the line from [a] to [b]. */
+fun toLine(a: P, b: P, x: Double, y: Double): Double {
+    val l = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)
+    val t = if (l > 0) (((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / l).coerceIn(0.0, 1.0) else 0.0
+    return hypot(x - a.x - t * (b.x - a.x), y - a.y - t * (b.y - a.y))
+}
+
+fun toWay(way: List<P>, x: Double, y: Double): Double = way.windowed(2).minOf { (a, b) -> toLine(a, b, x, y) }
+
 /** Distance to the edge of [poly], negative inside. */
 fun distance(poly: List<P>, x: Double, y: Double): Double {
-    val d = poly.indices.minOf { i ->
-        val a = poly[i]
-        val b = poly[(i + 1) % poly.size]
-        val l = (b.x - a.x) * (b.x - a.x) + (b.y - a.y) * (b.y - a.y)
-        val t = (((x - a.x) * (b.x - a.x) + (y - a.y) * (b.y - a.y)) / l).coerceIn(0.0, 1.0)
-        hypot(x - a.x - t * (b.x - a.x), y - a.y - t * (b.y - a.y))
-    }
+    val d = poly.indices.minOf { i -> toLine(poly[i], poly[(i + 1) % poly.size], x, y) }
     return if (inside(poly, x, y)) -d else d
 }
 
