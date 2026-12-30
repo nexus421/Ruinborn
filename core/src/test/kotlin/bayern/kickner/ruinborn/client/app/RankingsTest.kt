@@ -100,15 +100,21 @@ class RankingsTest {
     @Test
     fun aLateAnswerLeavesTheShownListAlone() {
         asked.clear()
+        val powerIsAsked = CountDownLatch(1)
         val killsAreThere = CountDownLatch(1)
         TestApp.start(normalWorld.state) { s ->
             val kind = s.path.substringAfter("/api/rankings/", "")
             synchronized(asked) { asked += kind }
-            if (kind == "player-power") killsAreThere.await(5, TimeUnit.SECONDS)
+            if (kind == "player-power") {
+                powerIsAsked.countDown()
+                killsAreThere.await(5, TimeUnit.SECONDS)
+            }
             if (kind == "kills-week") Thread { Thread.sleep(200); killsAreThere.countDown() }.start()
             ApiJson.encodeToString(RankingDto.serializer(), RankingDto(kind, listOf(lena.copy(value = if (kind == "player-power") 777 else 555)), me))
         }
         RankingsDialog(TestApp.game).show(TestApp.stage)
+        // Requests run in parallel. Without waiting the second one is sometimes the first to arrive.
+        assertTrue(powerIsAsked.await(5, TimeUnit.SECONDS), "die erste Liste wird geholt")
         TestApp.tap("Kills")
         assertTrue("555" in texts() && "777" !in texts(), "${texts()}")
         assertEquals(listOf("player-power", "kills-week"), asked, "nichts wird doppelt geholt")
