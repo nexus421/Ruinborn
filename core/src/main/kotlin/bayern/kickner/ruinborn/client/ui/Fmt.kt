@@ -11,14 +11,15 @@ object Fmt {
     private val date = DateTimeFormatter.ofPattern("dd.MM.yyyy")
     private val time = DateTimeFormatter.ofPattern("HH:mm")
 
-    /** Up to 9.999 exact, then with one decimal: 12.345 → "12,3k", 10.695.000 → "10,7M" (E-80). */
+    /** Up to 9.999 exact, then with one decimal: 12.345 → "12,3k", 10.695.000 → "10,7M" (E-80), from a billion on "1,2 Mrd" (E-169). */
     fun num(n: Long): String {
         val v = kotlin.math.abs(n)
         val s = when {
             v < 10_000 -> grouped(v)
             // From here on rounding would give 1.000k.
             v < 999_950 -> tenths(v, 1_000) + "k"
-            else -> tenths(v, 1_000_000) + "M"
+            v < 999_950_000 -> tenths(v, 1_000_000) + "M"
+            else -> tenths(v, 1_000_000_000) + "\u00A0Mrd"
         }
         return if (n < 0) "-$s" else s
     }

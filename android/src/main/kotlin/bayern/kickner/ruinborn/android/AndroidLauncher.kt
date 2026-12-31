@@ -24,6 +24,9 @@ class AndroidLauncher : AndroidApplication() {
     /** The intro film, only at the very first start (E-147). */
     private var film: IntroFilm? = null
 
+    /** Messages when troops come home (E-172). */
+    private val alarms by lazy { HomeAlarms(this) }
+
     /** Since Android 13 the back gesture comes this way, before that as a key. */
     private var back: Any? = null
 
@@ -38,6 +41,7 @@ class AndroidLauncher : AndroidApplication() {
             useGyroscope = false
         }
         val game = RuinbornGame(::engine, LaunchOptions(serverUrl = BuildConfig.SERVER_URL.ifBlank { null }), ::share)
+        game.homeMessages = alarms
         window.decorView.setOnApplyWindowInsetsListener { view, insets ->
             game.displayEdges = displayEdges(insets)
             view.onApplyWindowInsets(insets)
@@ -78,6 +82,12 @@ class AndroidLauncher : AndroidApplication() {
     override fun onResume() {
         super.onResume()
         film?.resume()
+        alarms.onResume()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        alarms.onAnswer(requestCode)
     }
 
     /** Whoever leaves the app during the film has seen enough. */

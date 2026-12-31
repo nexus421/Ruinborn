@@ -19,13 +19,13 @@ import bayern.kickner.ruinborn.shared.dto.IncomingDto
 import bayern.kickner.ruinborn.shared.dto.MarchDto
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.dto.TimerDto
-import bayern.kickner.ruinborn.shared.model.ItemId
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.rules.Rules
 import com.badlogic.gdx.Gdx
+import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Button
@@ -77,8 +77,8 @@ fun PlayerState.protection(now: Long): Pair<Protection, Long>? =
     listOf(Protection.NEWBIE to protectionUntil, Protection.OFFLINE to offlineUntil, Protection.SHIELD to shieldUntil).filter { it.second > now }.maxByOrNull { it.second }
 
 /**
- * Overlay above base and map (concept section 12): resources, power, shield, next goal and banners at the top, queues and
- * navigation at the bottom.
+ * Overlay above base and map (concept section 12): resources, power and banners at the top, queues and navigation at the bottom. Only the base also
+ * shows the next goal and the protection. A gift appears as long as a reward waits (E-169).
  */
 class Hud(private val game: RuinbornGame, private val stage: Stage, private val onMap: Boolean) {
     private val ui = game.ui
@@ -86,6 +86,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     private val topBar = Table()
     private val chips = Table()
     private val banners = Table()
+    private val gift = Table().apply { setFillParent(true); bottom().right() }
     private val queues = Table()
     private val bottomBar = Table()
 
@@ -110,6 +111,8 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         root.add(queues).growX().pad(0f, 10f, 10f, 10f).row()
         root.add(bottomBar).growX().bottom()
         stage.addActor(root)
+        stage.addActor(gift)
+        setSafeArea(SafeArea())
         game.client.store.listen { if (stage.root.stage != null) update(it) }
     }
 
@@ -121,6 +124,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         countdowns.clear()
         buildTop(p)
         buildChips(p)
+        buildGift(p)
         buildBanners(s, p)
         buildQueues(p, s.rules)
         buildBottom(p)
@@ -140,47 +144,73 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     private fun buildTop(p: PlayerState) {
         topBar.clearChildren()
         topBar.background = ui.theme.bar
-        topBar.pad(12f, 14f, 12f, 8f)
-        p.resources.forEach { r ->
+        topBar.pad(10f, 12f, 10f, 8f)
+        fun cell(icon: Actor, value: String, below: String, style: String = "bold"): Table {
             val cell = Table()
-            cell.add(ui.resourceIcon(r.resource, 46f)).size(46f).padRight(8f)
+            cell.add(icon).size(TOP_ICON).padRight(6f)
             val col = Table()
-            val full = r.amount >= r.capacity
-            col.add(ui.label(Fmt.num(r.amount), if (full) "accent" else "bold")).left().row()
-            col.add(ui.label(if (full) tr("hud.full") else "+" + Fmt.num(r.perHour) + tr("hud.perHour"), "muted")).left().padTop(-3f)
+            col.add(ui.label(value, style)).left().row()
+            col.add(ui.label(below, "muted")).left().padTop(-3f)
             cell.add(col).left().expandX()
             topBar.add(cell).growX().uniformX()
+            return cell
+        }
+        p.resources.forEach { r ->
+            val full = r.amount >= r.capacity
+            cell(ui.resourceIcon(r.resource, TOP_ICON), Fmt.num(r.amount), if (full) tr("hud.full") else "+" + Fmt.num(r.perHour), if (full) "accent" else "bold")
+        }
+        cell(ui.icon(IconSprite.SWORD, TOP_ICON), Fmt.num(p.power), tr("hud.power")).apply {
+            touchable = Touchable.enabled
+            onClick { MoreDialog.openGuide(game, stage, "fight") }
         }
     }
 
-    private fun chip(icon: IconSprite, title: String, text: String, background: Drawable, onTap: () -> Unit): Pair<Table, Label> {
+    /** One line with a small picture. */
+    private fun chip(icon: IconSprite, text: String, background: Drawable, onTap: () -> Unit): Label {
         val t = Table()
         t.background = background
-        t.pad(8f, 14f, 10f, 18f)
+        t.pad(6f, 14f, 8f, 14f)
         t.touchable = Touchable.enabled
-        t.add(ui.icon(icon, 46f)).size(46f).padRight(10f)
-        val col = Table()
-        val label = ui.line(title, "bold")
-        col.add(label).minWidth(0f).growX().left().row()
-        col.add(ui.line(text, "muted")).minWidth(0f).growX().left().padTop(-3f)
-        t.add(col).growX()
+        t.add(ui.icon(icon, TOP_ICON)).size(TOP_ICON).padRight(10f)
+        val label = ui.line(text, "small")
+        t.add(label).minWidth(0f).growX().left()
         t.onClick { onTap() }
-        return t to label
+        chips.add(t).growX().uniformX().height(CHIP).space(8f)
+        return label
     }
 
+    /** The next goal and the protection, only in the base. */
     private fun buildChips(p: PlayerState) {
         chips.clearChildren()
-        val (power, _) = chip(IconSprite.SWORD, Fmt.num(p.power), tr("hud.power"), ui.theme.bar) { MoreDialog.openGuide(game, stage, "fight") }
-        chips.add(power).width(262f).height(TAP).padRight(8f)
-        val shield = p.protection(game.client.api.serverTime.now())
-        val open = { ShieldDialog(game).show(stage); Unit }
-        if (shield == null) chips.add(chip(IconSprite.SHIELD, tr("hud.noShield"), tr("hud.noShield.text"), ui.theme.bar, open).first).growX().height(TAP)
-        else {
-            val (kind, until) = shield
-            val (chip, label) = chip(IconSprite.SHIELD, "", tr("hud.shield.${kind.name}"), ui.theme.bannerBlue, open)
-            countdowns += Countdown(label, until) { left -> tr("hud.shieldLeft", Fmt.rough(left)) }
-            chips.add(chip).growX().height(TAP)
+        if (onMap) return
+        val goal = p.nextGoal()
+        chip(IconSprite.STAR, goal?.let { tr("achievement.${it.id.name}") } ?: tr("hud.allGoals"), ui.theme.bar) {
+            TasksDialog(game, if (p.claimable() == 0 && goal != null) "achievements" else null).show(stage)
         }
+        val shield = p.protection(game.client.api.serverTime.now())
+        val label = chip(IconSprite.SHIELD, tr("hud.noShield"), if (shield == null) ui.theme.bar else ui.theme.bannerBlue) { ShieldDialog(game).show(stage) }
+        if (shield != null) countdown(label, shield.second) { left -> tr("hud.shieldLeft", Fmt.rough(left)) }
+    }
+
+    /** Only there while a reward waits. */
+    private fun buildGift(p: PlayerState) {
+        gift.clearChildren()
+        val waiting = p.claimable()
+        if (waiting == 0) return
+        val button = Table().apply { background = ui.theme.bar }
+        button.add(ui.icon(IconSprite.GIFT, 56f)).size(56f)
+        val number = Table().apply { top().right(); add(ui.badge(if (waiting > 99) "99+" else "$waiting")).padTop(-16f).padRight(-12f) }
+        val both = Stack(button, number)
+        both.name = "gift"
+        both.touchable = Touchable.enabled
+        both.onClick { TasksDialog(game).show(stage) }
+        gift.add(both).size(TAP)
+    }
+
+    /** Shows the remaining time at once and then with every frame. */
+    private fun countdown(label: Label, endsAt: Long, format: (Long) -> String) {
+        label.setText(format(endsAt - game.client.api.serverTime.now()))
+        countdowns += Countdown(label, endsAt, format)
     }
 
     private fun banner(text: String, drawable: Drawable, onTap: (() -> Unit)? = null): Table {
@@ -197,22 +227,6 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
 
     private fun buildBanners(s: GameState, p: PlayerState) {
         banners.clearChildren()
-        val goal = p.nextGoal()
-        val claimable = p.claimable()
-        if (goal != null || claimable > 0) {
-            val t = Table()
-            t.background = ui.theme.bar
-            // Only the text can be tapped, not the whole bar: a tap on the button would count twice (E-84).
-            val col = Table()
-            col.pad(10f, 20f, 12f, 10f)
-            col.touchable = Touchable.enabled
-            col.onClick { TasksDialog(game, if (claimable == 0 && goal != null) "achievements" else null).show(stage) }
-            col.add(ui.label(tr("hud.nextGoal"), "muted")).left().row()
-            col.add(ui.label(goal?.let { tr("achievement.${it.id.name}") } ?: tr("hud.allGoals"), "default", wrap = true)).growX().padTop(2f)
-            t.add(col).growX()
-            if (claimable > 0) t.add(ui.mainButton(tr("hud.claimable", claimable), IconSprite.GIFT) { TasksDialog(game).show(stage) }).pad(10f, 2f, 12f, 10f)
-            banners.add(t).row()
-        }
         p.siege?.alarm?.takeIf { it.isRunning }?.let { banners.add(alarmBanner(it)).row() }
         p.boss?.let { banners.add(bossBanner(it)).row() }
         offlineShown = offline()
@@ -222,9 +236,12 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         p.incoming.forEach { inc ->
             val row = banner("", ui.theme.bannerRed)
             val l = row.cells.first().actor as Label
-            countdowns += Countdown(l, inc.arriveAt) { left ->
-                // A waiting rally has not started yet, the countdown runs to its start.
-                tr(if (inc.launchAt != null) "hud.incomingWaiting" else "hud.incoming", inc.place() ?: inc.kind.label(), inc.attacker, Fmt.countdown(left))
+            // A waiting rally has not started yet, the countdown runs to its start.
+            countdown(l, inc.arriveAt) { left -> tr(if (inc.launchAt != null) "hud.incomingWaiting" else "hud.incoming", inc.place() ?: inc.kind.label(), inc.attacker, Fmt.countdown(left)) }
+            // Only the text can be tapped, a tap on the button below would count twice (E-84).
+            if (inc.onBase) {
+                l.touchable = Touchable.enabled
+                l.onClick { ShieldDialog(game).show(stage) }
             }
             if (inc === recallAt) {
                 row.row()
@@ -280,14 +297,6 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         queues.defaults().growX().uniformX().height(98f).space(8f)
         val kinds = if (onMap) listOf(QueueKind.MARCHES, QueueKind.SCOUTS) else listOf(QueueKind.BUILD, QueueKind.TROOPS, QueueKind.RESEARCH)
         kinds.forEach { kind -> queues.add(queueBox(p.queue(kind, rules), kind)) }
-        if (onMap) {
-            val vouchers = p.items.firstOrNull { it.item == ItemId.RELOCATE }?.count ?: 0
-            val locked = p.relocationLockedUntil > game.client.api.serverTime.now()
-            val (box, label) = box(tr("queue.RELOCATE"), if (vouchers > 0) "$vouchers×" else tr("queue.none"), if (vouchers > 0 && locked.not()) Palette.good else Palette.muted, null)
-            if (locked) countdowns += Countdown(label, p.relocationLockedUntil) { left -> Fmt.countdown(left) }
-            box.onClick { ui.toast(stage, tr(if (locked) "queue.relocateLocked" else if (vouchers > 0) "inventory.relocateHint" else "queue.relocateNone")) }
-            queues.add(box)
-        }
     }
 
     private fun queueBox(q: QueueInfo, kind: QueueKind): Table {
@@ -369,12 +378,22 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     /** The bars start inside the safe area, base and map still fill the whole display behind them. */
     fun setSafeArea(safe: SafeArea) {
         root.pad(safe.top, safe.side, safe.bottom, safe.side).invalidate()
+        // On the map the button for the own base is below it.
+        gift.pad(0f, 0f, BUTTONS_UP + safe.bottom + if (onMap) TAP + 10f else 0f, 12f + safe.side).invalidate()
     }
 
     fun setVisible(v: Boolean) {
         root.isVisible = v
+        gift.isVisible = v
     }
 }
+
+/** Pictures in the bar at the top and in the line below it. */
+private const val TOP_ICON = 36f
+private const val CHIP = 60f
+
+/** Round buttons at the right edge begin this far above the lower edge. */
+const val BUTTONS_UP = 270f
 
 private const val OFFLINE_SHOWN_AFTER_MS = 1_500L
 

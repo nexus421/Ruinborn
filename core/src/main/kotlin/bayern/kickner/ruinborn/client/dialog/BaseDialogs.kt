@@ -4,6 +4,7 @@ import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.QueueKind
 import bayern.kickner.ruinborn.client.ui.askEmergencyRecall
@@ -48,6 +49,7 @@ import com.badlogic.gdx.scenes.scene2d.ui.Table
 
 class ResearchDialog(game: RuinbornGame) : GameDialog(game, tr("research.title")) {
     override fun build() {
+        help(HelpArticle.RESEARCH)
         val p = state.player ?: return
         val rules = state.rules ?: return
         val lab = p.levelOf(BuildingType.LAB)
@@ -153,9 +155,9 @@ fun GameDialog.troopStepper(name: String, max: Int, value: Int, onStepper: (baye
 
 class HeroesDialog(game: RuinbornGame) : GameDialog(game, tr("heroes.title")) {
     override fun build() {
+        help(HelpArticle.HEROES)
         val p = state.player ?: return
         val rules = state.rules ?: return
-        hint(tr("heroes.hint"))
         val cfg = rules.balance.heroes
         val books = p.items.filter { it.item.isHeroBook && it.count > 0 }.sortedByDescending { it.item.ordinal }
         p.heroes.sortedBy { it.unlockHq }.forEach { h ->
@@ -270,6 +272,7 @@ fun itemDescription(rules: Rules, item: ItemId): String = when {
 /** Protection of the own base: which one, how long, and the shields in the inventory. */
 class ShieldDialog(game: RuinbornGame) : GameDialog(game, tr("shield.title")) {
     override fun build() {
+        help(HelpArticle.SHIELD)
         val p = state.player ?: return
         val rules = state.rules ?: return
         val now = game.client.api.serverTime.now()
@@ -294,6 +297,7 @@ class ShieldDialog(game: RuinbornGame) : GameDialog(game, tr("shield.title")) {
 /** Everything that runs in one queue, and what could be started now (concept section 12). */
 class QueueDialog(game: RuinbornGame, private val kind: QueueKind) : GameDialog(game, tr("queue.${kind.name}")) {
     override fun build() {
+        help(HelpArticle.BUILD.takeIf { kind == QueueKind.BUILD } ?: HelpArticle.MARCHES.takeIf { kind == QueueKind.MARCHES })
         val p = state.player ?: return
         val rules = state.rules ?: return
         val q = p.queue(kind, rules)

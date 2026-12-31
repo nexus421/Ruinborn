@@ -110,8 +110,8 @@ class PlayerActionsTest {
     private fun marches() {
         fun march(kind: String, at: Pair<Int, Int>, who: String = """"heroId":"RHEA",$troops""") = """POST /api/marches {"kind":"$kind",$who,"x":${at.first},"y":${at.second}}"""
         can(ApiClient::march, march("ATTACK", ZOMBIES), tile(ZOMBIES)) { tap("Angreifen"); tap("Maximum"); tap("Angreifen") }
-        can(ApiClient::march, march("ATTACK", ENEMY_BASE), tile(ENEMY_BASE)) { tap("Angreifen"); tap("Maximum"); tap("Angreifen"); tap("Ja") }
-        can(ApiClient::march, march("SCOUT", ENEMY_BASE, """"troops":[]"""), tile(ENEMY_BASE)) { tap("Aufklären"); tap("Aufklären"); tap("Ja") }
+        can(ApiClient::march, march("ATTACK", ENEMY_BASE), tile(ENEMY_BASE)) { tap("Angreifen"); tap("Maximum"); tap("Angreifen") }
+        can(ApiClient::march, march("SCOUT", ENEMY_BASE, """"troops":[]"""), tile(ENEMY_BASE)) { tap("Aufklären"); tap("Aufklären") }
         can(ApiClient::march, march("GATHER", FIELD), tile(FIELD)) { tap("Sammeln"); tap("Maximum"); tap("Sammeln") }
         can(ApiClient::march, march("GATHER", FIELD), tile(FIELD), normalWorld.contested()) { tap("Angreifen und sammeln"); tap("Maximum"); tap("Sammeln") }
         can(ApiClient::march, march("ATTACK", BOSS), tile(BOSS), normalWorld.withBoss()) { tap("Angreifen"); tap("Maximum"); tap("Angreifen") }
@@ -254,13 +254,13 @@ class PlayerActionsTest {
     fun everyDialogCanBeReached() {
         fun way(goal: KClass<out GameDialog>, vararg taps: String) = goal to taps.toList()
         val ways = listOf(
-            way(HeroesDialog::class, "Mehr", "Helden"), way(AllianceDialog::class, "Allianz"), way(ChatDialog::class, "Nachrichten", "Chat"), way(ReportsDialog::class, "Nachrichten", "Berichte (#)"), way(MoreDialog::class, "Mehr"),
+            way(HeroesDialog::class, "Mehr", "Helden"), way(AllianceDialog::class, "Allianz"), way(ChatDialog::class, "Post", "Chat"), way(ReportsDialog::class, "Post", "Berichte (#)"), way(MoreDialog::class, "Mehr"),
             way(QueueDialog::class, "Bau #/#"), way(QueueDialog::class, "Truppen #/#"), way(QueueDialog::class, "Forschung"), way(GuideDialog::class, "Macht"),
-            way(ShieldDialog::class, "Schild aktivieren"), way(TasksDialog::class, "Nächstes Ziel"), way(ReportDetailDialog::class, "Nachrichten", "Berichte (#)", "Nachricht"),
+            way(ShieldDialog::class, "Kein Schutz"), way(TasksDialog::class, "HQ Stufe #"), way(ReportDetailDialog::class, "Post", "Berichte (#)", "Nachricht"),
             way(TasksDialog::class, "Mehr", "Aufgaben und Erfolge"), way(InventoryDialog::class, "Mehr", "Inventar"), way(ResearchDialog::class, "Mehr", "Forschung"),
             way(RankingsDialog::class, "Mehr", "Ranglisten"), way(ShopDialog::class, "Mehr", "Shop"), way(GuideDialog::class, "Mehr", "Spielhilfe"),
             way(ProfileDialog::class, "Mehr", "Profil und Kosmetik"), way(RulesDialog::class, "Mehr", "Serverregeln"), way(SettingsDialog::class, "Mehr", "Einstellungen"),
-            way(AdminDialog::class, "Mehr", "Verwaltung"), way(ShopDialog::class, "Schild aktivieren", "Zum Shop"),
+            way(AdminDialog::class, "Mehr", "Verwaltung"), way(ShopDialog::class, "Kein Schutz", "Zum Shop"),
         )
         val lost = ways.mapNotNull { (goal, taps) ->
             runCatching {

@@ -45,10 +45,13 @@ object BalanceCodec {
             json.decodeFromJsonElement(Balance.serializer(), json.parseToJsonElement(DefaultBalance.JSON).jsonObject.patchedWith(own))
         }.getOrElse { return null to listOf("balance.json unlesbar: ${it.message}") }
         val problems = balance.validate()
-        return (if (problems.isEmpty()) balance else null) to problems
+        return (if (problems.isEmpty()) balance.withScouts() else null) to problems
     }
 
-    val default: Balance by lazy { decode(DefaultBalance.JSON) }
+    val default: Balance by lazy { decode(DefaultBalance.JSON).withScouts() }
+
+    /** Scouts are twice as fast as vehicles, whatever a file says about them (E-164). */
+    private fun Balance.withScouts(): Balance = copy(scouting = scouting.copy(secPerTile = units.getValue(UnitType.VEHICLE).secPerTile / 2))
 
     /** JSON Merge Patch (RFC 7386): objects are merged, everything else is replaced, `null` removes an entry. */
     private fun JsonObject.patchedWith(own: JsonObject): JsonObject = JsonObject(
@@ -275,10 +278,16 @@ fun Balance.validate(): List<String> {
     nonNeg("relocation.lockAfterAttackMin", relocation.lockAfterAttackMin)
 
     pos("marches.maxScouts", marches.maxScouts); pos("marches.minUnits", marches.minUnits)
+    pos("marches.returnTime", marches.returnTime); share("marches.returnTime", marches.returnTime)
     marches.emergencyRecall.let {
         pos("marches.emergencyRecall.unlockHq", it.unlockHq)
         nonNeg("marches.emergencyRecall.cooldownHours", it.cooldownHours)
         pos("marches.emergencyRecall.returnSec", it.returnSec)
+    }
+    marches.blitz.let {
+        pos("marches.blitz.unlockHq", it.unlockHq)
+        nonNeg("marches.blitz.cooldownHours", it.cooldownHours)
+        pos("marches.blitz.arriveSec", it.arriveSec)
     }
 
     // combat

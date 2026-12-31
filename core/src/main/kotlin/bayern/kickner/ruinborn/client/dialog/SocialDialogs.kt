@@ -9,6 +9,7 @@ import bayern.kickner.ruinborn.client.render.outpostRelation
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.siege.siegeIcon
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.MessageTab
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.allianceTab
@@ -135,6 +136,8 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
             "gifts" to tr("alliance.tab.gifts") + if (gifts.isNotEmpty()) " (${gifts.size})" else "")
         if (a.rank != AllianceRank.MEMBER) opts.add(2, "requests" to tr("alliance.tab.requests") + if (requests.isNotEmpty()) " (${requests.size})" else "")
         val tab = chosen ?: p.allianceTab().also { chosen = it }
+        // Only one of the tabs has something to explain.
+        help(null)
         content.add(ui.segments(opts, tab) { chosen = it; refresh() }).row()
         when (tab) {
             "overview" -> overview(a.rank)
@@ -180,6 +183,7 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
         val d = detail ?: return hint(tr("common.loading"))
         val p = state.player ?: return
         val rules = state.rules ?: return
+        help(HelpArticle.BADGES)
         hint(tr("alliance.donationsLeft", p.donationsLeft, Fmt.num(p.badges)))
         val available = p.resources.associate { it.resource to it.amount }
         d.tech.forEach { t ->

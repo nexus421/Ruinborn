@@ -329,7 +329,7 @@ class GiftsAndLuckTest {
         assertIs<ResultOf2.Success<*>>(go(HeroId.HERMES, 1_000))
         val out = w.state(pid).marches.single().let { it.arriveAt - it.departAt }
         arrive(pid)
-        assertEquals(14_000L to 14_000L, out to w.state(pid).marches.single().let { it.arriveAt - it.departAt })
+        assertEquals(7_000L to 4_000L, out to w.state(pid).marches.single().let { it.arriveAt - it.departAt })
     }
 
     @Test
@@ -342,9 +342,9 @@ class GiftsAndLuckTest {
         hero(b, HeroId.HERMES, 20)
         val rally = w.exec { createRally(a, RallyRequest(nest.first, nest.second, 5, HeroId.RHEA, inf(100))) }
         w.exec { joinRally(b, rally, RallyJoinRequest(HeroId.HERMES, inf(100))) }
-        assertEquals(14_000L, w.state(b).marches.single().let { it.arriveAt - it.departAt }, "zum Treffpunkt führt sein eigener Held")
+        assertEquals(7_000L, w.state(b).marches.single().let { it.arriveAt - it.departAt }, "zum Treffpunkt führt sein eigener Held")
         w.advance(5 * 60_000)
-        w.state(a).marches.single().let { assertEquals(60_000L, it.arriveAt - w.clock.now(), "danach zählt nur der Held der Anführerin") }
+        w.state(a).marches.single().let { assertEquals(30_000L, it.arriveAt - w.clock.now(), "danach zählt nur der Held der Anführerin") }
     }
 
     @Test

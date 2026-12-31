@@ -60,9 +60,7 @@ fun Ctx.validateArmy(pid: Long, heroId: HeroId?, troops: List<TroopCount>): Res<
 fun Ctx.marchSpeedBonus(pid: Long, hero: HeroId?): Double = (playerBonuses(pid) + heroBonus(pid, hero))[BonusKind.MARCH_SPEED]
 
 fun Ctx.travelMs(pid: Long, hero: HeroId?, fromX: Double, fromY: Double, toX: Int, toY: Int, secPerTile: Double): Long {
-    val dx = fromX - toX
-    val dy = fromY - toY
-    return rules.marchTimeMs(kotlin.math.sqrt(dx * dx + dy * dy), secPerTile, marchSpeedBonus(pid, hero))
+    return rules.marchTimeMs(kotlin.math.hypot(fromX - toX, fromY - toY), secPerTile, marchSpeedBonus(pid, hero))
 }
 
 fun Ctx.secPerTileOf(m: MarchRow): Double =
@@ -216,16 +214,28 @@ fun Ctx.startMarch(pid: Long, req: MarchRequest): Res<Long> {
         ensure(cap > 0, ErrorCode.REQUIREMENT_NOT_MET) { "Die Basis hat kein Allianzzentrum." }?.let { return it }
         ensure(stationedUnitsAt(hostId) + army.sumOf { it.count } <= cap, ErrorCode.REQUIREMENT_NOT_MET) { "Der Verstärkungsplatz reicht nicht." }?.let { return it }
     }
+    if (req.blitz) blitzProblem(pid, req.kind, target)?.let { return it }
     if (pvp) endOwnProtection(pid)
 
     val spt = if (req.kind == MarchKind.SCOUT) balance.scouting.secPerTile else rules.slowestSecPerTile(army)
     val hero = if (req.kind == MarchKind.SCOUT) null else req.heroId
-    val arrive = now + travelMs(pid, hero, base.x.toDouble(), base.y.toDouble(), target.x, target.y, spt)
+    val travel = travelMs(pid, hero, base.x.toDouble(), base.y.toDouble(), target.x, target.y, spt)
+    val arrive = now + if (req.blitz) minOf(travel, rules.blitzMs) else travel
     ensure(bossGoneAt(target, arrive).not(), ErrorCode.VALIDATION) { "Dein Marsch käme zu spät an." }?.let { return it }
+    if (req.blitz) PlayerT.update({ PlayerT.id eq pid }) { it[blitzAt] = now }
     val id = insertMarch(pid, req.kind, hero, army, base.x, base.y, target.x, target.y, target.id, MarchState.OUTBOUND, arrive, hostId = hostId)
     schedule(EventType.MARCH_ARRIVE, arrive, EventPayload(marchId = id))
     announceIncoming(id)
     return ok(id)
+}
+
+/** Why this march cannot be a lightning attack (E-165), `null` if it can. Against zombies, outposts and in rallies there is none. */
+private fun Ctx.blitzProblem(pid: Long, kind: MarchKind, target: MapObjectRow): ResultFailure? {
+    val blitz = balance.marches.blitz
+    ensure(rules.blitzFits(kind, target.kind, target.occupiedBy != null), ErrorCode.TARGET_INVALID) { "Der Blitzangriff geht nur gegen Spieler und den Boss." }?.let { return it }
+    ensure(hqOf(pid) >= blitz.unlockHq, ErrorCode.REQUIREMENT_NOT_MET) { "Den Blitzangriff gibt es ab HQ ${blitz.unlockHq}." }?.let { return it }
+    val readyAt = rules.blitzReadyAt(player(pid).blitzAt)
+    return ensure(now >= readyAt, ErrorCode.REQUIREMENT_NOT_MET) { "Der Blitzangriff ist erst ab ${formatTime(readyAt)} wieder bereit." }
 }
 
 /** Affected players see attacker, march type and arrival time immediately (without troop details). */
@@ -295,15 +305,19 @@ fun Ctx.stationedUnitsAt(hostId: Long): Long =
 
 // ---------------------------------------------------------------- Return trip and arrival home
 
-/** Starts the return trip from the current position. Without [durationMs] the travel time is calculated from the distance. */
-fun Ctx.startReturn(marchId: Long, fromX: Double, fromY: Double, durationMs: Long? = null) {
+/**
+ * Starts the return trip from the current position. It takes a share of the time of the way there (`returnTime`, E-163): of [walkedMs] if the march
+ * turns round on its way, otherwise of what the distance needs. [atMostMs] is a limit without any share.
+ */
+fun Ctx.startReturn(marchId: Long, fromX: Double, fromY: Double, walkedMs: Long? = null, atMostMs: Long? = null) {
     val m = march(marchId) ?: return
     val base = baseOf(m.playerId) ?: return
     // The host no longer has the reinforcement, the target is no longer threatened.
     listOfNotNull(m.hostId, victimOf(m)).forEach { dirty(it) }
     cancelMarchEvents(m.id)
-    val dur = durationMs ?: travelMs(m.playerId, m.hero, fromX, fromY, base.x, base.y, secPerTileOf(m))
-    val arrive = now + maxOf(1_000L, dur)
+    val normal = walkedMs?.let { (it * balance.marches.returnTime).toLong() }
+        ?: rules.homeTimeMs(kotlin.math.hypot(fromX - base.x, fromY - base.y), secPerTileOf(m), marchSpeedBonus(m.playerId, m.hero))
+    val arrive = now + maxOf(1_000L, minOf(normal, atMostMs ?: normal))
     MarchT.update({ MarchT.id eq marchId }) {
         it[state] = MarchState.RETURNING
         it[MarchT.fromX] = fromX.roundToInt()
@@ -352,7 +366,7 @@ fun Ctx.dissolveMarch(marchId: Long) {
     dirty(m.playerId)
 }
 
-/** Recall (concept section 7): from OUTBOUND back for as long as it has already traveled, otherwise immediately from the current position. */
+/** Recall (concept section 7): from OUTBOUND back in a share of the time it has already traveled, otherwise immediately from the current position. */
 fun Ctx.recall(pid: Long, marchId: Long): Res<Unit> {
     settle(pid)
     val m = march(marchId)
@@ -395,8 +409,7 @@ fun Ctx.emergencyRecall(pid: Long): Res<Unit> {
     coming.forEach { m ->
         if (m.state == MarchState.GATHERING) finishGathering(m)
         val (x, y) = m.positionAt(now)
-        val normal = if (m.state == MarchState.OUTBOUND) now - m.departAt else rules.emergencyReturnMs
-        startReturn(m.id, x, y, minOf(rules.emergencyReturnMs, normal))
+        startReturn(m.id, x, y, walkedMs = (now - m.departAt).takeIf { m.state == MarchState.OUTBOUND }, atMostMs = rules.emergencyReturnMs)
     }
     PlayerT.update({ PlayerT.id eq pid }) { it[emergencyRecallAt] = now }
     dirty(pid)

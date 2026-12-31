@@ -87,8 +87,6 @@ class MarchHelpTest {
     fun thereIsNoneWhereNobodyKnowsTheOutcome() {
         open(world, ENEMY_BASE)
         assertTrue("Empfehlung" !in texts() && "Maximum" in texts())
-        open(world, FIELD, MarchMode.Normal(MarchKind.GATHER))
-        assertTrue("Empfehlung" !in texts() && "Maximum" in texts())
     }
 
     @Test

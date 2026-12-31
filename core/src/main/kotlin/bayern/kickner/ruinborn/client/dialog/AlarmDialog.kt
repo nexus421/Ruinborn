@@ -6,6 +6,7 @@ import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.siege.icon
 import bayern.kickner.ruinborn.client.siege.siegeIcon
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.Ui
 import bayern.kickner.ruinborn.client.ui.isRunning
@@ -48,6 +49,7 @@ class AlarmDialog(game: RuinbornGame) : GameDialog(game, "") {
     private var broken = false
 
     override fun build() {
+        help(HelpArticle.ALARM)
         val p = state.player ?: return
         val rules = state.rules ?: return
         val a = p.siege?.alarm?.takeIf { it.waiting.not() } ?: return empty()

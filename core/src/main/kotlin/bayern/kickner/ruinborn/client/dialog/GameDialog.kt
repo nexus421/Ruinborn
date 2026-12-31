@@ -5,6 +5,7 @@ import bayern.kickner.ruinborn.client.net.ApiClient
 import bayern.kickner.ruinborn.client.net.ApiResult
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.ui.DialogSpace
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.TAP
 import bayern.kickner.ruinborn.client.ui.Ui
@@ -44,6 +45,7 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
     /** Stays visible below the scrolling part, for the most important button. */
     protected val footer = Table()
     private val pill = Container<Actor>()
+    private val question = Container<Actor>()
     private var lastState: GameState? = null
 
     /** Rebuild the dialog when the state changes (default: yes). */
@@ -68,6 +70,7 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         titleTable.clearChildren()
         titleTable.add(titleLabel).minWidth(0f).left()
         titleTable.add(pill).left().padLeft(16f)
+        titleTable.add(question).left().padLeft(8f)
         titleTable.add().expandX()
         add(head).growX().minWidth(0f).row()
         add(scroll).grow().row()
@@ -105,6 +108,13 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
     protected fun pill(text: String?) {
         pill.actor = text?.let { ui.pill(it) }
         pill.invalidateHierarchy()
+    }
+
+    /** A „?“ beside the title that opens this [article] of the help (E-170), `null` for none. */
+    protected fun help(article: HelpArticle?) {
+        question.actor = article?.let { a -> ui.button("?", "round") { GuideDialog(game, article = a).show(stage) }.apply { pad(0f, 0f, 6f, 0f) } }
+        question.size(if (article == null) 0f else TAP)
+        question.invalidateHierarchy()
     }
 
     /** The same for a text that changes on its own, e.g. a countdown. */

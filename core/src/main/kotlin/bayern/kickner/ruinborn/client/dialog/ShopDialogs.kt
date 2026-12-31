@@ -3,6 +3,7 @@ package bayern.kickner.ruinborn.client.dialog
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
@@ -10,10 +11,10 @@ import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
 /** Shop for badges (concept section 10, E-40). Shields have a weekly limit, everything else only a price. */
 class ShopDialog(game: RuinbornGame) : GameDialog(game, tr("shop.title")) {
     override fun build() {
+        help(HelpArticle.BADGES)
         val p = state.player ?: return
         val rules = state.rules ?: return
         content.add(ui.label(tr("shop.badges", Fmt.num(p.badges)), "bold")).row()
-        hint(tr("shop.hint", rules.balance.badges.helpPerDay))
         rules.balance.shop.forEach { o ->
             val left = o.weeklyLimit?.let { it - (p.shopBought[o.item] ?: 0) }
             val canBuy = p.badges >= o.price && (left == null || left > 0)

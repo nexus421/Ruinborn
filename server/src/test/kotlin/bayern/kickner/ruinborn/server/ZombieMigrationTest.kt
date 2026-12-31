@@ -68,7 +68,7 @@ class ZombieMigrationTest {
         val before = w.state(a)
         runBlocking { w.app.stop() }
         Db(w.config.dbPath).newConnection(false).use { c ->
-            listOf("DROP TABLE boss", "DROP TABLE boss_trophy", "UPDATE schema_version SET version = 4", "UPDATE player SET max_zombie_level = 40").forEach { s -> c.createStatement().use { it.execute(s) } }
+            listOf("DROP TABLE boss", "DROP TABLE boss_trophy", "ALTER TABLE player DROP COLUMN blitz_at", "UPDATE schema_version SET version = 4", "UPDATE player SET max_zombie_level = 40").forEach { s -> c.createStatement().use { it.execute(s) } }
         }
         w.restart()
         assertEquals(before.copy(maxZombieLevel = 28), w.state(a).let { it.copy(limits = before.limits, achievements = before.achievements) })

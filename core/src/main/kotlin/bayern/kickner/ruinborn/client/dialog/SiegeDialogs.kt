@@ -10,6 +10,7 @@ import bayern.kickner.ruinborn.client.siege.task
 import bayern.kickner.ruinborn.client.siege.text
 import bayern.kickner.ruinborn.client.siege.weakAgainst
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.isRunning
 import bayern.kickner.ruinborn.client.ui.label
 import bayern.kickner.ruinborn.client.ui.tr
@@ -41,6 +42,7 @@ class SiegeDialog(game: RuinbornGame) : GameDialog(game, tr("siege.title")) {
     private var broken = false
 
     override fun build() {
+        help(HelpArticle.SIEGE)
         val p = state.player ?: return
         val siege = p.siege ?: return
         val b = state.balance?.siege ?: return
@@ -144,7 +146,7 @@ class FindsDialog(game: RuinbornGame) : GameDialog(game, tr("siege.finds")) {
         val siege = state.player?.siege ?: return
         val b = state.balance?.siege ?: return
         val (open, hidden) = SiegeFind.entries.partition { it.isOpen(b, siege) }
-        content.add(ui.label(tr("siege.finds.text", open.size, SiegeFind.entries.size) + ". " + tr("siege.find.about"), "small", wrap = true)).row()
+        content.add(ui.label(tr("siege.finds.text", open.size, SiegeFind.entries.size) + ".", "small", wrap = true)).row()
         hidden.forEach { f ->
             val soFar = when (b.finds.getValue(f).task) {
                 SiegeTask.KILLS -> siege.kills

@@ -368,12 +368,47 @@ class MapRenderer(private val assets: Assets) : Disposable {
         for (sum in max(sumFrom, 0)..sumTo) line(sum) { tx, ty -> objectAt(tx, ty)?.let(draw) }
     }
 
+    /** Where every march is at [now]. Light and figures of one picture share it. */
+    private fun follow(s: GameState, now: Long) {
+        if (known === s && followed == now) return
+        if (known !== s) {
+            known = s
+            // The own marches are in the game state and on the map, and the map often knows first what has become of them.
+            marches = s.allMarches.map { m -> s.map.marches[m.id]?.takeIf { compareValuesBy(it, m, MarchDto::departAt, MarchDto::state) > 0 } ?: m }
+            moving = marches.filter { it.state == MarchState.OUTBOUND || it.state == MarchState.RETURNING }
+            val fighting = s.battles.flatMapTo(HashSet()) { it.event.marchIds }
+            ranks.update(marches, fighting)
+            paths.keep(marches.mapTo(HashSet()) { it.id }, marches.flatMapTo(HashSet()) { listOf(it.fromX to it.fromY, it.toX to it.toY) } + s.battles.map { it.event.x to it.event.y })
+        }
+        battlefields(s, now)
+        followed = now
+        // Whoever still fights in the picture has not set out for home yet, although the server already counts.
+        val battles = s.runningBattles(now)
+        ways = moving.filterNot { m -> m.state == MarchState.RETURNING && battles.any { it.isWhereItComesFrom(m) } }
+            .associateWith { m -> paths.of(m, now, since(m, now), ranks.origin(listOf(m.id))) }
+    }
+
+    private var followed: Long? = null
+    private var ways: Map<MarchDto, OnTheWay> = emptyMap()
+
+    /** Everybody with a lamp (E-171): jeeps, the first of every other march, and whoever works on a field. */
+    private fun lamps(): List<Lit> = ways.filterValues { w -> visible(floor(w.x).toInt(), floor(w.y).toInt()) }.map { (m, w) ->
+        if (m.kind == MarchKind.SCOUT) Lamps.jeep(w.x, w.y, w.yaw) else Lamps.torch(w.x, w.y, w.yaw)
+    } + marches.filter { it.state == MarchState.GATHERING && visible(it.toX, it.toY) }.map { m ->
+        FieldWork.of(objectAt(m.toX, m.toY)?.resType).let { Lamps.gatherer(m.toX + it.x, m.toY + it.y) }
+    }
+
+    private var lit: List<Lit> = emptyList()
+
     /** Before the batch of the scene starts: paints the light. */
     fun prepare(batch: Batch, cam: OrthographicCamera, s: GameState, rules: Rules, now: Long, time: Float, night: Float) {
         load(s, rules)
         look(cam)
         val still = if (moves) time else 0f
-        light.prepare(batch, cam, night, DAY, NIGHT) {
+        follow(s, now)
+        lit = if (night > 0f) lamps() else emptyList()
+        light.prepare(batch, cam, night, DAY, LightMap.NIGHT) {
+            lit.forEach { light.lamps(batch, it.light) }
             for (sum in sumFrom..sumTo) line(sum) { tx, ty ->
                 val o = objectAt(tx, ty)
                 val x = Iso.screenX(tx + 0.5f, ty + 0.5f)
@@ -416,16 +451,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         // In the saver mode the landscape and whoever just stands there keep still.
         val still = if (lively) time else 0f
         close = lively && cam.zoom <= SMALL_LABELS_UNTIL
-        if (known !== s) {
-            known = s
-            // The own marches are in the game state and on the map, and the map often knows first what has become of them.
-            marches = s.allMarches.map { m -> s.map.marches[m.id]?.takeIf { compareValuesBy(it, m, MarchDto::departAt, MarchDto::state) > 0 } ?: m }
-            moving = marches.filter { it.state == MarchState.OUTBOUND || it.state == MarchState.RETURNING }
-            val fighting = s.battles.flatMapTo(HashSet()) { it.event.marchIds }
-            ranks.update(marches, fighting)
-            paths.keep(marches.mapTo(HashSet()) { it.id }, marches.flatMapTo(HashSet()) { listOf(it.fromX to it.fromY, it.toX to it.toY) } + s.battles.map { it.event.x to it.event.y })
-        }
-        battlefields(s, now)
+        follow(s, now)
         alerts.clear()
         moving.forEach { m ->
             if (m.state == MarchState.OUTBOUND && m.arriveAt - now < ALERT_MS) {
@@ -434,6 +460,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
         }
 
         ground(batch, cam)
+        light.shine(batch, lit.mapNotNull { it.shine })
         if (close) glints(batch, time)
         eachObject { footprint(batch, it, me, myAlliance, rules, cam.zoom <= SMALL_LABELS_UNTIL) }
         if (dead && lively) this.battles.forEach { (f, b) -> f.stains(seconds(b, now)).forEach { stain(batch, it) } }
@@ -442,10 +469,7 @@ class MapRenderer(private val assets: Assets) : Disposable {
 
         moving.forEach { m -> route(batch, m, relationOf(m.playerId, m.allianceId, me, myAlliance).color(), time, m.id in alarm) }
 
-        // Whoever still fights in the picture has not set out for home yet, although the server already counts.
-        val walking = moving.filterNot { m -> m.state == MarchState.RETURNING && battles.any { it.isWhereItComesFrom(m) } }
         figures.clear()
-        val ways = walking.associateWith { m -> paths.of(m, now, since(m, now), ranks.origin(listOf(m.id))) }
         ways.forEach { (m, w) -> march(m, w, time) }
         this.battles.forEach { (f, b) -> f.fighters(seconds(b, now), dead && lively).forEach(::fighter) }
         gatherers(still, now, dead && lively)
@@ -1019,7 +1043,6 @@ class MapRenderer(private val assets: Assets) : Disposable {
         const val LABEL = 1.25f
 
         val DAY = Color(0.94f, 0.925f, 0.886f, 1f)
-        val NIGHT = Color(0.33f, 0.37f, 0.525f, 1f)
 
         /** Whoever stands in a field is drawn after it, whatever is in front of the field after him. */
         const val IN_FIELD = 1.01f

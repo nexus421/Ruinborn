@@ -40,7 +40,7 @@ fun RuinbornGame.confirmLong(stage: Stage, durationMs: Long, action: () -> Unit)
     confirmIf(stage, durationMs > MS_PER_HOUR, tr("confirm.long", Fmt.duration(durationMs)), action)
 
 /**
- * Actions that take longer than 1 h or target players require confirmation (concept section 12).
+ * Actions that take longer than 1 h or end the own protection require confirmation (concept section 12).
  */
 fun RuinbornGame.confirmIf(stage: Stage, needed: Boolean, text: String, action: () -> Unit) {
     if (needed) ConfirmDialog(this, tr("confirm.title"), text, onYes = action).show(stage) else action()

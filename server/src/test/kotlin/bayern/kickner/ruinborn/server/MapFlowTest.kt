@@ -256,7 +256,7 @@ class MapFlowTest {
         val back = march(a)
         assertEquals(MarchState.RETURNING, back.state)
         assertEquals(listOf(45, 40, 40, 40), listOf(back.fromX, back.fromY, back.toX, back.toY))
-        assertTrue(kotlin.math.abs(back.arriveAt - w.clock.now() - way / 4) <= 1_000, "der Rückweg dauert so lange wie der Hinweg bis hier")
+        assertTrue(kotlin.math.abs(back.arriveAt - w.clock.now() - way / 8) <= 1_000, "der Rückweg dauert halb so lange wie der Hinweg bis hier")
         arrive(a)
         assertEquals(200, w.state(a).troops.single().home)
         assertNull(w.state(a).heroes.single { it.hero == HeroId.RHEA }.marchId)

@@ -107,6 +107,8 @@ data class PlayerRow(
     val hqGiftSeen: Int = 1,
     /** Last emergency recall, 0 if none (E-98). */
     val emergencyRecallAt: Long = 0,
+    /** Last lightning attack, 0 if none (E-165). */
+    val blitzAt: Long = 0,
 ) {
     fun protectedAt(now: Long): Boolean = maxOf(protectionUntil, shieldUntil, offlineUntil) > now
 }
@@ -118,6 +120,7 @@ fun ResultRow.toPlayer() = PlayerRow(
     this[PlayerT.maxZombieLevel], this[PlayerT.zombiesDefeated], this[PlayerT.troopsTrained], this[PlayerT.skin],
     this[PlayerT.frame], this[PlayerT.allianceBlockUntil], this[PlayerT.offlineUntil], this[PlayerT.badges],
     this[PlayerT.lastAttackAt], this[PlayerT.hqGiftSeen], this[PlayerT.emergencyRecallAt],
+    this[PlayerT.blitzAt],
 )
 
 /** A value the server remembers about itself, e.g. whether something that happens only once has happened. */

@@ -20,13 +20,44 @@ fun strongest(available: List<TroopCount>, size: Long): List<TroopCount> = stron
 fun recommended(available: List<TroopCount>, size: Long, enough: (List<TroopCount>) -> Boolean): List<TroopCount>? {
     val most = strongest(available, size).sumOf { it.count.toLong() }
     if (most == 0L || enough(strongest(available, most)).not()) return null
-    var low = 1L
-    var high = most
+    return strongest(available, smallest(1, most) { enough(strongest(available, it)) })
+}
+
+/**
+ * As few units as carry everything, the lowest tiers first, so that the strong ones stay free (E-166). Only if the march would get too big, those who
+ * carry the most take the place of the weakest, as few of them as possible. `null` if even [greatestLoad] is not enough.
+ */
+fun recommendedLoad(available: List<TroopCount>, size: Long, loadOf: (TroopCount) -> Double, enough: (List<TroopCount>) -> Boolean): List<TroopCount>? {
+    val weakest = available.sortedWith(compareBy<TroopCount> { it.tier }.thenByDescending(loadOf))
+    val most = minOf(size, available.sumOf { it.count.toLong() })
+    if (most == 0L || enough(greatestLoad(available, most, loadOf)).not()) return null
+    if (enough(weakest.first(most))) return weakest.first(smallest(1, most) { enough(weakest.first(it)) })
+    fun mixed(strong: Long): List<TroopCount> {
+        val carriers = greatestLoad(available, strong, loadOf)
+        val rest = weakest.map { t -> t.copy(count = t.count - (carriers.firstOrNull { it.type == t.type && it.tier == t.tier }?.count ?: 0)) }
+        return (carriers + rest.first(most - strong)).normalized()
+    }
+    return mixed(smallest(1, most) { enough(mixed(it)) })
+}
+
+/** The march of at most [size] units that carries the most. */
+fun greatestLoad(available: List<TroopCount>, size: Long, loadOf: (TroopCount) -> Double): List<TroopCount> = available.sortedByDescending(loadOf).first(size)
+
+/** The first [units] of these troops. */
+private fun List<TroopCount>.first(units: Long): List<TroopCount> {
+    var left = units
+    return mapNotNull { t -> minOf(left, t.count.toLong()).toInt().takeIf { it > 0 }?.let { n -> left -= n; t.copy(count = n) } }
+}
+
+/** The smallest number from [from] to [to] for which [fits] holds. It holds for [to] and for everything above the smallest. */
+private fun smallest(from: Long, to: Long, fits: (Long) -> Boolean): Long {
+    var low = from
+    var high = to
     while (low < high) {
         val middle = (low + high) / 2
-        if (enough(strongest(available, middle))) high = middle else low = middle + 1
+        if (fits(middle)) high = middle else low = middle + 1
     }
-    return strongest(available, high)
+    return high
 }
 
 /** All healthy troops of the player, at home and on the way. */

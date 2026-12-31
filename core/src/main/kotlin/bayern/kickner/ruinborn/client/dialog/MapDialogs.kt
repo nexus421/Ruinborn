@@ -6,15 +6,20 @@ import bayern.kickner.ruinborn.client.render.Relation
 import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.render.color
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
+import bayern.kickner.ruinborn.client.render.greatestLoad
 import bayern.kickner.ruinborn.client.render.healthyTroops
 import bayern.kickner.ruinborn.client.render.recommended
+import bayern.kickner.ruinborn.client.render.recommendedLoad
 import bayern.kickner.ruinborn.client.render.relationOf
 import bayern.kickner.ruinborn.client.render.strongest
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.gatherBonus
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.Ui
+import bayern.kickner.ruinborn.client.ui.blitzAt
+import bayern.kickner.ruinborn.client.ui.blitzQuestion
 import bayern.kickner.ruinborn.client.ui.bossPercent
 import bayern.kickner.ruinborn.client.ui.isHere
 import bayern.kickner.ruinborn.client.ui.label
@@ -101,6 +106,14 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
         val p = state.player ?: return
         val rules = state.rules ?: return
         val o = state.map.byTile[x to y]
+        help(when (o?.kind) {
+            MapObjectKind.NEST -> HelpArticle.NESTS
+            MapObjectKind.BOSS -> HelpArticle.BOSS
+            MapObjectKind.OUTPOST -> HelpArticle.OUTPOSTS
+            MapObjectKind.FIELD -> HelpArticle.GATHER
+            MapObjectKind.BASE -> HelpArticle.SHIELD.takeIf { o.playerId != p.playerId }
+            MapObjectKind.ZOMBIE, null -> null
+        })
         val zone = rules.zoneOf(x, y)
         val dist = rules.distance(p.base.x, p.base.y, x, y)
         hint(tr("tile.zone", x, y, zone, tiles(dist)))
@@ -125,7 +138,6 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
             o == null && place != null -> {
                 titleLabel.setText(place.title)
                 content.add(ui.entry(ui.icon(IconSprite.MAP), tr("tile.place"), tr("place.${place.name}"), textStyle = "small")).row()
-                hint(tr("tile.placeHint"))
             }
             o == null -> {
                 val road = WorldPlan.at(x, y).let { it == Tile.ROAD || it == Tile.HIDDEN_ROAD }
@@ -161,8 +173,8 @@ class TileInfoDialog(game: RuinbornGame, private val x: Int, private val y: Int)
                 titleLabel.setText(tr("tile.nestTitle"))
                 pill(tr("common.level", o.level))
                 content.add(ui.entry(ui.icon(IconSprite.SWORD), tr("tile.power", Fmt.num(n.power)), tr("tile.zombieCount", Fmt.num(n.count)))).row()
-                rewards(tr("tile.nestPot"), rules.nestReward(o.level).value, tr("tile.nestPotText", rules.balance.nests.potMaxShares))
-                hint(tr("tile.nestHint", rules.balance.spawn.nestEveryHours))
+                rewards(tr("tile.nestPot"), rules.nestReward(o.level).value, tr("tile.nestPotText"))
+                hint(tr("tile.nestHint"))
                 if (inAlliance) action(tr("tile.rally")) { MarchDialog(game, MarchMode.RallyCreate, x, y).show(stage) }
                 else hint(tr("tile.needAlliance"))
             }
@@ -370,10 +382,9 @@ sealed class MarchMode {
 
 /** Why the attack limit protects a player of [targetHq] (E-36, E-104), `null` if it does not. */
 fun levelGapText(rules: Rules, ownHq: Int, targetHq: Int): String? {
-    val g = rules.balance.protection.levelGap
     return when {
-        rules.targetTooWeak(ownHq, targetHq) -> tr("tile.levelGap", targetHq, g.openFromHq, g.maxAbove)
-        rules.targetTooStrong(ownHq, targetHq) -> tr("tile.levelGapStrong", targetHq, g.openFromHq, g.maxAbove)
+        rules.targetTooWeak(ownHq, targetHq) -> tr("tile.levelGap", targetHq)
+        rules.targetTooStrong(ownHq, targetHq) -> tr("tile.levelGapStrong", targetHq)
         else -> null
     }
 }
@@ -432,6 +443,7 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         summary = null
         val p = state.player ?: return
         val rules = state.rules ?: return
+        help(if (kind == MarchKind.RALLY) HelpArticle.RALLIES else HelpArticle.GATHER.takeIf { kind == MarchKind.GATHER })
         chosen = chosen ?: target
         shown = target?.aim()
         if (gone) {
@@ -489,12 +501,21 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             choose(army ?: strongest(available, size))
             if (army == null) game.client.onToast(tr("march.recommendMax"))
         })
+        // Nobody has to fight there, so only what lies on the field counts (E-166).
+        else if (kind == MarchKind.GATHER && rival == null) buttons.add(ui.button(tr("march.recommend"), "secondary") {
+            val size = update.marchSize()
+            val each = { t: TroopCount -> rules.unitStats(t.type, t.tier).load }
+            val army = recommendedLoad(available, size, each, update::carriesAll)
+            choose(army ?: greatestLoad(available, size, each))
+            if (army == null) game.client.onToast(tr("march.recommendLoad"))
+        })
         buttons.add(ui.button(tr("march.max"), "secondary") { choose(strongest(available, update.marchSize())) })
         buttons.add(ui.button(tr("march.clear"), "secondary") { choose(emptyList()) })
         head.add(buttons).row()
         content.add(update.more).row()
         footer.add(update.box).row()
         footer.add(update.send)
+        update.blitz?.let { footer.row(); footer.add(it).padTop(10f) }
         update.show()
         if (isPvp() && target?.kind == MapObjectKind.BASE) loadScout()
     }
@@ -576,6 +597,23 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
         private val hospital = if (kind == MarchKind.ATTACK || kind == MarchKind.RALLY || rival != null) HospitalCard(ui, p) else null
         val send = ui.mainButton("", if (kind == MarchKind.GATHER) IconSprite.CRATE else IconSprite.SWORD) { send() }
 
+        private val blitzAt = target?.let { p.blitzAt(rules, kind, it) }?.takeIf { mode is MarchMode.Normal }
+
+        /** The lightning attack (E-165), only where there is one. Until it is ready it says how long that takes. */
+        val blitz = blitzAt?.let { ui.button("", "secondary") { sendBlitz(rules) }.apply { live { showBlitz() } } }
+        private var sendable = false
+
+        private fun showBlitz() {
+            val b = blitz ?: return
+            val left = (blitzAt ?: return) - game.client.api.serverTime.now()
+            b.setText(if (left > 0) tr("blitz.readyIn", Fmt.countdown(left)) else tr("blitz.go", Fmt.num(rules.balance.marches.blitz.arriveSec)))
+            b.isDisabled = sendable.not() || left > 0
+            b.touchable = if (b.isDisabled) Touchable.disabled else Touchable.enabled
+        }
+
+        /** Whether these troops bring home everything that lies on the field. */
+        fun carriesAll(t: List<TroopCount>): Boolean = rules.load(t, bonuses()[BonusKind.LOAD]) >= (target?.amount ?: 0)
+
         private fun bonuses(): Bonuses = p.bonuses(rules) + (p.heroes.firstOrNull { it.hero == hero }?.let { Bonuses.hero(rules.balance, it.hero, it.level) } ?: Bonuses.NONE)
 
         /** The hero may bring a bigger march. */
@@ -627,7 +665,6 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
                 if (target?.kind == MapObjectKind.ZOMBIE) firstWinCard(p, rules, target!!.level)?.let { more.add(it).row() }
             } else if (target?.kind == MapObjectKind.BASE && (kind == MarchKind.ATTACK || kind == MarchKind.RALLY)) scoutInfo()
             hospital?.let { box.add(it).row() }
-            if (kind == MarchKind.RALLY && (target?.kind == MapObjectKind.NEST || target?.kind == MapObjectKind.BOSS)) more.add(ui.label(tr("march.nestHint"), "muted", wrap = true)).row()
         }
 
         /**
@@ -711,6 +748,8 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             val name = if (mode == MarchMode.RallyCreate) tr("rally.start") else if (mode is MarchMode.RallyJoin) tr("rally.join") else tr("march.go.${kind.name}")
             send.isDisabled = n == 0 || n > size
             send.touchable = if (send.isDisabled) Touchable.disabled else Touchable.enabled
+            sendable = send.isDisabled.not()
+            showBlitz()
             send.setText(if (t.isEmpty()) name else tr("common.withTime", name, Fmt.duration(rules.marchTimeMs(dist, rules.slowestSecPerTile(t), bon[BonusKind.MARCH_SPEED]))))
         }
     }
@@ -752,18 +791,23 @@ class MarchDialog(game: RuinbornGame, private val mode: MarchMode, private val x
             (kind == MarchKind.RALLY && zombies.not() && (o?.kind == MapObjectKind.BASE || o?.kind == MapObjectKind.OUTPOST))
     }
 
-    private fun send() {
+    private val protected: Boolean get() = state.player?.protection(game.client.api.serverTime.now()) != null
+
+    private fun sendBlitz(rules: Rules) {
+        ConfirmDialog(game, tr("blitz.title"), blitzQuestion(rules, isPvp() && protected), yes = tr("march.go.ATTACK"), no = tr("common.cancel")) { go(blitz = true) }.show(stage)
+    }
+
+    /** Whoever attacks knows whom. The app only asks if the own protection ends with it (E-168). */
+    private fun send() = game.confirmIf(stage, isPvp() && protected, tr("confirm.protection")) { go(blitz = false) }
+
+    private fun go(blitz: Boolean) {
         val t = troops()
-        val go = {
-            val onDone: (ApiResult<PlayerState>) -> Unit = { if (it is ApiResult.Ok) closeAll() }
-            when (val m = mode) {
-                is MarchMode.Normal -> game.client.command({ march(MarchRequest(m.kind, hero, t, x, y)) }, onDone)
-                MarchMode.RallyCreate -> game.client.command({ rally(RallyRequest(x, y, waitMinutes, hero!!, t)) }, onDone)
-                is MarchMode.RallyJoin -> game.client.command({ joinRally(m.rallyId, RallyJoinRequest(hero!!, t)) }, onDone)
-            }
+        val onDone: (ApiResult<PlayerState>) -> Unit = { if (it is ApiResult.Ok) closeAll() }
+        when (val m = mode) {
+            is MarchMode.Normal -> game.client.command({ march(MarchRequest(m.kind, hero, t, x, y, blitz)) }, onDone)
+            MarchMode.RallyCreate -> game.client.command({ rally(RallyRequest(x, y, waitMinutes, hero!!, t)) }, onDone)
+            is MarchMode.RallyJoin -> game.client.command({ joinRally(m.rallyId, RallyJoinRequest(hero!!, t)) }, onDone)
         }
-        val protected = state.player?.protection(game.client.api.serverTime.now()) != null
-        game.confirmIf(stage, isPvp(), tr(if (protected) "confirm.pvpShield" else "confirm.pvp")) { go() }
     }
 
     private fun closeAll() {

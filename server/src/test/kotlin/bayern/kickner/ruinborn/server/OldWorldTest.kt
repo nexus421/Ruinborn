@@ -51,7 +51,7 @@ class OldWorldTest {
         val reports = old.rows("SELECT id FROM report ORDER BY id")
 
         TestWorld(dir = dir, start = stopped).use { w ->
-            assertEquals("7", old.rows("SELECT version FROM schema_version").single().single())
+            assertEquals("8", old.rows("SELECT version FROM schema_version").single().single())
             assertEquals("1", w.exec { ok(metaValue("world_plan")!!) })
             // Every march is still there, does the same and arrives at the same time. Nobody has lost a unit or a report.
             assertEquals(marches, old.rows("SELECT id, state, arrive_at, player_id, troops FROM march ORDER BY id"))

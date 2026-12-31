@@ -77,6 +77,6 @@ class WorldMapTest {
             texts[texts.indexOf("Was hier geschah") + 1]
         }
         assertEquals(WorldPlace.entries.size, stories.toSet().size, "jeder Ort hat seine eigene Geschichte")
-        assertTrue(stories.all { it.length in 30..110 && it.endsWith(".") }, "$stories")
+        assertTrue(stories.all { it.length in 30..220 && it.endsWith(".") }, "$stories")
     }
 }

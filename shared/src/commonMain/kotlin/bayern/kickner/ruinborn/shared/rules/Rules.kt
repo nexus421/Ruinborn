@@ -12,6 +12,7 @@ import bayern.kickner.ruinborn.shared.model.BonusKind
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.ItemId
+import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.Resource
@@ -401,6 +402,19 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     /** The emergency recall is ready again at this time after its use at [usedAt] (0 = never used). */
     fun emergencyRecallReadyAt(usedAt: Long): Long = if (usedAt <= 0) 0 else usedAt + hoursMs(balance.marches.emergencyRecall.cooldownHours)
 
+    /** Whether a march of this [kind] can be a lightning attack (E-165): against bases, gathering marches ([occupied] fields) and the boss. */
+    fun blitzFits(kind: MarchKind, target: MapObjectKind, occupied: Boolean): Boolean = when (kind) {
+        MarchKind.ATTACK -> target == MapObjectKind.BASE || target == MapObjectKind.FIELD || target == MapObjectKind.BOSS
+        MarchKind.GATHER -> occupied
+        else -> false
+    }
+
+    /** Longest way to the target of a lightning attack (E-165). */
+    val blitzMs: Long get() = floorSafe(balance.marches.blitz.arriveSec * MS_PER_SEC)
+
+    /** The lightning attack is ready again at this time after its use at [usedAt] (0 = never used). A shorter cooldown counts at once. */
+    fun blitzReadyAt(usedAt: Long): Long = if (usedAt <= 0) 0 else usedAt + hoursMs(balance.marches.blitz.cooldownHours)
+
     /**
      * Whether the emergency recall brings this march home (E-98). Others rely on garrisons, reinforcements and rallies, so they
      * stay. On the way back everybody comes who is not home sooner anyway.
@@ -419,6 +433,10 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
     /** Travel time T = ⌈d · s / ((1 + B) · g)⌉ seconds as ms. */
     fun marchTimeMs(distance: Double, secPerTile: Double, marchSpeedBonus: Double = 0.0): Long =
         durationMs(distance * secPerTile, marchSpeedBonus)
+
+    /** The way back is shorter than the way there (E-163). */
+    fun homeTimeMs(distance: Double, secPerTile: Double, marchSpeedBonus: Double = 0.0): Long =
+        durationMs(distance * secPerTile * balance.marches.returnTime, marchSpeedBonus)
 
     fun zombie(level: Int): MonsterStats = with(balance.zombies) {
         val s = laterGrowth(1.0, statGrowth, level, late.from, late.statGrowth)

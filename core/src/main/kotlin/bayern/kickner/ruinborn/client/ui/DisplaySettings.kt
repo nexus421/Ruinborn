@@ -51,6 +51,13 @@ class DisplaySettings(private val store: KeyValueStore) {
             store.put("siegeHelp", v.toString())
         }
 
+    /** A message when troops come home while the app is closed (E-172). */
+    var homeMessages: Boolean = store.get("homeMessages") == "true"
+        set(v) {
+            field = v
+            store.put("homeMessages", v.toString())
+        }
+
     /** 0 = day, 1 = night, at [hour] of the day on this device. */
     fun night(hour: Float): Float = when (light) {
         LightMode.DAY -> 0f

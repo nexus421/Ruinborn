@@ -21,7 +21,7 @@ class FmtTest {
         assertEquals("12,3k", Fmt.num(12_345))
         assertEquals("123,5k", Fmt.num(123_456))
         assertEquals("10,7M", Fmt.num(10_695_000))
-        assertEquals("1.234,6M", Fmt.num(1_234_567_890L))
+        assertEquals("1,2 Mrd", Fmt.num(1_234_567_890L).plain())
         assertEquals("-1.234", Fmt.num(-1_234))
         assertEquals("-12,3k", Fmt.num(-12_345))
         assertEquals("12,3k", Fmt.num(12_345.5))
@@ -34,6 +34,15 @@ class FmtTest {
         assertEquals("1M", Fmt.num(999_950))
         assertEquals("1M", Fmt.num(1_049_999))
         assertEquals("1,1M", Fmt.num(1_050_000))
+    }
+
+    /** From a billion on, otherwise the bar at the top gets too wide. */
+    @Test
+    fun billions() {
+        assertEquals("999,9M", Fmt.num(999_949_999L))
+        assertEquals("1 Mrd", Fmt.num(999_950_000L).plain())
+        assertEquals("1,2 Mrd", Fmt.num(1_234_500_000L).plain())
+        assertEquals("-1,2 Mrd", Fmt.num(-1_234_500_000L).plain())
     }
 
     @Test

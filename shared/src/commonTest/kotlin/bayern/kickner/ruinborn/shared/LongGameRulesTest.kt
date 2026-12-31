@@ -107,8 +107,8 @@ class LongGameRulesTest {
 
     @Test
     fun monsterLootKeepsTodaysValue() {
-        assertEquals(Cost(400, 400, 160), rules.zombieReward(1).value)
-        assertEquals(Cost(58_476, 58_476, 23_390), rules.zombieReward(20).value)
+        assertEquals(Cost(320, 320, 128), rules.zombieReward(1).value)
+        assertEquals(Cost(46_781, 46_781, 18_712), rules.zombieReward(20).value)
         assertEquals(Cost(20_000, 20_000, 8_000), rules.nestPot(1, listOf(700)))
         assertEquals(Cost(60_000, 60_000, 24_000), rules.nestPot(1, listOf(700, 700, 700)))
         assertEquals(Cost(60_000, 60_000, 24_000), rules.nestPot(1, List(5) { 700L }), "höchstens drei Anteile")

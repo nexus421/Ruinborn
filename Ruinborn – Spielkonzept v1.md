@@ -36,7 +36,7 @@ Ruinborn (Arbeitstitel) ist ein Aufbau- und Strategiespiel für Android nach dem
 | Motivation | Tagesaufgaben, Erfolge als Tutorial, Ranglisten, Kosmetik, Minispiel „Zombie-Säuberung“ |
 | Betrieb | Einladungscodes, Verwaltung in der App für Admins, tägliche Backups, Update-Hinweis in der App |
 
-**Bewusst nicht in v1:** Saisons und Events außer dem Boss, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch (Englisch geplant, wenn das Spiel auf 1.0 zugeht), Ausdauer- oder Energiesystem.
+**Bewusst nicht in v1:** Saisons und Events außer dem Boss, Privatnachrichten, Push-Benachrichtigungen vom Server (geplant für v1.1, die Meldung bei Heimkehr rechnet das Handy selbst aus), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch (Englisch geplant, wenn das Spiel auf 1.0 zugeht), Ausdauer- oder Energiesystem.
 
 ## 2. Setting, Spielschleife und Grundregeln
 
@@ -208,9 +208,9 @@ Es gibt drei Truppentypen in einem Konter-Dreieck, jeweils in acht Stufen T1 bis
 
 | Typ | Angriff | Verteidigung | Lebenspunkte | Traglast | Tempo (s pro Feld) | Kosten N / H / S | Ausbildung pro Einheit |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Infanterie | 10 | 12 | 100 | 12 | 12 | 30 / 20 / 5 | 10 s |
-| Fahrzeuge | 12 | 10 | 110 | 8 | 6 | 20 / 30 / 10 | 12 s |
-| Schützen | 14 | 8 | 80 | 10 | 10 | 25 / 25 / 5 | 11 s |
+| Infanterie | 10 | 12 | 100 | 12 | 6 | 30 / 20 / 5 | 10 s |
+| Fahrzeuge | 12 | 10 | 110 | 8 | 3 | 20 / 30 / 10 | 12 s |
+| Schützen | 14 | 8 | 80 | 10 | 5 | 25 / 25 / 5 | 11 s |
 
 **Stufen-Multiplikatoren** (gelten für alle drei Typen; das Tempo bleibt gleich)
 
@@ -335,7 +335,7 @@ Straßen, Gebäude und besondere Orte sind mehr als Zierde: Was wie eine Straße
 - Anzahl Zombies: ⌊60 × 1,25^(Z−1)⌋.
 - Werte je Zombie: Angriff 9 × 1,12^(Z−1), Verteidigung 8 × 1,12^(Z−1), LP 90 × 1,12^(Z−1).
 - Ab Stufe 20 wachsen die Werte je Stufe um einen festen Faktor: Anzahl und Werte je Zombie × 1,198, Belohnung × 1,342, Erfahrung × 1,192. Jede Stufe braucht damit etwa 50 % mehr Truppen als die davor.
-- Belohnung bei Sieg: Vorratskisten (Abschnitt 10) im Wert von je 400 × 1,30^(Z−1) Nahrung und Holz, Stahl 40 % davon, auf 10 abgerundet, dazu Heldenerfahrung 50 × 1,25^(Z−1). Direkt gutgeschriebene Rohstoffe gibt es nicht. Die Traglast begrenzt die Kisten nicht.
+- Belohnung bei Sieg: Vorratskisten (Abschnitt 10) im Wert von je 320 × 1,30^(Z−1) Nahrung und Holz, Stahl 40 % davon, auf 10 abgerundet, dazu Heldenerfahrung 50 × 1,25^(Z−1). Direkt gutgeschriebene Rohstoffe gibt es nicht. Die Traglast begrenzt die Kisten nicht.
 - Glücksfund: Mit 5 % Chance ist der Wert der Kisten fünfmal so hoch. Der Bericht nennt ihn.
 - Beschleuniger je Sieg: 1 min (50 %), 5 min (10 %), 60 min (0,5 %), jeder einzeln gewürfelt und unabhängig von der Stufe. Beschleuniger sollen das Warten nie ersetzen.
 - Umzugsgutschein: Ab HQ 20 mit 0,5 % Chance je Sieg.
@@ -404,7 +404,7 @@ Neun feste Außenposten geben einer Allianz ein eigenes Gebiet. Regeln zum Einne
 
 **Besondere Orte** (E-135)
 
-Elf Orte erzählen, was hier geschah. Sie haben keine Wirkung, niemand kann sie besetzen, und keine Basis kann dort stehen. Sie helfen, einander zu sagen, wo etwas ist („beim Riesenrad“). Von Nahem steht ihr Name dabei, ein Tippen zeigt einen Satz zu ihrer Geschichte.
+Elf Orte erzählen, was hier geschah. Sie haben keine Wirkung, niemand kann sie besetzen, und keine Basis kann dort stehen. Sie helfen, einander zu sagen, wo etwas ist („beim Riesenrad“). Von Nahem steht ihr Name dabei, ein Tippen zeigt in wenigen Sätzen ihre Geschichte, mal düster, mal verrückt.
 
 | Ort | Mitte | Ort | Mitte |
 | --- | --- | --- | --- |
@@ -434,7 +434,7 @@ Jede Aktion auf der Karte ist ein Marsch mit fester Laufzeit. Kämpfe berechnet 
 | --- | --- | --- | --- |
 | Angriff | Zombiegruppe, Boss, Außenposten der Zombies, fremde Spielerbasis, fremder Sammelmarsch auf einem Feld | 1 Held + Truppen | Kampf, danach Rückweg; nach einem Sieg an einem Außenposten bleibt der Marsch als Besatzung, nach einem Sieg über einen Sammelmarsch sammelt er weiter |
 | Sammeln | Ressourcenfeld, auch wenn dort ein fremder Marsch sammelt | 1 Held + Truppen | kämpft wenn nötig um das Feld, sammelt bis Traglast voll oder Feld leer, danach Rückweg |
-| Aufklärung | fremde Spielerbasis | kein Held, keine Truppen; kostet 500 Nahrung; Tempo 4 s pro Feld | Bericht, danach Rückweg |
+| Aufklärung | fremde Spielerbasis | kein Held, keine Truppen; kostet 500 Nahrung; doppelt so schnell wie Fahrzeuge | Bericht, danach Rückweg |
 | Verstärkung | Basis eines Allianzmitglieds | 1 Held + Truppen | bleibt stationiert bis zum Rückruf |
 | Sammelangriff | Zombie-Nest, Boss, Außenposten oder fremde Spielerbasis | 1 Held + Truppen je Teilnehmer | siehe Abschnitt 9 |
 | Besatzung | Außenposten der eigenen Allianz | 1 Held + Truppen | bleibt stationiert bis zum Rückruf, siehe Abschnitt 9 |
@@ -443,8 +443,8 @@ Jede Aktion auf der Karte ist ein Marsch mit fester Laufzeit. Kämpfe berechnet 
 - Mitglieder der eigenen Allianz können weder angegriffen noch aufgeklärt werden.
 - Aufklärungen zählen nicht gegen das Marschlimit. Pro Spieler läuft höchstens eine Aufklärung gleichzeitig. Logistik und g gelten auch für sie.
 - Ein laufender Marsch reserviert sein Ziel nicht.
-- Tempo ohne und mit voller Logistik: Infanterie 12 und 3 s pro Feld, Schützen 10 und 2,5 s, Fahrzeuge 6 und 1,5 s, Aufklärung 4 und 1 s. Für die Reaktionszeit des Verteidigers zählt das Tempo der langsamsten Einheit.
-- Laufzeit mit Distanz d, Tempo s der langsamsten Einheit (größter Wert in s pro Feld), Marschtempo-Boni B und Spielgeschwindigkeit g. Der Rückweg wird genauso berechnet:
+- Tempo ohne und mit voller Logistik: Infanterie 6 und 1,5 s pro Feld, Schützen 5 und 1,25 s, Fahrzeuge 3 und 0,75 s. Aufklärung ist immer doppelt so schnell wie Fahrzeuge, gemessen am Grundwert, also 1,5 und 0,375 s (E-164). Für die Reaktionszeit des Verteidigers zählt das Tempo der langsamsten Einheit.
+- Laufzeit mit Distanz d, Tempo s der langsamsten Einheit (größter Wert in s pro Feld), Marschtempo-Boni B und Spielgeschwindigkeit g. Für den Rückweg wird d · s vorher halbiert (`marches.returnTime`, E-163):
 
 ```latex
 T = \left\lceil \frac{d \cdot s}{(1 + B_{Marsch}) \cdot g} \right\rceil
@@ -464,9 +464,11 @@ T = \left\lceil \frac{d \cdot s}{(1 + B_{Marsch}) \cdot g} \right\rceil
 | WARTET | Sammelangriff-Teilnehmer an der Basis des Starters | beim Start des Sammelangriffs: UNTERWEGS |
 | RÜCKWEG | läuft heim | bei Ankunft: Truppen und Ladung nach Hause, Held frei, Marsch gelöscht |
 
-**Rückruf:** Aus UNTERWEGS kehrt der Marsch sofort um und braucht zurück so lange, wie er schon gelaufen ist. Aus SAMMELT, STATIONIERT und WARTET startet der Rückweg sofort vom aktuellen Ort. Im RÜCKWEG und nach dem Start eines Sammelangriffs ist kein Rückruf möglich.
+**Rückruf:** Aus UNTERWEGS kehrt der Marsch sofort um und braucht zurück halb so lange, wie er schon gelaufen ist, mindestens 1 s. Aus SAMMELT, STATIONIERT und WARTET startet der Rückweg sofort vom aktuellen Ort. Im RÜCKWEG und nach dem Start eines Sammelangriffs ist kein Rückruf möglich.
 
 **Notfall-Rückruf** (ab HQ 10, alle 4 h): Alle eigenen Angriffs- und Sammelmärsche sind innerhalb von 3 Sekunden zu Hause, egal ob UNTERWEGS, SAMMELT oder RÜCKWEG. Beute und bis dahin Gesammeltes kommen mit. Besatzungen, Verstärkungen, alles, was zu einem Sammelangriff gehört, und Späher bleiben. Wer schon auf dem RÜCKWEG ist, kommt immer mit, auch eine zurückgerufene Verstärkung. Ein Marsch, der ohnehin früher ankommt, wird nicht langsamer. Ist kein passender Marsch unterwegs, wird der Rückruf nicht verbraucht. Die Zeiten sind Echtzeit und hängen nicht von der Spielgeschwindigkeit ab. Laufende Kämpfe gibt es nicht, sie sind bei der Ankunft entschieden.
+
+**Blitzangriff** (ab HQ 15, alle 72 h, E-165): Der Marsch ist nach 3 Sekunden am Ziel, egal wie weit es ist. Er geht gegen fremde Basen, fremde Sammelmärsche und den Boss, nicht gegen Zombies, Nester und Außenposten und nicht im Sammelangriff. Alle Regeln eines gewöhnlichen Angriffs gelten weiter: Schilde, Anfängerschutz, Angriffsgrenze, Vorwarnung, Erholungsschild und die Allianz für den Boss. Der Rückweg ist der übliche. Wer ohnehin früher da wäre, wird nicht langsamer. Verbraucht ist er mit dem Losschicken, auch wenn das Opfer rechtzeitig ein Schild aktiviert. Lehnt der Server den Marsch ab, ist er nicht verbraucht. Die Zeiten sind Echtzeit und hängen nicht von der Spielgeschwindigkeit ab. Kaufen kann man ihn nicht. Gerechnet wird ab der letzten Benutzung, damit ein Event die Pause später verkürzen kann.
 
 **Sammeln**
 
@@ -744,7 +746,7 @@ Dazu kommen an diesen Stufen:
 
 **Erfolge**
 
-Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt als „Nächstes Ziel“ den ersten noch nicht erfüllten Erfolg dieser Liste. „Einen Spieler aufklären“ kommt dabei erst ganz zum Schluss, weil es ohne andere Spieler nicht geht. Erfüllt werden können alle in beliebiger Reihenfolge, die Belohnung wird manuell abgeholt und verfällt nicht. Bei HQ-Stufen entfällt das Abholen, dort liegt das Geschenk schon im Inventar.
+Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt als nächstes Ziel den ersten noch nicht erfüllten Erfolg dieser Liste. „Einen Spieler aufklären“ kommt dabei erst ganz zum Schluss, weil es ohne andere Spieler nicht geht. Erfüllt werden können alle in beliebiger Reihenfolge, die Belohnung wird manuell abgeholt und verfällt nicht. Bei HQ-Stufen entfällt das Abholen, dort liegt das Geschenk schon im Inventar.
 
 | Nr. | Erfolg | Belohnung |
 | --- | --- | --- |
@@ -905,7 +907,7 @@ Der Client ist eine LibGDX-App im Hochformat mit drei Screens und scene2d-Dialog
 
 **Rahmendaten**
 
-- Paket `bayern.kickner.ruinborn`, minSdk 26 (Android 8.0), compileSdk 37 (verlangt OkHttp), targetSdk 36; einzige Berechtigung android.permission.INTERNET. Mit targetSdk 37 sperrt Android 17 Server im eigenen Netz, bis der Spieler eine Berechtigung erteilt.
+- Paket `bayern.kickner.ruinborn`, minSdk 26 (Android 8.0), compileSdk 37 (verlangt OkHttp), targetSdk 36; Berechtigungen: INTERNET und, nur für die Benachrichtigung bei Heimkehr, POST_NOTIFICATIONS und SCHEDULE_EXACT_ALARM. Nach beiden fragt die App erst, wenn der Spieler sie einschaltet. Mit targetSdk 37 sperrt Android 17 Server im eigenen Netz, bis der Spieler eine Berechtigung erteilt.
 - Öffnet sich die Bildschirmtastatur, rücken Dialoge und das Anmeldeformular über sie, damit Eingabefeld und Knopf sichtbar bleiben.
 - Hochformat, virtuelle Auflösung 720 × 1280 mit `ExtendViewport`.
 - Kopf- und Fußleiste, Banner, Dialoge und Anmeldeformular halten Abstand zu Kameraaussparung und abgerundeten Displayecken. Basis und Karte füllen weiter das ganze Display.
@@ -927,20 +929,23 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Dialoge kommen von unten, damit der Daumen alles erreicht. Tippen auf den abgedunkelten Bereich, das ✕ und die Zurück-Taste schließen sie. Nur der Update-Dialog lässt sich nicht schließen.
 - Tippflächen sind mindestens 80 Einheiten hoch (rund 46 dp).
 - Der Inhalt eines Dialogs ist nie breiter als der Dialog, auch nicht mit den größten Zahlen und längsten Namen. Lange Texte brechen um.
-- Zahlen ab 10.000 stehen gekürzt mit höchstens einer Stelle nach dem Komma: 12,3k für Tausend, 10,7M für Millionen.
+- Zahlen ab 10.000 stehen gekürzt mit höchstens einer Stelle nach dem Komma: 12,3k für Tausend, 10,7M für Millionen, 1,2 Mrd für Milliarden.
 - Ausbildungsgebäude haben zwei Reiter, Ausbilden und Aufwerten. Ranglisten haben die Gruppen Spieler, Allianzen und Meine Allianz und einen Schalter für die Woche.
 - Truppenwerte erscheinen als Balken mit Marken der anderen beiden Truppentypen, dazu „Stark gegen“ und „Anfällig für“.
-- Die Spielhilfe hat drei Reiter: So geht’s, Was wann (aus den echten Spielwerten erzeugt, mit der eigenen Position) und Kampf (Konter, Kampfglück, Masse, Traglast).
+- Fenster erklären nur, was man genau dort braucht: Zahlen, Warnungen und warum etwas nicht geht. Regeln und Hintergründe stehen in der Spielhilfe. Ein „?“ neben der Überschrift öffnet den passenden Artikel (E-170).
+- Die Spielhilfe hat drei Reiter: Nachschlagen (Artikel mit Kategorien und Suche in Titel, Text und Stichwörtern), Was wann (aus den echten Spielwerten erzeugt, mit der eigenen Position) und Kampf (Konter, Kampfglück, Masse, Traglast). Zahlen in den Artikeln kommen aus den Spielwerten.
 
 **Layout**
 
-- Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Ist der Spielstand älter als eine Minute, lädt die App ihn neu, damit der Bestand nicht stehen bleibt. Darunter die Macht (Spielermacht, Abschnitt 11) und der Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
-- Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe. Ist der Notfall-Rückruf bereit und kann er Märsche heimholen, trägt das erste Angriffsbanner den Knopf „Alle zurückbeordern“. Aufklärungen und Angriffe auf Außenposten zählen dabei nicht, dort helfen Truppen zu Hause nicht. Ein Angriff auf einen Sammelmarsch steht mit dessen Ort im Banner und löst keinen Alarm der Basis aus (E-112).
-- Untere Leiste: Basis/Karte-Umschalter, Allianz (mit Zähler für wartende Sammelangriffe ohne einen selbst, Beitrittsanfragen für Anführer und Offiziere, offene Geschenke und Hilfen), Säuberung (die Zombie-Säuberung, Abschnitt 10), Nachrichten (Chat und Berichte in einem Fenster, mit Zähler ungelesener Berichte; es öffnet sich, was zuletzt offen war), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
+- Obere Leiste, auf Karte und Basis gleich: die drei Ressourcen mit dem, was in einer Stunde dazukommt („voll“, wenn nichts mehr hineinpasst), daneben die Macht (Spielermacht, Abschnitt 11). Ist der Spielstand älter als eine Minute, lädt die App ihn neu, damit der Bestand nicht stehen bleibt.
+- Nur in der Basis steht darunter eine schmale Zeile mit dem nächsten Ziel und dem Schutz samt Restzeit. Tippen öffnet die Aufgaben und die Schilde. Die Karte bleibt frei (E-169).
+- Wartet eine Belohnung, erscheint rechts unten ein Geschenk mit ihrer Anzahl, sonst nicht. Tippen öffnet Aufgaben und Erfolge.
+- Rote Banner melden eingehende Angriffe. Tippen auf einen Angriff auf die eigene Basis öffnet die Schilde. Ist der Notfall-Rückruf bereit und kann er Märsche heimholen, trägt das erste Angriffsbanner den Knopf „Alle zurückbeordern“. Aufklärungen und Angriffe auf Außenposten zählen dabei nicht, dort helfen Truppen zu Hause nicht. Ein Angriff auf einen Sammelmarsch steht mit dessen Ort im Banner und löst keinen Alarm der Basis aus (E-112).
+- Untere Leiste: Basis/Karte-Umschalter, Allianz (mit Zähler für wartende Sammelangriffe ohne einen selbst, Beitrittsanfragen für Anführer und Offiziere, offene Geschenke und Hilfen), Säuberung (die Zombie-Säuberung, Abschnitt 10), Post (Chat und Berichte in einem Fenster, mit Zähler ungelesener Berichte; es öffnet sich, was zuletzt offen war), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
 - „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Helden, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
 - Jeder Hinweis öffnet genau das, was er ankündigt: Aufgaben und Erfolge den Tab mit der abholbaren Belohnung, die Zahl an „Allianz“ den Tab mit dem, was am wenigsten warten kann: Sammelangriffe, Beitrittsanfragen, Geschenke, Hilfe (E-113).
-- Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf. Bei Sammelmärschen steht dort die Ressource, auf dem Hinweg („Holz sammeln“) wie auf dem Feld („Sammelt Holz“). Ab HQ 10 steht über den Märschen der Notfall-Rückruf: mit dem Knopf „Rückruf“, wenn er etwas bewirkt, sonst „Bereit“ oder die Restzeit. Beide Knöpfe fragen nach und nennen, wer heimkommt und wer bleibt.
-- Aktionen, die länger als 1 h dauern oder sich gegen Spieler richten, fordern eine Bestätigung.
+- Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche und Späher, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf. Bei Sammelmärschen steht dort die Ressource, auf dem Hinweg („Holz sammeln“) wie auf dem Feld („Sammelt Holz“). Ab HQ 10 steht über den Märschen der Notfall-Rückruf: mit dem Knopf „Rückruf“, wenn er etwas bewirkt, sonst „Bereit“ oder die Restzeit. Beide Knöpfe fragen nach und nennen, wer heimkommt und wer bleibt.
+- Aufträge, die länger als 1 h dauern, Aktionen, die den eigenen Schutz beenden, und der Blitzangriff fordern eine Bestätigung. Angriffe auf Spieler sonst nicht (E-168).
 
 **BaseScreen**
 
@@ -965,7 +970,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Auch Gebäude verändern sich beim Ausbau: Das Hauptquartier hat 8 Formen im selben Takt, die Farm 7 (1, 4, 10, 20, 35, 60, 90: erst ein Beet, dann mehr Anbaufläche, Gewächshäuser, zuletzt eine Turmfarm). Kaserne, Fabrik und Schießstand haben 8 Formen, jede genau dann neu, wenn es die nächste Truppenstufe gibt. Sägewerk, Stahlwerk, Lager, Lazarett und Labor haben 3 (1, 10, 40).
 - In der Basis laufen Bewohner, Arbeiter und Soldaten auf den Wegen, Feuer flackern, Schornsteine rauchen und Fahnen wehen. An Baustellen hämmern Arbeiter. Am Schießstand üben Schützen, solange welche ausgebildet werden: Jeder schießt auf seine eigene Scheibe. Während der Schießstand gebaut wird, ist niemand dort (E-149).
 - Das Tor ist geschlossen. Es öffnet sich, wenn eine Streife, der Jeep oder ein eigener Marsch hindurch will, und geht danach wieder zu (E-141).
-- Außerhalb der Mauer ist es düster, dort streifen Zombies. Auf den Türmen stehen Wachen und erschießen ab und zu einen davon. Er bleibt eine Weile liegen. Nachts suchen Scheinwerfer das Gelände ab. All das ist nur Kulisse und ändert nichts am Spiel.
+- Außerhalb der Mauer ist es düster, dort streifen Zombies. Auf den Türmen stehen Wachen und erschießen ab und zu einen davon. Er bleibt eine Weile liegen. Nachts suchen Scheinwerfer das Gelände ab. Fahrende Jeeps haben Scheinwerfer und rote Rücklichter, auf der Karte wie in der Basis. Der Erste eines Marschs trägt eine Lampe, und wer sammelt, hat eine am Feld. Was vor einem Lichtkegel steht, verdeckt ihn. Verlassene Orte bleiben dunkel. Karte und Basis sind nachts gleich hell (E-171). All das ist nur Kulisse und ändert nichts am Spiel.
 - Licht: automatisch nach der Uhr des Geräts, von 20:00 bis 8:00 volle Nacht, davor und danach je eine halbe Stunde Dämmerung (19:30 bis 20:00 und 8:00 bis 8:30). Einstellbar: Automatisch, Tag, Nacht.
 - Die App zeichnet höchstens 60 Bilder pro Sekunde, auch wenn das Display mehr könnte. Akku sparen (Einstellung, normal aus): höchstens 30 und keine Bewegung in der Landschaft (E-144).
 
@@ -981,7 +986,7 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Ein entschiedener Kampf läuft als kleine Szene von vier Sekunden ab: Beide Seiten kämpfen, die Verlierer fallen. Gefallene und Flecken liegen danach noch rund zehn Sekunden da, etwas Rauch bleibt eine Minute (E-140). Die Einstellung „Blut und Tote“ (normal an) schaltet beides aus.
 - Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Angreifen und sammeln, Aufklären, Verstärken, Sammelangriff starten, Besatzung schicken, Außenposten aufgeben, Hierher umziehen. Bei Außenposten nennt es Halter, Bonus, Besatzung, Kampfzeit und nächste Horde. Der Reiter „Gebiet“ im Allianzmenü listet alle Außenposten, Tippen springt auf die Karte. Ein Knopf zentriert die eigene Basis.
 
-**Marsch-Dialog:** Auswahl eines freien Helden mit Stichwort, wofür er gut ist, darunter die genauen Boni des gewählten. Direkt unter den Helden stehen fest, ohne Scrollen, die Knöpfe „Empfehlung“ (gegen Zombies, Nester und Außenposten der Zombies: die kleinste Armee, mit der man „Überlegen“ ist, sonst die stärkste mit einem Hinweis), „Maximum“ (füllt mit höchster Stufe zuerst) und „Leeren“ (E-115). Dann ein Schieberegler je Typ und Stufe, Anzeige von Einheiten und Marschgröße, Kampfkraft beider Seiten, Traglast und Laufzeit. Bei Zombies kommen Einschätzung, Verluste und die Belohnung für den ersten Sieg dazu. Bei Spielern steht dort die Kampfkraft aus dem letzten eigenen Aufklärungsbericht mit seinem Alter oder ein Fragezeichen.
+**Marsch-Dialog:** Auswahl eines freien Helden mit Stichwort, wofür er gut ist, darunter die genauen Boni des gewählten. Direkt unter den Helden stehen fest, ohne Scrollen, die Knöpfe „Empfehlung“ (auf freien Feldern: so wenige Einheiten, wie alles tragen, was dort liegt, die schwächsten zuerst (E-166); gegen Zombies, Nester und Außenposten der Zombies: die kleinste Armee, mit der man „Überlegen“ ist, sonst die stärkste mit einem Hinweis), „Maximum“ (füllt mit höchster Stufe zuerst) und „Leeren“ (E-115). Dann ein Schieberegler je Typ und Stufe, Anzeige von Einheiten und Marschgröße, Kampfkraft beider Seiten, Traglast und Laufzeit. Bei Zombies kommen Einschätzung, Verluste und die Belohnung für den ersten Sieg dazu. Bei Spielern steht dort die Kampfkraft aus dem letzten eigenen Aufklärungsbericht mit seinem Alter oder ein Fragezeichen.
 
 **Zombie-Säuberung**
 
@@ -1007,7 +1012,8 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Jede Befehlsantwort enthält den neuen `PlayerState`. Das WebSocket-Ereignis `state_changed` löst `GET /api/state` aus.
 - Countdowns nutzen den Versatz zwischen Serverzeit (Header `X-Server-Time`, bei jeder Antwort) und lokaler Uhr. Erreicht ein Timer 0, lädt der Client den Zustand neu.
 - Die Balance-Daten lädt der Client nach dem Login (`GET /api/balance` mit ETag). Für Kosten- und Zeitanzeigen nutzt er dieselben Formeln wie der Server.
-- Das Sitzungs-Token liegt in den LibGDX-Preferences `ruinborn`, ebenso die Anzeige-Einstellungen (Licht, Stufen am Gebäude, Akku sparen, Blut und Tote).
+- **Benachrichtigung bei Heimkehr** (nur Android, E-172): In den Einstellungen einschaltbar, am Anfang aus. Beim Verlassen der App stellt sie für jeden eigenen Marsch und Späher einen genauen Wecker des Systems auf die Zeit, zu der er zu Hause ist, beim Öffnen löscht sie alle. So stimmt die Meldung auch nach jedem Rückruf, und solange die App offen ist, kommt keine. Die Zeit rechnet sie mit denselben Formeln wie der Server aus: Hinweg, Sammeln, Rückweg. Wer im Abstand von höchstens 60 Sekunden heimkommt, teilt sich eine Meldung. Besatzungen, Verstärkungen und Sammelangriffe zählen erst auf dem Rückweg. Was bei geschlossener App passiert, weiß das Handy nicht, zum Beispiel einen verlorenen Kampf um ein Feld. Nach einem Neustart des Handys gibt es bis zum nächsten Öffnen keine Meldung. Fehlt eine der Berechtigungen, ist der Schalter aus.
+- Das Sitzungs-Token liegt in den LibGDX-Preferences `ruinborn`, ebenso die Anzeige-Einstellungen (Licht, Stufen am Gebäude, Akku sparen, Blut und Tote, Benachrichtigung bei Heimkehr).
 - Logging über Klogger mit `logToCustom { level, tag, msg -> Gdx.app.log(tag, msg) }`. So landet alles in Logcat bzw. auf der Konsole.
 
 **Fehlerbehandlung**
@@ -1190,7 +1196,7 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 41 Tabellen. Verschachtelte Wer
 | `account` | id, username (unique, nocase), pw\_hash (Format v1$salt$hash), role, created\_at, last\_login\_at, banned\_until, ban\_reason, muted\_until, invite\_code | Konten; `invite_code` ist der Code, mit dem das Konto entstanden ist |
 | `invite_code` | code (PK), note, max\_uses, uses, expires\_at, revoked, created\_at, created\_by | in der App erstellte Einladungscodes; ohne `max_uses` oder `expires_at` ohne Grenze |
 | `session` | token\_hash (PK), account\_id, created\_at, expires\_at | Sitzungen |
-| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until, last\_attack\_at, hq\_gift\_seen, emergency\_recall\_at, help\_badges | Spielstand je Spieler; `last_attack_at` für die Umzugssperre, `hq_gift_seen` für das Geschenkfenster, `emergency_recall_at` für den Notfall-Rückruf |
+| `player` | id (= account.id), food, wood, steel, res\_at, protection\_until, shield\_until, last\_active\_at, max\_zombie\_level, zombies\_defeated, troops\_trained, skin, frame, alliance\_block\_until, last\_attack\_at, hq\_gift\_seen, emergency\_recall\_at, blitz\_at, help\_badges | Spielstand je Spieler; `last_attack_at` für die Umzugssperre, `hq_gift_seen` für das Geschenkfenster, `emergency_recall_at` für den Notfall-Rückruf |
 | `building` | player\_id, plot, type, level; PK (player\_id, plot) | Gebäude |
 | `timer` | id, player\_id, kind (BUILD, RESEARCH, TRAIN, HEAL), target, payload, cost, started\_at, ends\_at, total\_ms, help\_max, help\_count | laufende Aufträge |
 | `timer_help` | timer\_id, helper\_id; PK beide | geleistete Hilfen |
@@ -1282,7 +1288,7 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `POST /api/items/use` | `{item, count, heroId?, x?, y?}` |
 | `POST /api/items/open-chests` | `{resource?}`, öffnet alle Vorratskisten dieser Ressource, ohne Angabe die aller Ressourcen |
 | `GET /api/map` | alle Kartenobjekte und sichtbaren Märsche |
-| `POST /api/marches` | `{kind, heroId?, troops, x, y}` |
+| `POST /api/marches` | `{kind, heroId?, troops, x, y, blitz?}` |
 | `POST /api/marches/{id}/recall` | Rückruf |
 | `POST /api/marches/emergency-recall` | Notfall-Rückruf aller Angriffs- und Sammelmärsche |
 | `POST /api/marches/{id}/send-home` | Gastgeber schickt Verstärkung heim |
@@ -1889,3 +1895,16 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 13, 14, 15, 17 | Das Handy spielt, der Server rechnet nach (E-151). Drei neue Tabellen, zwei neue Aufrufe, Testspieler. Den Zufall gibt er in Abschnitten heraus, damit niemand vorausrechnen kann (E-158). |
 | 12 | Neue untere Leiste: Basis oder Karte, Allianz, Säuberung, Nachrichten, Mehr. Helden stehen unter „Mehr“, Chat und Berichte teilen sich ein Fenster (E-159). |
 | 8, 12, 13, 14, 15 | Zombieangriff: einmal in der Woche eine Horde vor dem eigenen Tor, die man in der Zombie-Säuberung aufhält. Geschafft bringt ein Geschenk, sonst wird ein Fünftel der Einheiten verwundet (E-160 bis E-162). |
+
+**Änderungen vom 31.12.2026: Rückmeldungen nach dem Spielen** (E-163 bis E-173)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 5, 7 | Märsche brauchen nur noch halb so lang, der Rückweg noch einmal die Hälfte (E-163). Späher sind immer doppelt so schnell wie Fahrzeuge (E-164). |
+| 6 | Zombiegruppen bringen 20 % weniger Beute, weil man in derselben Zeit viel mehr davon schafft. Die Kisten vom Boss sind weiter so viel wert wie 10 Gruppen, also auch 20 % weniger (E-173). |
+| 7, 12, 14, 15 | Blitzangriff ab HQ 15: alle 72 Stunden in 3 Sekunden am Ziel (E-165). |
+| 9, 12 | Neue Geschichten für die besonderen Orte (E-167). „Empfehlung“ auch beim Sammeln (E-166). Keine Rückfrage mehr vor Angriffen auf Spieler, nur wenn der eigene Schutz endet (E-168). |
+| 12 | Schlankere Leisten: Macht neben den Vorräten, die Karte ohne Schutz, Ziel und Umzug, Belohnungen als Geschenk rechts unten, „Post“ statt „Nachrichten“ (E-169). |
+| 12 | Neue Spielhilfe mit Artikeln, Kategorien, Suche und „?“ in den Fenstern, dafür weniger Erklärungen dort (E-170). |
+| 12 | Hellere Nacht, Scheinwerfer, Rücklichter und kleine Lampen (E-171). |
+| 1, 12, 16 | Benachrichtigung bei Heimkehr, ohne Push-Dienst und ohne Änderung am Server (E-172). |

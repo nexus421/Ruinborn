@@ -514,7 +514,8 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     fun prepare(batch: Batch, cam: OrthographicCamera, look: BaseLook) {
         val st = stage ?: return
         val worn = fortress(look.skin)
-        light.prepare(batch, cam, look.night, DAY, NIGHT) {
+        lit = jeeps(st, look)
+        light.prepare(batch, cam, look.night, DAY, LightMap.NIGHT) {
             if (worn != null) {
                 if (worn.look.lamp > 0) worn.towers.forEach { t -> light.spot(batch, Glow.LAMP, Iso.screenX(t.x, t.y), Iso.screenY(t.x, t.y) + worn.look.lamp * LIGHT_ON_GROUND, TOWER_LIGHT) }
                 // Behind the windows of the gate somebody is always awake.
@@ -545,20 +546,24 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         }
     }
 
-    /** Lights that move: the searchlights of the guards and the headlights of the jeep. */
+    /** The jeeps that are on their way in this moment: those of the base, and scouts who leave or come home. */
+    private fun jeeps(st: Stage, look: BaseLook): List<Lit> {
+        if (look.lively.not() || look.night <= 0f) return emptyList()
+        val own = st.people.filter { it.unit == UnitSprite.JEEP && it.stands.not() && (crowd.isEmpty() || it.goesOut.not()) }.onEach { it.update(look.time) }
+            .filter { it.walker.visible && it.walker.moving }.map { Lamps.jeep(it.walker.x, it.walker.y, it.walker.yaw) }
+        val out = if (look.horde.isEmpty()) convoy.marchers(look.marches, look.now).filter { it.unit == UnitSprite.JEEP && it.fade > 0.5f }.map { Lamps.jeep(it.x, it.y, it.yaw) } else emptyList()
+        return own + out
+    }
+
+    private var lit: List<Lit> = emptyList()
+
+    /** Lights that move: the searchlights of the guards and the headlights of the jeeps. */
     private fun Batch.moving(look: BaseLook, st: Stage, worn: Fortress?) {
         surroundings(st, worn).guards.forEachIndexed { i, g ->
             val (x, y) = g.watched(look.time)
             if (g.searches) light.spot(this, Glow.LAMP, Iso.screenX(x, y), Iso.screenY(x, y), SPOT + 4f * sin(look.time + i))
         }
-        st.people.filter { it.unit == UnitSprite.JEEP && it.stands.not() && it.walker.visible }.forEach { j ->
-            val yaw = j.walker.yaw
-            for ((far, radius) in listOf(0.75f to 70f, 1.5f to 120f)) {
-                val x = j.walker.x + Yaw.x(yaw) * far
-                val y = j.walker.y + Yaw.y(yaw) * far
-                light.spot(this, Glow.LAMP, Iso.screenX(x, y), Iso.screenY(x, y), radius)
-            }
-        }
+        lit.forEach { light.lamps(this, it.light) }
     }
 
     private fun surroundings(st: Stage, worn: Fortress?): Surroundings = worn?.apply { with(st) }?.outside ?: st.outside
@@ -568,6 +573,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         val c = content ?: return
         val worn = fortress(look.skin)
         ground(batch, cam, st)
+        light.shine(batch, lit.mapNotNull { it.shine })
         look.selected?.let { sel -> c.spots.firstOrNull { it.plot == sel }?.let { mark(batch, it.place, SELECTED) } }
         c.spots.forEach { s -> if (s.level == 0 && s.timer == null && s.lockedUntilHq == 0) mark(batch, s.place, EMPTY) }
 
@@ -937,7 +943,6 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         const val LAMP_SIZE = 0.09f
 
         private val DAY = Color(0.925f, 0.91f, 0.87f, 1f)
-        private val NIGHT = Color(0.29f, 0.33f, 0.48f, 1f)
         private val SELECTED = Color(0.95f, 0.72f, 0.30f, 0.30f)
         private val EMPTY = Color(0.95f, 0.85f, 0.60f, 0.10f)
         private val MUTED = Color(0.80f, 0.80f, 0.78f, 1f)

@@ -132,8 +132,8 @@ class SystemTest {
         val dir = Files.createTempDirectory("mig").toFile()
         try {
             val db = Db(File(dir, "m.db").path)
-            assertEquals(7, Migrations.migrate(db))
-            assertEquals(7, Migrations.migrate(db))
+            assertEquals(8, Migrations.migrate(db))
+            assertEquals(8, Migrations.migrate(db))
             val tables = db.newConnection().use { c ->
                 c.createStatement().executeQuery("SELECT count(*) FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'").use { it.next(); it.getInt(1) }
             }
@@ -160,7 +160,7 @@ class SystemTest {
             assertTrue("ruinborn-2026-10-03.db" !in after)
             // The backup is a complete database
             val copy = Db(File(w.config.backupDir, files.last()).path)
-            assertEquals(7, copy.newConnection().use { Migrations.currentVersion(it) })
+            assertEquals(8, copy.newConnection().use { Migrations.currentVersion(it) })
         }
     }
 

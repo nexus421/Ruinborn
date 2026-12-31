@@ -48,7 +48,7 @@ class UpdateTest {
                 listOf(
                     "DROP TABLE invite_code", "ALTER TABLE account DROP COLUMN invite_code", "ALTER TABLE player DROP COLUMN last_attack_at",
                     "ALTER TABLE player DROP COLUMN hq_gift_seen", "ALTER TABLE player DROP COLUMN emergency_recall_at",
-                    "ALTER TABLE player DROP COLUMN help_badges", "DROP TABLE boss", "DROP TABLE boss_trophy", "DROP TABLE player_stat", "DROP TABLE alliance_stat",
+                    "ALTER TABLE player DROP COLUMN help_badges", "ALTER TABLE player DROP COLUMN blitz_at", "DROP TABLE boss", "DROP TABLE boss_trophy", "DROP TABLE player_stat", "DROP TABLE alliance_stat",
                     "DROP TABLE siege_player", "DROP TABLE siege_run", "DROP TABLE siege_alarm", "UPDATE schema_version SET version = 1",
                 ).forEach { sql -> c.createStatement().use { it.execute(sql) } }
             }
@@ -57,7 +57,7 @@ class UpdateTest {
             old.tables().forEach { assertEquals(old.columns(it), db.columns(it), it) }
 
             w.restart()
-            assertEquals(listOf("7"), db.lines("SELECT version FROM schema_version"))
+            assertEquals(listOf("8"), db.lines("SELECT version FROM schema_version"))
             assertEquals(listOf("7", "1"), db.lines("SELECT hq_gift_seen FROM player ORDER BY id"), "Geschenke beginnen mit der nächsten Stufe")
             // The levels were set directly, without their gifts.
             assertEquals(before.map { it.copy(newHqGifts = emptyList()) }, listOf(anna, bert).map { w.state(it) })
@@ -75,8 +75,8 @@ class UpdateTest {
         val dir = Files.createTempDirectory("ruinborn-schema").toFile()
         val (updated, fresh) = listOf("updated", "fresh").map { Db(File(dir, "$it.db").path) }
         assertEquals(1, Migrations.migrate(updated, upTo = 1))
-        assertEquals(7, Migrations.migrate(updated))
-        assertEquals(7, Migrations.migrate(fresh))
+        assertEquals(8, Migrations.migrate(updated))
+        assertEquals(8, Migrations.migrate(fresh))
         assertEquals(fresh.tables(), updated.tables())
         fresh.tables().forEach { assertEquals(fresh.columns(it), updated.columns(it), it) }
         dir.deleteRecursively()

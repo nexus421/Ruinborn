@@ -81,7 +81,7 @@ class LeavingTest {
         assertEquals(40 to 40, march(guest).let { it.fromX to it.fromY })
         assertEquals(40 to 50, march(late).let { it.fromX to it.fromY })
         assertEquals(50 to 40, march(later).let { it.fromX to it.fromY })
-        listOf(late, later).forEach { p -> assertEquals(w.clock.now() - T0, march(p).arriveAt - w.clock.now(), "Rückweg so lang wie der Hinweg") }
+        listOf(late, later).forEach { p -> assertEquals((w.clock.now() - T0) / 2, march(p).arriveAt - w.clock.now(), "Rückweg halb so lang wie der Hinweg") }
         allHome(guest, late, later)
     }
 
@@ -107,7 +107,7 @@ class LeavingTest {
         w.run { deleteAccount(leader, "Test") }
         val back = march(member)
         assertEquals(MarchState.RETURNING to (50 to 40), back.state to (back.fromX to back.fromY))
-        assertEquals(half, back.arriveAt - w.clock.now())
+        assertEquals(half / 2, back.arriveAt - w.clock.now())
         allHome(member)
         assertEquals(1, w.exec { ok(listOf(mapObjectAt(x, y)!!)) }.size, "das Nest steht noch")
     }
@@ -125,7 +125,7 @@ class LeavingTest {
         w.exec { leaveAlliance(member) }
         val back = march(member)
         assertEquals(MarchState.RETURNING to (40 to 44), back.state to (back.fromX to back.fromY))
-        assertEquals(half, back.arriveAt - w.clock.now())
+        assertEquals(half / 2, back.arriveAt - w.clock.now())
         assertEquals(listOf(leader), w.exec { ok(alliRallies(leader)) }.single().participants.map { it.playerId })
         allHome(member)
     }

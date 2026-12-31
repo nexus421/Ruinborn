@@ -33,7 +33,7 @@ class NavigationTest {
         start()
         listOf("Karte" to {}, "Basis" to { TestApp.showMap() }).forEach { (first, go) ->
             go()
-            assertTrue(shown().containsAll(listOf(first, "Allianz", "Nachrichten", "Mehr")), "${shown()}")
+            assertTrue(shown().containsAll(listOf(first, "Allianz", "Post", "Mehr")), "${shown()}")
             assertEquals(emptyList(), listOf("Helden", "Chat", "Berichte").filter { it in shown() })
         }
     }
@@ -41,7 +41,7 @@ class NavigationTest {
     @Test
     fun oneTapSwitchesBetweenChatAndReports() {
         start()
-        TestApp.tap("Nachrichten")
+        TestApp.tap("Post")
         assertIs<ChatDialog>(TestApp.dialog)
         TestApp.tap("Berichte (999)")
         assertIs<ReportsDialog>(TestApp.dialog)
@@ -56,14 +56,14 @@ class NavigationTest {
     @Test
     fun whatWasOpenLastOpensFirst() {
         start()
-        TestApp.tap("Nachrichten")
+        TestApp.tap("Post")
         TestApp.tap("Berichte (999)")
         TestApp.dialog!!.close()
-        TestApp.tap("Nachrichten")
+        TestApp.tap("Post")
         assertIs<ReportsDialog>(TestApp.dialog)
         TestApp.dialog!!.close()
         TestApp.showMap()
-        TestApp.tap("Nachrichten")
+        TestApp.tap("Post")
         assertIs<ReportsDialog>(TestApp.dialog, "auf der Karte genauso")
         val saved = HashMap<String, String?>()
         val store = object : bayern.kickner.ruinborn.client.KeyValueStore {
@@ -79,12 +79,12 @@ class NavigationTest {
     @Test
     fun theNumberOfNewReportsIsOnTheButtonAndOnTheSwitch() {
         start { it.copy(unreadReports = 3, openGifts = 0, openAllianceHelps = 0, openChatReports = 0) }
-        assertEquals("3", TestApp.stage.root.texts().first { it.shown() == "Nachrichten" }.let { l -> generateSequence(l.parent) { it.parent }.first { g -> g.texts().count() > 1 }.texts().map { it.shown() }.first { it != "Nachrichten" } })
-        TestApp.tap("Nachrichten")
+        assertEquals("3", TestApp.stage.root.texts().first { it.shown() == "Post" }.let { l -> generateSequence(l.parent) { it.parent }.first { g -> g.texts().count() > 1 }.texts().map { it.shown() }.first { it != "Post" } })
+        TestApp.tap("Post")
         assertTrue("Berichte (3)" in inTheDialog())
         TestApp.dialog!!.close()
         start { it.copy(unreadReports = 0) }
-        TestApp.tap("Nachrichten")
+        TestApp.tap("Post")
         assertTrue("Berichte" in inTheDialog(), "ohne neue steht keine Zahl da: ${inTheDialog()}")
     }
 

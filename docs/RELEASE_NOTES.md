@@ -29,7 +29,24 @@ not work with an older server.
 **A new bar at the bottom**
 
 - The minigame has its own button "Säuberung". The heroes are under "Mehr" now.
-- Chat and reports share the button "Nachrichten". What you looked at last opens first, one tap switches.
+- Chat and reports share the button "Post". What you looked at last opens first, one tap switches.
+
+**Shorter ways**
+
+- Marches take half as long as before, and the way home half of that again. Scouts are always twice as fast as vehicles.
+- Zombie groups and the boss bring 20 % less, since you can beat many more groups in the same time.
+- "Blitzangriff": from HQ 15 on your troops can be at their target within three seconds, once every 72 hours. Against players and the boss.
+- "Empfehlung" now also helps with gathering and sends only as many as the field needs.
+
+**A calmer screen**
+
+- Your power stands beside your resources. The map shows nothing else any more, rewards wait in a gift at the lower right.
+- Windows explain less. The new help has a search, and a "?" opens the right page.
+- No question any more before you attack somebody, only if it would end your own protection.
+
+**Your phone tells you when troops are back**
+
+- Android only, off at first, in the settings. It works without any push service. What happens while the app is closed it cannot know.
 
 **Pictures**
 
@@ -42,6 +59,7 @@ not work with an older server.
 
 - Fights are shown: both sides fight, the losers fall and lie there for a while. Whoever does not want to see that turns off "Blut und Tote" in the
   settings.
+- Nights are brighter. Jeeps have headlights, marches a torch, and the special places tell new stories.
 - The gate of your base is closed and opens for your people and your marches. Guards on the towers shoot stray zombies, at night with searchlights.
 - Builders hammer at scaffolds, shooters practise on their targets while you train some, soldiers sit in the jeeps, chimneys smoke and flags wave.
 - Whoever gathers for you has the right tool: a hoe on the acre, an axe for the wood, a hammer for the scrap. Steel fields are scrapyards now, and on the richest ones stands a real crane.

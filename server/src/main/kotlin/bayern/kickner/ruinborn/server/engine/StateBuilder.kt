@@ -147,6 +147,7 @@ fun Ctx.playerState(pid: Long): PlayerState {
         relocationLockedUntil = rules.relocationLockedUntil(p.lastAttackAt),
         newHqGifts = (p.hqGiftSeen + 1..hq).toList(),
         emergencyRecallAt = if (hq >= balance.marches.emergencyRecall.unlockHq) rules.emergencyRecallReadyAt(p.emergencyRecallAt) else null,
+        blitzAt = if (hq >= balance.marches.blitz.unlockHq) rules.blitzReadyAt(p.blitzAt) else null,
         openChatReports = if (acc.role == Role.ADMIN) openChatReports().size else 0,
         siege = siegeDto(pid),
     )

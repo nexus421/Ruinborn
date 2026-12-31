@@ -393,7 +393,10 @@ data class RelocationBalance(
 data class MarchesBalance(
     val maxScouts: Int,
     val minUnits: Int,
+    /** How long the way back takes, as a share of the way there (E-163). */
+    val returnTime: Double,
     val emergencyRecall: EmergencyRecallBalance,
+    val blitz: BlitzBalance,
 )
 
 /** Brings attack and gathering marches home at once (E-98). Real time, the game speed does not matter. */
@@ -403,6 +406,15 @@ data class EmergencyRecallBalance(
     val cooldownHours: Double,
     /** How long the way home takes at most. */
     val returnSec: Double,
+)
+
+/** The lightning attack (E-165). Real time, the game speed does not matter. */
+@Serializable
+data class BlitzBalance(
+    val unlockHq: Int,
+    val cooldownHours: Double,
+    /** How long the way there takes at most. */
+    val arriveSec: Double,
 )
 
 @Serializable
@@ -433,6 +445,7 @@ data class RatingBalance(
 @Serializable
 data class ScoutingBalance(
     val foodCost: Long,
+    /** Always half of what a vehicle needs (E-164). [BalanceCodec] sees to that, the field is here for apps that read it. */
     val secPerTile: Double,
 )
 

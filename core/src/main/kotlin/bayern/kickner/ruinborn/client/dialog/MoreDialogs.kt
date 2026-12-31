@@ -114,101 +114,6 @@ class MoreDialog(game: RuinbornGame) : GameDialog(game, tr("nav.more")) {
     }
 }
 
-// ---------------------------------------------------------------- Guide
-
-/** How the game works. Numbers and levels come from the balance values of the server (E-69). */
-class GuideDialog(game: RuinbornGame, private var tab: String = "basics") : GameDialog(game, tr("guide.title")) {
-    override fun build() {
-        val p = state.player ?: return
-        val rules = state.rules ?: return
-        content.add(ui.segments(listOf("basics" to tr("guide.basics"), "levels" to tr("guide.levels"), "fight" to tr("guide.fight")), tab) { tab = it; refresh() }).row()
-        when (tab) {
-            "basics" -> BASICS.forEach { (icon, key) -> content.add(ui.entry(ui.icon(icon), tr("guide.$key"), tr("guide.$key.text"), textStyle = "small")).row() }
-            "levels" -> levels(p, rules)
-            else -> fight(rules)
-        }
-    }
-
-    private fun levels(p: PlayerState, rules: Rules) {
-        val hq = p.hq()
-        val milestones = rules.balance.hqGifts.milestones.keys
-        val list = Table()
-        var here = false
-        fun row(level: Int, title: String, text: String?, icon: IconSprite, state: String) {
-            val number = Table().apply {
-                background = when (state) {
-                    "here" -> ui.theme.buttonUp
-                    "done" -> ui.theme.done
-                    "special" -> ui.theme.gold
-                    else -> ui.theme.pill
-                }
-                add(ui.label(level.toString(), "bold", align = Align.center).apply { if (state == "here" || state == "special") color = Palette.onAccent })
-            }
-            list.add(number).width(92f).height(62f).padRight(18f).padTop(8f).padBottom(8f)
-            val col = Table()
-            col.add(ui.label(title, "bold", wrap = true)).growX().row()
-            if (text != null) col.add(ui.label(text, "muted", wrap = true)).growX()
-            list.add(col).growX()
-            list.add(ui.icon(icon, 52f)).size(52f).padLeft(12f).row()
-        }
-        for (level in 2..rules.building(BuildingType.HQ).maxLevel) {
-            if (here.not() && level > hq) {
-                here = true
-                row(hq, tr("guide.here"), tr("guide.here.text", hq), IconSprite.BASE, "here")
-            }
-            val unlocks = rules.unlocksAt(level)
-            val text = unlocks.drop(1).joinToString(", ") { it.title() }.ifEmpty { null }
-            val first = unlocks.firstOrNull()
-            if (first != null) row(level, first.title(), text ?: first.shortText(), first.icon(), if (level <= hq) "done" else if (first is Unlock.Stage) "special" else "")
-            else if (level in milestones && level > hq) row(level, tr("guide.gift"), null, IconSprite.GIFT, "")
-        }
-        if (here.not()) row(hq, tr("guide.here"), tr("guide.max"), IconSprite.TROPHY, "here")
-        content.add(list).row()
-        hint(tr("guide.everyLevel"))
-    }
-
-    /** Descriptions of buildings are too long for the list. */
-    private fun Unlock.shortText(): String? = if (this is Unlock.Building) null else text()
-
-    private fun fight(rules: Rules) {
-        val combat = rules.balance.combat
-        fun text(key: String, vararg args: Any) {
-            content.add(ui.entry(null, tr("guide.$key"), tr("guide.$key.text", *args), textStyle = "small")).row()
-        }
-        text("counter", Fmt.percent(combat.counterMultiplier - 1))
-        val circle = Table()
-        UnitType.entries.forEach { u ->
-            val line = Table()
-            line.background = ui.theme.card
-            line.pad(10f, 18f, 12f, 18f)
-            line.add(ui.label(u.label(), "bold").apply { color = u.color() }).growX().uniformX()
-            line.add(ui.label(tr("guide.beats"), "muted")).padLeft(10f).padRight(10f)
-            line.add(ui.label(rules.counterOf(u).first.label(), "bold", align = Align.right).apply { color = rules.counterOf(u).first.color() }).growX().uniformX()
-            circle.add(line).growX().padBottom(8f).row()
-        }
-        content.add(circle).row()
-        text("luck", Fmt.percent(combat.luck))
-        text("mass")
-        text("power")
-        text("scout")
-        text("wounded")
-        rules.balance.siege.alarm.let { text("alarm", it.fromHq, it.hours.toInt()) }
-        content.add(ui.label(tr("guide.units"), "accent")).padTop(10f).row()
-        UnitType.entries.forEach { u ->
-            content.add(ui.label(u.label(), "bold").apply { color = u.color() }).row()
-            content.add(unitBars(rules, u, 1)).row()
-        }
-        text("load")
-    }
-
-    private companion object {
-        val BASICS = listOf(
-            IconSprite.BASE to "build", IconSprite.FOOD to "resources", IconSprite.TROOPS to "troops", IconSprite.SWORD to "zombies", IconSprite.CRATE to "gather",
-            IconSprite.HERO_RHEA to "heroes", IconSprite.ALLIANCE to "alliance", IconSprite.SHIELD to "shield", IconSprite.RELOCATE to "relocate", IconSprite.STAR to "outposts", IconSprite.SKULL to "boss", IconSprite.SCOUT to "siege",
-        )
-    }
-}
-
 // ---------------------------------------------------------------- Gifts of the headquarters
 
 /** Shown once after the headquarters reached a new level (E-67). The gifts are already in the inventory. */
@@ -280,6 +185,17 @@ class SettingsDialog(game: RuinbornGame) : GameDialog(game, tr("settings.title")
         choice(tr("settings.badges"), tr("settings.badges.text"), LevelBadges.entries.map { it to tr("settings.badges.${it.name}") }, s.badges) { s.badges = it }
         choice(tr("settings.saver"), tr("settings.saver.text"), listOf(false to tr("common.off"), true to tr("common.on")), s.saver) { s.saver = it }
         choice(tr("settings.dead"), tr("settings.dead.text"), listOf(false to tr("common.off"), true to tr("common.on")), s.dead) { s.dead = it }
+
+        game.homeMessages?.let { phone ->
+            choice(tr("settings.home"), tr("settings.home.text"), listOf(false to tr("common.off"), true to tr("common.on")), s.homeMessages && phone.allowed) { on ->
+                s.homeMessages = on && phone.allowed
+                if (on && phone.allowed.not()) phone.ask { allowed ->
+                    s.homeMessages = allowed
+                    if (allowed.not()) game.client.onToast(tr("settings.home.refused"))
+                    refresh()
+                }
+            }
+        }
 
         section(tr("settings.password"))
         val old = ui.field(tr("settings.oldPassword"), password = true)

@@ -415,7 +415,8 @@
    "heroId": "HeroId? =",
    "troops": "List<TroopCount> =",
    "x": "Int",
-   "y": "Int"
+   "y": "Int",
+   "blitz": "Boolean ="
   },
   "OkResponse": {
    "ok": "Boolean ="
@@ -510,6 +511,7 @@
    "newHqGifts": "List<Int> =",
    "openChatReports": "Int =",
    "emergencyRecallAt": "Long? =",
+   "blitzAt": "Long? =",
    "siege": "SiegeDto? ="
   },
   "Pos": {
@@ -953,6 +955,11 @@
    "outposts": "balance.OutpostsBalance",
    "siege": "balance.SiegeBalance"
   },
+  "balance.BlitzBalance": {
+   "unlockHq": "Int",
+   "cooldownHours": "Double",
+   "arriveSec": "Double"
+  },
   "balance.BossBalance": {
    "daysPerWeek": "Int",
    "fromHour": "Int",
@@ -1140,7 +1147,9 @@
   "balance.MarchesBalance": {
    "maxScouts": "Int",
    "minUnits": "Int",
-   "emergencyRecall": "balance.EmergencyRecallBalance"
+   "returnTime": "Double",
+   "emergencyRecall": "balance.EmergencyRecallBalance",
+   "blitz": "balance.BlitzBalance"
   },
   "balance.MonsterLateBalance": {
    "from": "Int",
@@ -2191,16 +2200,24 @@
       "count": 1
      },
      {
+      "item": "RES_FOOD_10",
+      "count": 2
+     },
+     {
       "item": "RES_FOOD_100",
-      "count": 4
+      "count": 3
+     },
+     {
+      "item": "RES_WOOD_10",
+      "count": 2
      },
      {
       "item": "RES_WOOD_100",
-      "count": 4
+      "count": 3
      },
      {
       "item": "RES_STEEL_10",
-      "count": 6
+      "count": 2
      },
      {
       "item": "RES_STEEL_100",
@@ -2226,7 +2243,7 @@
       "toX": 32,
       "toY": 43,
       "departAt": 1790863200000,
-      "arriveAt": 1790863244000,
+      "arriveAt": 1790863222000,
       "troopCount": 50,
       "heroId": "VIKTOR",
       "playerName": "anna",
@@ -2243,9 +2260,9 @@
        "wood": 0,
        "steel": 0
       },
-      "gatherEndAt": 1790864156600,
+      "gatherEndAt": 1790864134600,
       "gatherRatePerHour": 4000.0,
-      "gatherStartAt": 1790863244000,
+      "gatherStartAt": 1790863222000,
       "load": 1014
      },
      {
@@ -2597,7 +2614,7 @@
     "gameSpeed": 1.0,
     "allianceBonuses": {},
     "trophyBonuses": {},
-    "relocationLockedUntil": 1790852796000,
+    "relocationLockedUntil": 1790852748000,
     "newHqGifts": [
      2,
      3,
@@ -2782,7 +2799,7 @@
       "toX": 32,
       "toY": 43,
       "departAt": 1790863200000,
-      "arriveAt": 1790863244000,
+      "arriveAt": 1790863222000,
       "troopCount": 50,
       "heroId": "VIKTOR",
       "playerName": "anna",
@@ -2801,9 +2818,9 @@
        "wood": 0,
        "steel": 0
       },
-      "gatherEndAt": 1790864156600,
+      "gatherEndAt": 1790864134600,
       "gatherRatePerHour": 4000.0,
-      "gatherStartAt": 1790863244000,
+      "gatherStartAt": 1790863222000,
       "load": 1014
      }
     ]
@@ -2814,12 +2831,12 @@
    "content": {
     "id": 5,
     "kind": "BATTLE",
-    "createdAt": 1790852496000,
+    "createdAt": 1790852448000,
     "read": true,
     "title": "Niederlage gegen carl",
     "payload": {
      "type": "battle",
-     "at": 1790852496000,
+     "at": 1790852448000,
      "x": 38,
      "y": 40,
      "marchKind": "ATTACK",
@@ -2905,12 +2922,12 @@
    "content": {
     "id": 4,
     "kind": "GATHER",
-    "createdAt": 1790849318000,
+    "createdAt": 1790849276000,
     "read": true,
     "title": "Sammeln: 500 heimgebracht",
     "payload": {
      "type": "gather",
-     "at": 1790849318000,
+     "at": 1790849276000,
      "x": 32,
      "y": 42,
      "resource": "WOOD",
@@ -2921,65 +2938,14 @@
   {
    "type": "ReportDto",
    "content": {
-    "id": 2,
-    "kind": "SCOUT",
-    "createdAt": 1790848832000,
-    "read": true,
-    "title": "Aufklärung: carl",
-    "payload": {
-     "type": "scout",
-     "at": 1790848832000,
-     "targetId": 3,
-     "targetName": "carl",
-     "x": 38,
-     "y": 40,
-     "resources": [
-      {
-       "resource": "FOOD",
-       "amount": 52000,
-       "plunderable": 40479
-      },
-      {
-       "resource": "WOOD",
-       "amount": 52000,
-       "plunderable": 40479
-      },
-      {
-       "resource": "STEEL",
-       "amount": 51000,
-       "plunderable": 39479
-      }
-     ],
-     "troopsHome": [
-      {
-       "type": "INFANTRY",
-       "tier": 1,
-       "count": 200
-      },
-      {
-       "type": "INFANTRY",
-       "tier": 3,
-       "count": 1000
-      }
-     ],
-     "wallLevel": 10,
-     "reinforcementsTotal": 0,
-     "defenseHero": "RHEA",
-     "defenseHeroLevel": 1
-    }
-   }
-  },
-  {
-   "type": "ReportDto",
-   "content": {
-    "id": 1,
+    "id": 3,
     "kind": "BATTLE",
-    "createdAt": 1790848827000,
+    "createdAt": 1790848814000,
     "read": true,
     "title": "Sieg gegen Zombies Stufe 1",
     "payload": {
      "type": "battle",
-     "at": 1790848827000,
+     "at": 1790848814000,
      "x": 32,
      "y": 41,
      "marchKind": "ATTACK",
@@ -3036,9 +3002,9 @@
      },
      "drops": [],
      "rewards": {
-      "food": 400,
-      "wood": 400,
-      "steel": 160
+      "food": 320,
+      "wood": 320,
+      "steel": 120
      },
      "againstGatherer": false,
      "lucky": false,
@@ -3054,6 +3020,57 @@
        "count": 1
       }
      ]
+    }
+   }
+  },
+  {
+   "type": "ReportDto",
+   "content": {
+    "id": 1,
+    "kind": "SCOUT",
+    "createdAt": 1790848812000,
+    "read": true,
+    "title": "Aufklärung: carl",
+    "payload": {
+     "type": "scout",
+     "at": 1790848812000,
+     "targetId": 3,
+     "targetName": "carl",
+     "x": 38,
+     "y": 40,
+     "resources": [
+      {
+       "resource": "FOOD",
+       "amount": 52000,
+       "plunderable": 40479
+      },
+      {
+       "resource": "WOOD",
+       "amount": 52000,
+       "plunderable": 40479
+      },
+      {
+       "resource": "STEEL",
+       "amount": 51000,
+       "plunderable": 39479
+      }
+     ],
+     "troopsHome": [
+      {
+       "type": "INFANTRY",
+       "tier": 1,
+       "count": 200
+      },
+      {
+       "type": "INFANTRY",
+       "tier": 3,
+       "count": 1000
+      }
+     ],
+     "wallLevel": 10,
+     "reinforcementsTotal": 0,
+     "defenseHero": "RHEA",
+     "defenseHeroLevel": 1
     }
    }
   },

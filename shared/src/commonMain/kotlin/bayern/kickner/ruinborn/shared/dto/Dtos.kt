@@ -24,6 +24,8 @@ import bayern.kickner.ruinborn.shared.model.Tech
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
+import kotlinx.serialization.EncodeDefault
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.Serializable
 
 // All DTOs: new fields always get a default value (concept section 15, versioning).
@@ -233,6 +235,8 @@ data class PlayerState(
     val openChatReports: Int = 0,
     /** The emergency recall is ready from this time on, `null` before its HQ level (E-98). Older servers do not send it. */
     val emergencyRecallAt: Long? = null,
+    /** The lightning attack is ready from this time on, `null` before its HQ level (E-165). Older servers do not send it. */
+    val blitzAt: Long? = null,
     /** Record and finds of the minigame. Older servers do not send it, then the app hides the minigame. */
     val siege: SiegeDto? = null,
 )
@@ -352,8 +356,14 @@ data class ItemUseRequest(val item: ItemId, val count: Int = 1, val heroId: Hero
 @Serializable
 data class OpenChestsRequest(val resource: Resource? = null)
 
+@OptIn(ExperimentalSerializationApi::class)
 @Serializable
-data class MarchRequest(val kind: MarchKind, val heroId: HeroId? = null, val troops: List<TroopCount> = emptyList(), val x: Int, val y: Int)
+data class MarchRequest(
+    val kind: MarchKind, val heroId: HeroId? = null, val troops: List<TroopCount> = emptyList(), val x: Int, val y: Int,
+    /** A lightning attack (E-165). Only sent if it is one. */
+    @EncodeDefault(EncodeDefault.Mode.NEVER)
+    val blitz: Boolean = false,
+)
 
 @Serializable
 data class RallyRequest(val x: Int, val y: Int, val waitMinutes: Int, val heroId: HeroId, val troops: List<TroopCount>)

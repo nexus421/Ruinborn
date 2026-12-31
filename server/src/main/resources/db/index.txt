@@ -5,3 +5,4 @@ V004__help_badges.sql
 V005__zombie_levels_and_boss.sql
 V006__statistics.sql
 V007__siege.sql
+V008__blitz.sql

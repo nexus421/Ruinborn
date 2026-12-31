@@ -50,6 +50,7 @@ import bayern.kickner.ruinborn.client.dialog.UpdateDialog
 import bayern.kickner.ruinborn.client.siege.SiegeSession
 import bayern.kickner.ruinborn.client.siege.SiegeStore
 import bayern.kickner.ruinborn.client.siegeSession
+import bayern.kickner.ruinborn.client.ui.HelpArticle
 import bayern.kickner.ruinborn.client.ui.QueueKind
 import bayern.kickner.ruinborn.shared.dto.AlarmDto
 import bayern.kickner.ruinborn.shared.dto.SiegeDto
@@ -132,6 +133,7 @@ class DialogWidthTest {
         put("Fremdes Profil") { ProfileDialog(it, ENEMY) }
         put("Mehr", ::MoreDialog)
         listOf("basics", "levels", "fight").forEach { t -> put("Spielhilfe $t") { GuideDialog(it, t) } }
+        HelpArticle.entries.forEach { a -> put("Hilfe ${a.key}") { GuideDialog(it, article = a) } }
         listOf(9, 10, 50, 100).forEach { l -> put("Geschenk $l") { HqGiftDialog(it, listOf(l), preview = true) } }
         put("Einstellungen", ::SettingsDialog)
         put("Konto löschen", ::DeleteAccountDialog)
@@ -234,6 +236,9 @@ class DialogWidthTest {
     }
 
     /** The banner of an attack with its button, and the list of marches with the emergency recall. */
+    @Test
+    fun fitsWithTheLightningAttack() = listOf(0L, System.currentTimeMillis() + 72 * 3_600_000L).forEach { ready -> check(hugeWorld.with { it.copy(blitzAt = ready) }) }
+
     @Test
     fun fitsWithTheEmergencyRecall() = listOf(0L, System.currentTimeMillis() + 14_000_000).forEach { ready ->
         check(hugeWorld.with { p -> p.copy(emergencyRecallAt = ready, incoming = p.incoming.map { it.copy(target = null) }) })

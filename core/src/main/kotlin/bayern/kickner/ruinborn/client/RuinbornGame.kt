@@ -128,6 +128,15 @@ class RuinbornGame(
     @Volatile
     var displayEdges: DisplayEdges = options.displayEdges
 
+    /** Set by the Android launcher. `null` (desktop): there are none, and no switch for them. */
+    var homeMessages: HomeMessages? = null
+
+    /** The app is left: the phone tells when somebody comes home. Whatever is recalled before is not in there any more, so nothing has to be called off. */
+    private fun planHomeMessages() {
+        val phone = homeMessages ?: return
+        if (settings.homeMessages && phone.allowed) phone.set(homeMessages(client.state, client.api.serverTime.now())) else phone.clear()
+    }
+
     /** Distance bars and dialogs keep to the display edges, in units of [stage]. */
     fun safeArea(stage: Stage): SafeArea = SafeArea.of(displayEdges, stage.height / Gdx.graphics.height.coerceAtLeast(1))
 
@@ -160,6 +169,8 @@ class RuinbornGame(
             ApiClient(engine(), stored ?: serverPrefill, BuildInfo.VERSION_CODE, clock = System::currentTimeMillis),
             io, MainDispatcher, selection,
         )
+        // The app may have been closed for good in the meantime.
+        homeMessages?.clear()
         client.onToast = { text -> (shownScreen as? UiScreen)?.toast(text) }
         client.onLoggedOut = { reason ->
             openDialogs.toList().forEach { it.close() }
@@ -278,11 +289,13 @@ class RuinbornGame(
         baseRenderer.pause()
         mapScreen().releaseLight()
         client.pause()
+        planHomeMessages()
     }
 
     override fun resume() {
         super.resume()
         client.resume()
+        homeMessages?.clear()
     }
 
     override fun dispose() {

@@ -44,7 +44,7 @@ class ZombieLevelsTest {
         val (o, n) = old(l) to rules.zombie(l)
         assertEquals(o.count, n.count, "Stufe $l")
         listOf(o.atk to n.atk, o.def to n.def, o.hp to n.hp).forEach { (a, b) -> assertEquals(a, b, 1e-6, "Stufe $l") }
-        assertClose(400 * 1.3.pow(l - 1), rules.zombieReward(l).value.food.toDouble(), 0.01, "Beute Stufe $l")
+        assertClose(320 * 1.3.pow(l - 1), rules.zombieReward(l).value.food.toDouble(), 0.01, "Beute Stufe $l")
     }
 
     @Test
@@ -54,7 +54,7 @@ class ZombieLevelsTest {
         assertClose(o.atk, n.atk, 0.003, "Angriff")
         assertClose(o.def, n.def, 0.003, "Verteidigung")
         assertClose(o.hp, n.hp, 0.003, "Lebenspunkte")
-        assertClose(400 * 1.3.pow(19) * 19, rules.zombieReward(30).value.food.toDouble(), 0.005, "Beute")
+        assertClose(320 * 1.3.pow(19) * 19, rules.zombieReward(30).value.food.toDouble(), 0.005, "Beute")
         assertClose(50 * 1.25.pow(19) * 5.8, rules.zombieReward(30).heroXp.toDouble(), 0.005, "Erfahrung")
     }
 

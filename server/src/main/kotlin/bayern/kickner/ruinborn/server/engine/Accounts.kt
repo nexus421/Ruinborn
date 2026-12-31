@@ -188,6 +188,7 @@ fun Ctx.createPlayer(id: Long) {
         it[allianceBlockUntil] = 0
         it[lastAttackAt] = 0
         it[emergencyRecallAt] = 0
+        it[blitzAt] = 0
         it[hqGiftSeen] = s.buildings[Plot.HQ] ?: 1
     }
     s.buildings.forEach { (plot, level) -> setBuilding(id, plot, plot.fixedType!!, level) }

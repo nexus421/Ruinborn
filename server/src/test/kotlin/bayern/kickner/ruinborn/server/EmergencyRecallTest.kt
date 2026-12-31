@@ -126,14 +126,14 @@ class EmergencyRecallTest {
         assertNull(march(a, id))
     }
 
-    /** Somebody who just set out is home in the time they have been gone. */
+    /** Somebody who just set out is home in half of the time they have been gone, like after an ordinary recall. */
     @Test
     fun nobodyGetsSlower() {
         val a = player("anna", 20, 20)
         send(a, MarchKind.ATTACK, zombies(a))
         w.advance(2_000)
         recallAll(a)
-        assertEquals(w.clock.now() + 2_000, w.state(a).marches.single().arriveAt)
+        assertEquals(w.clock.now() + 1_000, w.state(a).marches.single().arriveAt)
     }
 
     @Test

@@ -6,6 +6,7 @@ import bayern.kickner.ruinborn.client.dialog.openStartDialog
 import bayern.kickner.ruinborn.client.render.MapRenderer
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.gfx.Iso
+import bayern.kickner.ruinborn.client.ui.BUTTONS_UP
 import bayern.kickner.ruinborn.client.ui.SafeArea
 import com.badlogic.gdx.scenes.scene2d.Touchable
 import com.badlogic.gdx.scenes.scene2d.ui.Table
@@ -26,15 +27,17 @@ class MapScreen(game: RuinbornGame) : WorldScreen(game, onMap = true) {
 
     init {
         val home = Table().apply { background = game.ui.theme.bar; touchable = Touchable.enabled }
+        home.name = "home"
         home.add(game.ui.icon(IconSprite.BASE, 56f)).size(56f).pad(12f)
         home.onClick { centerOnBase() }
         overlay.add(home)
+        overlay.padBottom(BUTTONS_UP).padRight(12f)
         stage.addActor(overlay)
     }
 
     override fun onSafeArea(safe: SafeArea) {
         super.onSafeArea(safe)
-        overlay.padBottom(270f + safe.bottom).padRight(12f + safe.side).invalidate()
+        overlay.padBottom(BUTTONS_UP + safe.bottom).padRight(12f + safe.side).invalidate()
     }
 
     override fun show() {

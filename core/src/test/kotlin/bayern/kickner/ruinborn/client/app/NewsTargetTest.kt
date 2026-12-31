@@ -39,25 +39,28 @@ class NewsTargetTest {
     @Test
     fun theButtonForARewardOpensItsTab() {
         start { it.copy(daily = daily(true)) }
-        TestApp.tap("1 abholen")
+        tapGift()
         opened<TasksDialog>("Abholen", "Kamerad")
         start { it.copy(achievements = achievements(true)) }
-        TestApp.tap("1 abholen")
+        tapGift()
         opened<TasksDialog>("Abholen", "Zombie")
     }
 
-    /** Around the button the bar shows the next goal, but what waits comes first. */
+    /** The number on the gift, one reward waits. */
+    private fun tapGift() = TestApp.tap("1")
+
+    /** The line with the next goal, but what waits comes first. */
     @Test
     fun theBarAroundTheButtonDoesTheSame() {
         start { it.copy(daily = daily(true)) }
-        TestApp.tap("Nächstes Ziel")
+        TestApp.tap("Ressourcen von einem Feld holen")
         opened<TasksDialog>("Abholen", "Kamerad")
     }
 
     @Test
     fun withoutARewardTheBarShowsTheGoals() {
         start { it }
-        TestApp.tap("Nächstes Ziel")
+        TestApp.tap("Ressourcen von einem Feld holen")
         opened<TasksDialog>("Sammel")
     }
 
