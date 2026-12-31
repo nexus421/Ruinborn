@@ -20,7 +20,7 @@ import script as F  # noqa: E402
 QUALITY = {"preview": ((270, 540), 16, 0.1, 3), "full": ((720, 1440), 40, 0.03, 1)}      # size, rays per pixel, noise that is left, every n-th picture
 NIGHT = {"rescue": (56, 0.022), "hand": (56, 0.022)}                                     # in the dark and in fog it takes more rays until nothing is left of the noise
 OUT = Path(__file__).resolve().parent.parent / "out"
-EXPOSURE = {"rescue": 0.4, "hand": 0.4, "home": 1.2, "road": 0.6, "family": 0.6, "horde": 0.6, "crash": 0.6}
+EXPOSURE = {"rescue": 0.4, "hand": 0.4, "home": 1.2, "road": 0.6, "family": 0.42, "horde": 0.6, "crash": 0.6}
 
 
 def claim(path):

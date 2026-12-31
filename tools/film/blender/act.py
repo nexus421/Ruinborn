@@ -84,8 +84,9 @@ class Rig:
         for k in (2, 3):
             self.turn(f"finger1-{k}.{s}", palm, deg * thumb)
 
-    def hand(self, s, goal, elbow, along=None, across=None):
-        """The wrist goes to [goal], the elbow points towards [elbow]. [along]: where the fingers point to, [across]: from the little finger to the thumb side."""
+    def hand(self, s, goal, elbow, along=None, across=None, free=False):
+        """The wrist goes to [goal], the elbow points towards [elbow]. [along]: where the fingers point to, [across]: from the little finger to the thumb side. The
+        wrist only gives way as far as that of a human, unless [free]: then the hand holds something in exactly this way."""
         a, e, w = self.head(f"upperarm01.{s}"), self.head(f"lowerarm01.{s}"), self.head(f"wrist.{s}")
         l1, l2 = np.linalg.norm(e - a), np.linalg.norm(w - e)
         d = np.asarray(goal, float) - a
@@ -97,11 +98,42 @@ class Rig:
         self.point(f"upperarm01.{s}", f"lowerarm01.{s}", joint)
         self.point(f"lowerarm01.{s}", f"wrist.{s}", a + u * n)
         if along is not None:
+            if not free:
+                along, across = self.limited(s, along, across)
             self.point(f"wrist.{s}", f"finger3-1.{s}", self.head(f"wrist.{s}") + np.asarray(along, float))
             f = P.unit(np.asarray(along, float))
             now, want = self.head(f"finger2-1.{s}") - self.head(f"finger5-1.{s}"), np.asarray(across, float)
             now, want = P.unit(now - f * (now @ f)), P.unit(want - f * (want @ f))
             self.turn(f"wrist.{s}", f, math.degrees(math.atan2(np.cross(now, want) @ f, now @ want)))
+
+    def limited(self, s, along, across, side=7.0, bend=38.0):
+        """The direction of a hand and of its thumb, turned until the wrist is bent by no more than [side] degrees to the side and [bend] towards palm or back."""
+        u = P.unit(self.head(f"wrist.{s}") - self.head(f"lowerarm01.{s}"))
+        f = P.unit(np.asarray(along, float))
+        t = np.asarray(across, float)
+        t = P.unit(t - f * (t @ f))
+
+        def spin(v, axis, a):
+            return v * math.cos(a) + np.cross(axis, v) * math.sin(a) + axis * (axis @ v) * (1 - math.cos(a))
+        for _ in range(4):
+            palm = np.cross(t, f)
+            for axis, other, most in ((palm, t, side), (t, palm, bend)):
+                a = math.atan2(u @ np.cross(axis, f), u @ f)                              # from the hand to the forearm, around this axis
+                more = a - max(-math.radians(most), min(math.radians(most), a))
+                f, t, palm = spin(f, axis, more), spin(t, axis, more), spin(palm, axis, more)
+                del other
+        return f, t
+
+    def wrists(self):
+        """How far the wrists are bent to the side, in degrees."""
+        out = []
+        for s in "LR":
+            w = self.head(f"wrist.{s}")
+            u, f = P.unit(w - self.head(f"lowerarm01.{s}")), P.unit(self.head(f"finger3-1.{s}") - w)
+            t = self.head(f"finger2-1.{s}") - self.head(f"finger5-1.{s}")
+            t = P.unit(t - f * (t @ f))
+            out.append(abs(math.degrees(math.atan2(u @ t, u @ f))))
+        return out
 
     def point(self, bone, tip, goal):
         """Turns [bone] so that the joint [tip] lies in the direction of [goal]."""
@@ -129,7 +161,7 @@ def perform(actor, name, frames, pose, face=None, look=None, gear=(), lead=20, s
     asleep = [(m, m.show_viewport) for o in objects for m in o.modifiers]
     for m, _ in asleep:
         m.show_viewport = False
-    last, guns = {}, []
+    last, guns, bent = {}, [], 0.0
 
     def key(f):
         for p in r.pose.bones:
@@ -150,6 +182,9 @@ def perform(actor, name, frames, pose, face=None, look=None, gear=(), lead=20, s
         pose(rig, i / FPS)
         key(lead + 1 + i)
         guns.append((i, rig.gun))
+        bent = max(bent, max(rig.wrists()))
+    if bent > 32 and all(g is None for _, g in guns):
+        print(f"HANDGELENK {name}: {bent:.0f} Grad zur Seite", flush=True)
     if soft:
         prepare(b, [o for o in clothes if not o.get("firm")], lead + n)
     for m, v in asleep:
@@ -356,6 +391,9 @@ class Player:
         for o in self.objects:
             if "tongue" in o.name:
                 o.hide_render = True
+            elif "teeth" in o.name and o.type == "MESH":                                       # little light gets into a mouth
+                for p in [n for m in o.data.materials for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"]:
+                    p.inputs["Emission Color"].default_value, p.inputs["Emission Strength"].default_value = (0.80, 0.72, 0.60, 1), 0.10
         self.scalp()
         low, top, legs = by.get("lining"), by.get("sweater"), by.get("trousers")
         if low is None or top is None or legs is None:
@@ -365,7 +403,7 @@ class Player:
         m.attributes["rest"].data.foreach_get("vector", rest)
         rest = rest.reshape(-1, 3)
         size = np.ptp(rest[:, 2])
-        up = (rest[:, 2] > rest[:, 2].min() + 0.62 * size) | (np.abs(rest[:, 0]) > 0.17 * size)       # chest and arms
+        up = (rest[:, 2] > rest[:, 2].min() + 0.52 * size) | (np.abs(rest[:, 0]) > 0.17 * size)       # chest and arms
         first = np.empty(len(m.polygons), np.int32)
         m.polygons.foreach_get("loop_start", first)
         corner = np.empty(len(m.loops), np.int32)

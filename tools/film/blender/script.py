@@ -76,6 +76,11 @@ def prey_at(i, k):
     return tuple(p + (q - p) * (f - int(f)) for p, q in zip(a, b))
 
 
+def prey_frames(i):
+    """How long the performance of an undead is: until he lies still, the next scene shows him like that."""
+    return round((max(CUTS[1], PREY[i][2] + 1.4)) * FPS) + 2
+
+
 def _step(who, k):
     (ax, ay), (bx, by) = SQUAD[who]
     s = ease(k, 0.55, 3.0)
@@ -299,6 +304,15 @@ def home_camera(k):
     a = along(q, (0, (-0.1, -9.0, 1.35)), (0.25, (0.1, -1.5, 1.9)), (0.62, (1.2, 21.0, 3.0)), (0.88, (3.0, 35.0, 4.5)), (1, (3.1, 35.0, 4.6)))
     y = group_at("father", k)[1]
     return e + shake(k, 0.012 * (1 - q), 0.9), a, float(along(q, (0, 42), (0.62, 40), (1, 38.6))), (0.0, y, 1.2), 5.6
+
+
+def shutter(shot, k):
+    """When the shutter closes that opened at [k]: after half a picture, but before the next cut."""
+    end = k + 0.5 / FPS
+    for cut in {"family": FAMILY_CUTS, "rescue": CUTS}.get(shot, ()):
+        if k < cut <= end:
+            end = k + 0.9 * (cut - k)
+    return end
 
 
 def camera(shot, k):

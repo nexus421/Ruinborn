@@ -56,8 +56,8 @@ def aim(rig, d, pitch=0.0, kick=0.0, ready=1.0):
     m[:3, 3] = butt + front * 0.268 - up * 0.022
     rig.gun = m.tolist()
     at = lambda x, y, z: m[:3, 3] + side * x - front * y + up * z
-    rig.hand("R", at(-0.018, 0.078, -0.040), (-0.45, 0.35, -1.0), front * 0.86 + up * 0.18 + side * 0.16, up)
-    rig.hand("L", at(0.034, -0.215, -0.030), (0.45, 0.10, -1.0), front * 0.85 + up * 0.22 - side * 0.30, side)
+    rig.hand("R", at(-0.018, 0.078, -0.040), (-0.45, 0.35, -1.0), front * 0.86 + up * 0.18 + side * 0.16, up, free=True)
+    rig.hand("L", at(0.034, -0.215, -0.030), (0.45, 0.10, -1.0), front * 0.85 + up * 0.22 - side * 0.30, side, free=True)
     rig.curl("R", 52), rig.curl("L", 46)
     rig.turn("neck02", (0, 1, 0), -7 * ready), rig.turn("head", (0, 1, 0), -9 * ready), rig.turn("head", (1, 0, 0), 7 * ready)
 
@@ -110,7 +110,9 @@ def undead_fall(rig, t, before, seconds=0.95):
             d.setdefault(n, v), before.setdefault(n, v)
     for n in ("fall", "lean", "roll", "twist", "head_yaw", "head_pitch", "head_roll", "curl"):
         d.setdefault(n, 0.0), before.setdefault(n, 0.0)
-    rig.pose(blend(before, d, ease(t, 0.0, 0.22)))
+    k = ease(t, seconds * 0.55, seconds + 0.30)                              # then the arms sink to the ground beside him
+    down = dict(armL=-7.0, armR=-7.0, armL_side=58.0, armR_side=36.0, armL_bend=9.0, armR_bend=16.0, curl=34.0)
+    rig.pose(blend(blend(before, d, ease(t, 0.0, 0.22)), down | {n: v for n, v in d.items() if n not in down}, k) if k > 0 else blend(before, d, ease(t, 0.0, 0.22)))
 
 
 # ---------------------------------------------------------------- The family
@@ -283,11 +285,11 @@ def together(who, F):
             to = P.unit(np.array((0.05, -0.25, -0.97)) * (1 - k) + (at(*(np.array(F.GRASP) + (-0.42, -0.36, -0.07))) - goal) * k)
             rig.hand("R", w, (-0.6, 0.5, -0.8), to, (0.85, -0.2, 0.30))
             rig.curl("R", 12 + 16 * ease(t, 1.15, 1.6))
-            rig.hand("L", rig.head("spine03") + np.array((0.07, -0.150, -0.02)), (1.0, 0.2, -0.7), (-0.9, -0.2, 0.25), (0.1, -0.35, 0.9))
+            rig.hand("L", rig.head("spine03") + np.array((0.07, -0.150, -0.02)), (1.0, 0.35, -0.6), (-0.95, -0.15, 0.05), (0.05, -0.45, 0.9))
         elif who == "son":
             rig.pose(dict(legL=3, legR=-3, lean=1 + 0.4 * breath, head_yaw=-14, head_pitch=6 - 4 * ease(t, 0.8, 1.6), hands=True, curl=30))
             for q, n in (("L", 1), ("R", -1)):
-                rig.hand(q, rig.head("spine03") + np.array((n * 0.045, -0.135, -0.03 + 0.01 * n)), (n, 0.2, -0.7), (-n * 0.75, -0.25, 0.55), (0.1 * n, -0.4, 0.9))
+                rig.hand(q, rig.head("spine03") + np.array((n * 0.045, -0.135, -0.03 + 0.01 * n)), (n, 0.35, -0.6), (-n * 0.95, -0.20, 0.10), (0.05 * n, -0.45, 0.9))
         elif who == "father":
             x, y, z, turn = F.STAND["son"]
             rig.pose(dict(legL=5, legR=-4, lean=10 + 0.4 * breath, head_yaw=-10 + 8 * ease(t, 1.6, 2.2), head_pitch=10 - 3 * ease(t, 0.8, 1.5), hands=True, curl=26))
@@ -327,8 +329,8 @@ def homewards(who, F):
                 sway = 0.045 * math.sin(2 * math.pi * t / (F.WALK_LOOP / F.FPS / 6) + 3 * x)
                 goal = np.array((-(x - x0), -0.02 + sway, z + lowest(rig)))                          # they walk to +y, so left is right
                 up = 0.055 if child else -0.0
-                goal += np.array((-n * (0.030 if child else 0.028), 0.0, -0.045 + up if child else 0.075))
-                to = np.array((n * 0.45, -0.10, 0.75)) if child else np.array((n * 0.12, -0.08, -1.0))
+                goal += np.array((-n * (0.004 if child else 0.008), 0.0, -0.020 + up if child else 0.075))
+                to = np.array((n * 0.55, -0.10, -0.80)) if child else np.array((n * 0.12, -0.08, -1.0))
                 rig.hand(s, goal, (n * 0.6, 0.9, -0.3), to, (0.0, -1.0, 0.2))
                 rig.curl(s, 44)
             else:

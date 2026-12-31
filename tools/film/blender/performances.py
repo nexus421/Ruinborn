@@ -38,7 +38,7 @@ def rescue_undead(i):
             M.undead_walk(rig, k, F.PACE, seed, 8, 0.35 + 0.5 * M.ease(k, F.NOTICE, hit))
         else:
             M.undead_fall(rig, k - hit, M.undead_pose(hit, F.PACE, seed, 8, 0.85))
-    return dict(who=who, pose=pose, face=lambda t: SNARL if t < hit else dict(mouth_open=0.55, eye_slit=0.6), frames=round(F.CUTS[1] * F.FPS) + 2, detail=0.35)
+    return dict(who=who, pose=pose, face=lambda t: SNARL if t < hit else dict(mouth_open=0.55, eye_slit=0.6), frames=F.prey_frames(i), detail=0.35)
 
 
 # ---------------------------------------------------------------- In the car

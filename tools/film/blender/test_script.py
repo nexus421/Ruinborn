@@ -121,6 +121,13 @@ class CameraTest(unittest.TestCase):
             self.assertGreater(math.dist(eye[:2], (x, y)), 4.0, f"Unfall bei {k:.2f} s")
             self.assertGreater(math.dist(eye[:2], F.TREE), 1.0)
 
+    def test_no_picture_is_blurred_across_a_cut(self):
+        for name, cuts in (("family", F.FAMILY_CUTS), ("rescue", F.CUTS)):
+            for k in moments(name):
+                end = F.shutter(name, k)
+                self.assertTrue(k < end <= k + 0.5 / F.FPS + 1e-9)
+                self.assertFalse(any(k < c <= end for c in cuts), f"{name} bei {k:.3f} s")
+
     def test_the_camera_shows_whom_the_shot_is_about(self):
         def off(shot, k, p):
             eye, to, lens, *_ = F.camera(shot, k)
@@ -202,6 +209,10 @@ class HandTest(unittest.TestCase):
                 self.assertGreater(math.dist(a[:2], b[:2]), 0.40, f"{w} und {v}")
             for i, p in enumerate(F.PREY):
                 self.assertGreater(min(math.dist(a[:2], q) for q in lying(*F.prey_at(i, 9))), 0.55, f"{w} steht auf {p[0]}")
+
+    def test_the_fallen_lie_still_before_the_performance_ends(self):
+        for i, p in enumerate(F.PREY):
+            self.assertGreaterEqual(F.prey_frames(i) / F.FPS, p[2] + 1.3, f"{p[0]} hängt in der nächsten Szene mitten im Sturz")
 
     def test_the_hands_can_reach_each_other(self):
         self.assertLess(math.dist(F.STAND["daughter"][:2], F.GRASP[:2]), 0.60)

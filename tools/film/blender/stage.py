@@ -31,12 +31,12 @@ class Cam:
     """The camera of a shot, see script.py. It is keyed for the open shutter, so its movement blurs. [parent]: it rides along with it."""
 
     def __init__(self, shot, parent=None):
-        self.path = lambda k: F.camera(shot, k)
+        self.path, self.shot = lambda k: F.camera(shot, k), shot
         self.o = O.camera((0, -5, 1), (0, 0, 1), 50, 2.8)
         self.o.parent = parent
 
     def frame(self, k):
-        for f, t in ((0, k), (1, k + SHUTTER)):
+        for f, t in ((0, k), (1, F.shutter(self.shot, k))):
             eye, to, lens, focus, stop = self.path(t)
             c = self.o
             c.location = eye

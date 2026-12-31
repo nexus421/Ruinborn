@@ -5,10 +5,13 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Matrix
 import android.graphics.SurfaceTexture
+import android.graphics.drawable.GradientDrawable
 import android.media.MediaPlayer
+import android.os.Build
 import android.view.Gravity
 import android.view.Surface
 import android.view.TextureView
+import android.view.WindowInsets
 import android.widget.FrameLayout
 import android.widget.TextView
 import bayern.kickner.ruinborn.client.IntroOnce
@@ -17,7 +20,7 @@ import java.util.Properties
 
 /**
  * The intro film before the very first login (E-147). It lies on top of the game, which loads behind it in the meantime. It ends by itself or with a tap
- * on "Überspringen", then [onEnd] takes it away. Whatever goes wrong with it leads straight to the game.
+ * on the button "Überspringen" in the upper right corner, then [onEnd] takes it away. Whatever goes wrong with it leads straight to the game.
  */
 @SuppressLint("ViewConstructor")
 class IntroFilm(context: Context, private val onEnd: (IntroFilm) -> Unit) : FrameLayout(context), TextureView.SurfaceTextureListener {
@@ -26,15 +29,22 @@ class IntroFilm(context: Context, private val onEnd: (IntroFilm) -> Unit) : Fram
     private var ready = false
     private var over = false
 
+    private val dp = resources.displayMetrics.density
+    private val skip = TextView(context)
+
     init {
-        val dp = resources.displayMetrics.density
-        val skip = TextView(context).apply {
+        skip.apply {
             text = context.assets.open(TEXTS).reader().use { Properties().apply { load(it) } }.getProperty("intro.skip")
             setTextColor(Color.WHITE)
             textSize = 16f
-            setShadowLayer(6f, 0f, 1f, Color.BLACK)
-            val pad = (20 * dp).toInt()
-            setPadding(pad, pad, pad, pad)
+            gravity = Gravity.CENTER
+            minHeight = (48 * dp).toInt()
+            setPadding((20 * dp).toInt(), 0, (20 * dp).toInt(), 0)
+            background = GradientDrawable().apply {
+                cornerRadius = 24 * dp
+                setColor(Color.argb(150, 0, 0, 0))
+                setStroke((1 * dp).toInt(), Color.argb(150, 255, 255, 255))
+            }
             setOnClickListener { end() }
         }
         setBackgroundColor(Color.BLACK)
@@ -42,7 +52,26 @@ class IntroFilm(context: Context, private val onEnd: (IntroFilm) -> Unit) : Fram
         // Nothing of the game behind it can be tapped.
         isClickable = true
         addView(picture, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
-        addView(skip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.BOTTOM or Gravity.END).apply { bottomMargin = (24 * dp).toInt() })
+        addView(skip, LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT, Gravity.TOP or Gravity.END))
+        place(0, 0)
+    }
+
+    /** Below the camera and the status bar, [top] and [right] are what they take away. */
+    private fun place(top: Int, right: Int) {
+        val gap = (16 * dp).toInt()
+        skip.layoutParams = (skip.layoutParams as LayoutParams).apply { setMargins(0, top + gap, right + gap, 0) }
+    }
+
+    @Suppress("DEPRECATION")
+    override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
+        var top = insets.systemWindowInsetTop
+        var right = insets.systemWindowInsetRight
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) insets.displayCutout?.let {
+            top = maxOf(top, it.safeInsetTop)
+            right = maxOf(right, it.safeInsetRight)
+        }
+        place(top, right)
+        return super.onApplyWindowInsets(insets)
     }
 
     override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {

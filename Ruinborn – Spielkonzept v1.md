@@ -919,7 +919,7 @@ Der Client ist eine LibGDX-App im Hochformat mit drei Screens und scene2d-Dialog
 
 | Screen | Inhalt |
 | --- | --- |
-| Intro (nur Android) | Film von einer halben Minute beim allerersten Start, vor der Anmeldung: Eine Familie flieht vor einer Horde, verunglückt, wird von Soldaten gerettet und in die Festung gebracht. Ohne Ton, jederzeit überspringbar, nach einem Update erscheint er nicht (E-147) |
+| Intro (nur Android) | Film von einer halben Minute beim allerersten Start, vor der Anmeldung: Eine Familie flieht vor einer Horde, verunglückt, wird von Soldaten gerettet und in die Festung gebracht. Ohne Ton, jederzeit über einen Knopf oben rechts überspringbar. Er kommt nur einmal nach der Installation, nach einem Update erscheint er nicht (E-147) |
 | LoginScreen | Server-Adresse, Anmelden oder Registrieren (Benutzername, Passwort, bei Registrierung Einladungscode); Versionsprüfung, sobald eine Server-Adresse bekannt ist |
 | BaseScreen | die eigene Basis mit 20 Bauplätzen, von der Zeltsiedlung bis zur Festung |
 | MapScreen | Weltkarte |
