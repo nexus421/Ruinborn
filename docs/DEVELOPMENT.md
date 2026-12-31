@@ -116,7 +116,7 @@ all groups and nests of `balance.json`.
 
 `tools/film/blender` renders the film the Android app shows at the very first start (E-147, E-150). It is not part of the build and needs a few programs of its
 own: [Blender](https://www.blender.org) 5.2 with the add-on MPFB 2 (bodies and skeletons), Python 3 with numpy, scipy and Pillow, and ffmpeg. Trees, grass,
-surfaces and skies come from [Poly Haven](https://polyhaven.com) (CC0), `fetch.py` loads them once into `~/.cache/ruinborn-film` (about 1 GB). None of this
+surfaces and skies come from [Poly Haven](https://polyhaven.com) (CC0), `fetch.py` loads them once into `~/.cache/ruinborn-film` (about 0.8 GB). None of this
 lies in the repository, only the finished video does.
 
 ```bash
@@ -142,9 +142,9 @@ block each other. After a change delete the pictures it concerns. The finished `
 | `people.py`, `clothes.py`, `cast.py`, `gear.py` | faces, skin, hair, clothes and gear of everybody |
 | `moves.py`, `act.py`, `performances.py`, `calm.py` | poses, how they become a performance with falling cloth, and the list of all of them |
 | `wagon.py`, `place.py`, `fortress.py` | the cars, the road through the forest, the fortress and the evening sky |
+| `fortress_model.py`, `export.py` | the fortress made of the models of `tools/sprites`, and how it gets to Blender |
 | `stage.py`, `render.py`, `cut.py`, `film.sh` | sets and light of every shot, rendering, the finished film |
 
-A performance reports cloth that is torn away (`REISST AUS`) or gets caught (`LANGSAM`), such a one must not be used. The first version of the film with the path
-tracer of the sprites is still in `tools/film` (`render.py`, `film.cpp`), `export.py` uses its fortress.
+A performance reports cloth that is torn away (`REISST AUS`) or gets caught (`LANGSAM`), such a one must not be used.
 
 The font is Noto Sans under the SIL Open Font License ([assets-raw/fonts/OFL.txt](../assets-raw/fonts/OFL.txt)).

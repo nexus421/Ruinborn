@@ -8,10 +8,9 @@ from pathlib import Path
 import numpy as np
 
 sys.dont_write_bytecode = True
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-import frame  # noqa: E402,F401  (it knows where the models are)
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fortress_model as sets  # noqa: E402  (first: it knows where the models are)
 import iso3d  # noqa: E402
-import sets  # noqa: E402
 
 OUT = Path.home() / ".cache/ruinborn-film/fortress.npz"
 

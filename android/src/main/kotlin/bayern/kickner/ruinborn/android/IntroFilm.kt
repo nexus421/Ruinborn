@@ -124,7 +124,7 @@ class IntroFilm(context: Context, private val onEnd: (IntroFilm) -> Unit) : Fram
     }
 
     companion object {
-        /** In `android/src/main/assets`, rendered by `tools/film`. Without it the game starts as before. */
+        /** In `android/src/main/assets`, rendered by `tools/film/blender`. Without it the game starts as before. */
         private const val FILM = "intro.mp4"
         private const val TEXTS = "i18n/strings.properties"
         private const val FADE_MS = 350L

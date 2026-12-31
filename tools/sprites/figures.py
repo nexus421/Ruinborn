@@ -147,14 +147,6 @@ def hand_of(sc, wrist, u, side, r, color, curl):
     sc.body(rows, 0.13, 0.10, 0.4)
 
 
-def collar(sc, color):
-    """Collar of the people in the film. Covers the rough edge between cloth and skin."""
-    color = shade(color, BRIGHT * 0.94)
-    n = 18
-    ring = [(0.10 + 1.40 * math.cos(a), 1.50 * math.sin(a), 12.52 - 0.40 * math.cos(a)) for a in (math.tau * i / n for i in range(n))]
-    sc.body([(ring[i], 0.46, ring[(i + 1) % n], 0.46, color, 0.0) for i in range(n)], 0.15, 0.10, 0.4)
-
-
 def swing(shoulder, ang, side_ang, side, l1, l2, bend):
     """Elbow and hand of an arm that hangs at an angle: 0 = down, 90 = forward, 180 = up."""
     a, s = math.radians(ang), math.radians(side_ang)
@@ -222,15 +214,11 @@ def person(sc, kind, pose, c, soldier):
     f.cone(M, (0, -3.0, 10.9), 1.55, (0, 3.0, 10.9), 1.55, shirt, 0.12)
     f.cone(M, (0, 0, 11.6), 1.15, (0.35, 0, 14.0), 1.05, skin)
     H = M @ T(0.4, 0, 13.6) @ Rz(g("head_yaw", 0) - g("twist", 0)) @ Rx(g("head_roll", 0)) @ Ry(g("head_pitch", 0))
-    if g("head"):                                       # the film has heads of its own, see tools/film/face.py
-        f.add(H, g("head"))
-        f.add(M, lambda s: collar(s, shirt))
-    else:
-        f.cone(H, (0.45, 0, 1.1), 1.42, (0.1, 0, 2.7), 1.98, skin)
-        f.cone(H, (1.75, 0, 1.6), 0.36, (1.55, 0, 2.5), 0.22, skin)
-        for s in (-1, 1):
-            f.ball(H, (1.72, s * 0.68, 2.55), 0.22, of((34, 28, 26), "rubber"))
-            f.ball(H, (0.0, s * 1.9, 2.1), 0.42, skin)
+    f.cone(H, (0.45, 0, 1.1), 1.42, (0.1, 0, 2.7), 1.98, skin)
+    f.cone(H, (1.75, 0, 1.6), 0.36, (1.55, 0, 2.5), 0.22, skin)
+    for s in (-1, 1):
+        f.ball(H, (1.72, s * 0.68, 2.55), 0.22, of((34, 28, 26), "rubber"))
+        f.ball(H, (0.0, s * 1.9, 2.1), 0.42, skin)
     hair = {"settler": (74, 54, 38), "settler_b": (46, 36, 30), "hero_rhea": (124, 58, 36), "hero_kaya": (44, 34, 30), "hero_nova": (176, 150, 104),
             "hero_hermes": (170, 128, 70)}.get(kind, (58, 46, 38))
     hair = of(hair, "fur")

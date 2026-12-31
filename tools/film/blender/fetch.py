@@ -12,12 +12,12 @@ from pathlib import Path
 
 CACHE = Path(os.environ.get("FILM_CACHE", Path.home() / ".cache/ruinborn-film"))
 AGENT = {"User-Agent": "film-asset-fetch/1.0"}
-MODELS = {m: "2k" for m in ("fir_tree_01", "fir_sapling_medium", "dead_tree_trunk", "dead_tree_trunk_02", "grass_medium_01", "grass_medium_02", "fern_02", "moss_01", "dry_branches_medium_01",
-                            "rock_moss_set_01", "modular_electricity_poles", "vintage_suitcase")}
-SURFACES = {m: "2k" for m in ("asphalt_02", "worn_asphalt", "road_damaged_clean", "forrest_ground_01", "brown_mud_leaves_01", "pine_bark", "cotton_jersey", "knitted_fleece", "wool_boucle", "denim_fabric", "brown_leather",
+MODELS = {m: "2k" for m in ("fir_tree_01", "fir_sapling_medium", "grass_medium_01", "grass_medium_02", "fern_02", "dry_branches_medium_01",
+                            "rock_moss_set_01", "vintage_suitcase")}
+SURFACES = {m: "2k" for m in ("asphalt_02", "forrest_ground_01", "cotton_jersey", "knitted_fleece", "brown_leather",
                               "rough_linen")}
 MAPS = ("Diffuse", "nor_gl", "Rough", "Displacement")
-SKIES = {"narrow_moonlit_road": "4k", "kloppenheim_02": "4k", "moonless_golf": "4k"}
+SKIES = {"narrow_moonlit_road": "4k"}
 
 
 def get(url):
