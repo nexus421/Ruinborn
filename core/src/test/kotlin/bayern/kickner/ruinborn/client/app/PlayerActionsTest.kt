@@ -209,7 +209,7 @@ class PlayerActionsTest {
         val world = normalWorld.withSiege()
         can(ApiClient::startSiege, """POST /api/siege/runs {"mode":"ENDLESS","later":false}""", open = null, world) { world.startSiegeWorld(); tap("Säuberung"); tap("Neuer Lauf") }
         can(ApiClient::startSiege, """POST /api/siege/runs {"mode":"ENDLESS","later":true}""", open = null, world) { world.startSiegeWorld(); tap("Säuberung"); tap("Ab Welle 11, halber Rekord"); tap("Neuer Lauf") }
-        val alarm = AlarmDto(theme = SiegeTheme.PACK, seed = 1, endsAt = System.currentTimeMillis() + 3_600_000, lives = 20)
+        val alarm = AlarmDto(theme = SiegeTheme.PACK, seed = 1, endsAt = System.currentTimeMillis() + 59 * 60_000, lives = 20)
         can(ApiClient::startSiege, """POST /api/siege/runs {"mode":"ALARM","later":false}""", open = null, normalWorld.withSiege(SiegeDto(rules = SIEGE_TEST_RULES, alarm = alarm))) {
             normalWorld.withSiege(SiegeDto(rules = SIEGE_TEST_RULES, alarm = alarm)).startSiegeWorld()
             tap("Zombieangriff: Hungriges Rudel, noch #:#"); open(::AlarmDialog); tap("Verteidigen")
