@@ -92,7 +92,7 @@ Things that move on a building (flags, smoke, fire) are not part of its picture.
 (`Look.marks`) and the app draws them. The targets of the shooting range are marked the same way, so shooters and shots find them.
 
 `python3 -m unittest discover tools/sprites` tests what cannot be seen in a finished picture: every shot at the range goes through the model and hits a
-target, and pictures with a palette look like before. `python3 -m unittest discover tools/film` does the same for the shots of the rescue in the intro.
+target, and pictures with a palette look like before. `python3 -m unittest discover tools/film/blender` does the same for the shots of the intro.
 
 Keep this order: `paintScenery` measures the pictures of the city to know which tiles hide behind a tall house. It writes the landscape and what
 may stand where ([shared/world/tiles.txt](../shared/world/tiles.txt)) in one go, never edit that file by hand. It stops if the city has no room for
@@ -104,24 +104,37 @@ all groups and nests of `balance.json`.
 
 ### Intro film
 
-`tools/film` renders the film the Android app shows at the very first start (E-147). It uses the models of `tools/sprites` and the same path tracer, with
-a camera, haze, headlights and motion blur of its own. It only needs the processor and the same programs as `generate.py`, plus ffmpeg for the video.
+`tools/film/blender` renders the film the Android app shows at the very first start (E-147, E-150). It is not part of the build and needs a few programs of its
+own: [Blender](https://www.blender.org) 5.2 with the add-on MPFB 2 (bodies and skeletons), Python 3 with numpy, scipy and Pillow, and ffmpeg. Trees, grass,
+surfaces and skies come from [Poly Haven](https://polyhaven.com) (CC0), `fetch.py` loads them once into `~/.cache/ruinborn-film` (about 1 GB). None of this
+lies in the repository, only the finished video does.
 
 ```bash
-python3 tools/film/render.py                      # the whole film, 773 pictures: a night on a fast computer
-python3 tools/film/render.py --quality preview    # small and rough, to see the movement
-python3 tools/film/render.py --only 5.4 12.6      # single moments in seconds
+cd tools/film/blender
+python3 fetch.py                                                    # trees, surfaces and skies, once
+python3 export.py                                                   # the fortress of the game as geometry, after a change of its models
+blender -b -P performances.py -- rescue-father hand-son ...         # movement, faces and cloth of single people, the names are in ALL
+python3 calm.py rescue-father hand-son ...                          # once for every new performance: cloth that lies still does not tremble
+blender -b -P render.py -- --quality preview                        # small and rough, to see the movement
+blender -b -P render.py -- --only 5.4 12.6                          # single moments in seconds
+./film.sh 4                                                         # the film itself: works for four hours, the next call goes on where it was
+python3 cut.py                                                      # glow, grain, fades and the video
 ```
 
-Every picture is a file of its own in `tools/film/out`, so it can be stopped at any time and goes on where it was. With `--part 1/2` and `--part 2/2` two
-computers share the work. After a change in the film delete the pictures it concerns. The finished `intro.mp4` belongs into `android/src/main/assets`.
+Every picture is a file of its own in `tools/film/out`, so the work can be stopped at any time. `film.sh` uses the graphics card from the beginning and the
+processor from the end of the film, and starts a process again that has not finished a picture for ten minutes. Never run two on the graphics card, they can
+block each other. After a change delete the pictures it concerns. The finished `intro.mp4` belongs into `android/src/main/assets`.
 
-| File in `tools/film` | Content |
+| File in `tools/film/blender` | Content |
 | --- | --- |
-| `film.cpp`, `frame.py` | the renderer, and how a picture is described to it |
-| `face.py`, `family.py` | heads with expressions, the family and the soldiers |
-| `car.py`, `sets.py` | the station wagon, the road through the forest, the fortress |
-| `shots.py` | the script: who does what when, and where the camera is |
-| `render.py` | the program that renders everything |
+| `script.py` | who is where and does what when, and all cameras, as plain functions of the time |
+| `test_script.py` | whether this makes sense: shots hit, nobody stands in somebody else or in the camera, the car stays on its lane (`python3 -m unittest discover tools/film/blender`) |
+| `people.py`, `clothes.py`, `cast.py`, `gear.py` | faces, skin, hair, clothes and gear of everybody |
+| `moves.py`, `act.py`, `performances.py`, `calm.py` | poses, how they become a performance with falling cloth, and the list of all of them |
+| `wagon.py`, `place.py`, `fortress.py` | the cars, the road through the forest, the fortress and the evening sky |
+| `stage.py`, `render.py`, `cut.py`, `film.sh` | sets and light of every shot, rendering, the finished film |
+
+A performance reports cloth that is torn away (`REISST AUS`) or gets caught (`LANGSAM`), such a one must not be used. The first version of the film with the path
+tracer of the sprites is still in `tools/film` (`render.py`, `film.cpp`), `export.py` uses its fortress.
 
 The font is Noto Sans under the SIL Open Font License ([assets-raw/fonts/OFL.txt](../assets-raw/fonts/OFL.txt)).

@@ -80,6 +80,6 @@ python3 tools/sprites/generate.py                       # all sprites, only rend
 python3 tools/sprites/shrink.py                         # palettes for the finished pages, before a commit
 ./gradlew :desktop:packageDistributionForCurrentOS      # desktop package for this OS with bundled Java
 python3 -m unittest discover tools/player               # tests of the player scripts
-python3 -m unittest discover tools/sprites              # tests of the models and palettes (numpy, scipy, Pillow), same for tools/film
+python3 -m unittest discover tools/sprites              # tests of the models and palettes (numpy, scipy, Pillow), same for tools/film and tools/film/blender
 deploy/test/run.sh                                      # install script scenarios in Debian 13 containers (Docker)
 ```

@@ -638,11 +638,14 @@ The owner played a test app with the new pictures for a day before the rest was 
   fight, rallies that jumped to another side, marches that a later fight on the same tile called back, zombies that defended outposts of an alliance,
   figures that vanished at the end of a fight, a wind turbine without blades and some more.
 - Intro film: `tools/film` with a renderer, faces and seven shots, `IntroFilm` plays it at the very first start. The film itself is rendered by the owner
-  on a faster computer, until then the app starts without it.
+  on a faster computer, until then the app starts without it. Rebuilt with Blender later (E-150).
 - All scenes checked for whether they make sense (E-149). Shooters aimed past their targets in seven of eight looks, somebody hammered on the plants of
   an acre, a settler turned her back to the fire and three stood around one that was no longer there, soldiers of the film fired towards the family.
   Tests: `PracticeTest`, `ShootingRangeTest`, additions to `BaseWaysTest` and `MapMotionTest`, and the first tests in Python for models and film.
 - The steel fields became scrapyards, the richest one with a crane on tracks (`scrapyard.py`). `test_scrapyard.py` checks that its load does not hang over the worker.
+- The intro was filmed once more, this time in Blender (E-150). The tests of its script found a camera that stood in an undead, a car that jumped and a gate that
+  opened too late. Looking at hands from close up found fingers that bent backwards, and a long search for cloth that tore ended at finger bones that had grown
+  to several meters because of rounding errors.
 - Two more mistakes came up on the way: holes in three roofs from the palette (E-146), and headlights in the film that were too weak to be seen.
 - `RankingsTest.aLateAnswerLeavesTheShownListAlone` can fail on a busy computer: it expects two requests that run at the same time in a fixed order.
 
