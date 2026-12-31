@@ -26,9 +26,11 @@
 >   [Dirl](https://github.com/nexus421/Dirl) and [Kodic](https://github.com/nexus421/Kodic) come first.
 
 <p align="center">
-  <img src="docs/images/camp.jpg" width="32%" alt="A new base: a camp with tents between trees">
-  <img src="docs/images/base.jpg" width="32%" alt="A base much later with the fortress Raketenbasis: a rocket on its launch pad, factories and vehicles">
-  <img src="docs/images/map.jpg" width="32%" alt="World map with player bases, zombies, resource fields and the ruined city">
+  <img src="docs/images/base.jpg" width="32%" alt="A base at HQ level 74 with a fusion reactor, workshops, tents and vehicles">
+  <img src="docs/images/map.jpg" width="32%" alt="World map with player bases, marches, zombie groups, nests and resource fields">
+  <img src="docs/images/minigame.jpg" width="32%" alt="Minigame: towers beside a winding road shoot at a wave of zombies">
+  <br>
+  <a href="docs/screenshots.md">More screenshots</a>
 </p>
 
 ## Features
@@ -117,6 +119,7 @@ clearly ahead.
 
 ## Documentation
 
+- [docs/screenshots.md](docs/screenshots.md): base, world map, minigame and windows of the app
 - [docs/DECISIONS.md](docs/DECISIONS.md): decisions and deviations from the concept
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): modules, build, tests, graphics
 - [docs/OPERATIONS.md](docs/OPERATIONS.md): configuration, deployment, admin commands, backups
