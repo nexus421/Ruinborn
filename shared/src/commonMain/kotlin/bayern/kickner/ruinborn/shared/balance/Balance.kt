@@ -64,6 +64,8 @@ data class Balance(
     val badges: BadgesBalance,
     val shop: List<ShopOffer>,
     val outposts: OutpostsBalance,
+    /** Minigame and weekly alarm. */
+    val siege: SiegeBalance,
 )
 
 /** Amount per resource. A list `[F, W, S]` in `balance.json`, an object in DTOs. */

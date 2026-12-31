@@ -7,6 +7,9 @@ enum class LightMode { AUTO, DAY, NIGHT }
 /** What stands at the buildings of the base. */
 enum class LevelBadges { NUMBER, NAME, OFF }
 
+/** Chat and reports share a button (E-159). */
+enum class MessageTab { CHAT, REPORTS }
+
 /** Display settings of this device, kept in the preferences (concept section 12). */
 class DisplaySettings(private val store: KeyValueStore) {
     var light: LightMode = read("light", LightMode.AUTO)
@@ -18,6 +21,13 @@ class DisplaySettings(private val store: KeyValueStore) {
         set(v) {
             field = v
             store.put("badges", v.name)
+        }
+
+    /** What was open last behind the button for messages. */
+    var messages: MessageTab = read("messages", MessageTab.CHAT)
+        set(v) {
+            field = v
+            store.put("messages", v.name)
         }
 
     /** At most 30 frames per second and no movement in the landscape. */
@@ -32,6 +42,13 @@ class DisplaySettings(private val store: KeyValueStore) {
         set(v) {
             field = v
             store.put("dead", v.toString())
+        }
+
+    /** The help of the minigame opens by itself before the very first run. */
+    var siegeHelpSeen: Boolean = store.get("siegeHelp") == "true"
+        set(v) {
+            field = v
+            store.put("siegeHelp", v.toString())
         }
 
     /** 0 = day, 1 = night, at [hour] of the day on this device. */

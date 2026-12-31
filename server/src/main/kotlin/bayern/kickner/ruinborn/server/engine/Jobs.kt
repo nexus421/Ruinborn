@@ -55,6 +55,7 @@ fun Ctx.handleEvent(e: ScheduledEvent) {
         EventType.HORDE -> onHorde()
         EventType.BOSS_START -> onBossStart()
         EventType.BOSS_END -> onBossEnd()
+        EventType.ALARM_END -> onAlarmEnd(e.payload.playerId!!)
     }
     if (e.type.recurring) scheduleNextRecurring(e.type, e.dueAt)
 }
@@ -223,6 +224,7 @@ fun Ctx.onDailyReset() {
     giveYearGift()
     moveMapObjects()
     planBoss()
+    rollAlarmWeek()
     ids.forEach { dirty(it) }
     changedObjects += MapObjectT.selectAll().where { MapObjectT.kind eq MapObjectKind.BASE }.map { it[MapObjectT.id] }
 }

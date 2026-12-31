@@ -232,6 +232,21 @@ class Rules(val balance: Balance, val gameSpeed: Double = 1.0) {
         return extra.filter { it.item == null } + items + Resource.entries.map { Reward(chest = it, chestAmount = step.chestAmount) }
     }
 
+    // ---------------------------------------------------------------- Alarm
+
+    /**
+     * Units that are wounded if the horde of an alarm gets through (E-162): a share of all [healthy] ones, but never more than are [atHome], than fit
+     * into one march and than there are [freeBeds].
+     */
+    fun alarmWounded(healthy: Long, atHome: Long, marchSize: Long, freeBeds: Long): Long =
+        minOf(floorSafe(healthy * balance.siege.alarm.loss), atHome, marchSize, freeBeds).coerceAtLeast(0)
+
+    /** The gift of an HQ level again, without the extras of round levels. */
+    fun alarmGift(level: Int): List<Reward> {
+        val step = balance.hqGifts.byLevel.first { level <= it.maxHq }
+        return step.items.map { Reward(item = it.item, count = it.count) } + Resource.entries.map { Reward(chest = it, chestAmount = step.chestAmount) }
+    }
+
     // ---------------------------------------------------------------- Research
 
     fun researchCost(level: Int): Cost {

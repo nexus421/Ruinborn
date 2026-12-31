@@ -67,6 +67,9 @@ class Assets : Disposable {
     }
 
     fun icon(i: IconSprite): AtlasRegion = sprites.frame(i.def)
+
+    /** An icon of the minigame, by its name in `assets-raw/siege-ui`. */
+    fun siegeIcon(name: String): AtlasRegion = checkNotNull(ui.findRegion("siege/$name")) { "siege/$name fehlt" }
     fun iconDrawable(i: IconSprite) = TextureRegionDrawable(icon(i))
 
     /** Lays the grain over the visible ground: middle gray changes nothing, darker and brighter spots do. */

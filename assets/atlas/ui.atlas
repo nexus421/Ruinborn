@@ -13,14 +13,14 @@ check
   index: 0
 chevron
   rotate: false
-  xy: 1960, 1912
+  xy: 1519, 595
   size: 64, 64
   orig: 64, 64
   offset: 0, 0
   index: 0
 disc
   rotate: false
-  xy: 532, 120
+  xy: 1192, 16
   size: 112, 112
   orig: 112, 112
   offset: 0, 0
@@ -69,14 +69,14 @@ glow
   index: 0
 hex
   rotate: false
-  xy: 500, 4
+  xy: 600, 4
   size: 96, 96
   orig: 96, 96
   offset: 0, 0
   index: 0
 hex-line
   rotate: false
-  xy: 400, 4
+  xy: 500, 4
   size: 96, 96
   orig: 96, 96
   offset: 0, 0
@@ -125,224 +125,224 @@ icon/crate
   index: 0
 icon/food
   rotate: false
-  xy: 328, 236
+  xy: 856, 236
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/gear
   rotate: false
-  xy: 460, 368
+  xy: 1032, 528
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/gift
   rotate: false
-  xy: 1032, 1056
+  xy: 1164, 660
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/help
   rotate: false
-  xy: 1164, 1188
+  xy: 1164, 528
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hero_brock
   rotate: false
-  xy: 1828, 1916
+  xy: 1568, 1656
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hero_hermes
   rotate: false
-  xy: 460, 236
+  xy: 1812, 1784
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hero_kaya
   rotate: false
-  xy: 592, 368
+  xy: 1356, 1512
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hero_nova
   rotate: false
-  xy: 1032, 924
+  xy: 1356, 1380
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hero_rhea
   rotate: false
-  xy: 1164, 1056
+  xy: 1488, 1524
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hero_viktor
   rotate: false
-  xy: 592, 236
+  xy: 1488, 1392
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hero_zeus
   rotate: false
-  xy: 724, 368
+  xy: 1620, 1524
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/hospital
   rotate: false
-  xy: 1032, 792
+  xy: 1620, 1392
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/lock
   rotate: false
-  xy: 1164, 924
+  xy: 268, 44
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/map
   rotate: false
-  xy: 724, 236
+  xy: 400, 104
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/oil
   rotate: false
-  xy: 856, 368
+  xy: 664, 104
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/power
   rotate: false
-  xy: 1032, 660
+  xy: 796, 104
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/relocate
   rotate: false
-  xy: 1164, 792
+  xy: 1296, 1188
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/report
   rotate: false
-  xy: 856, 236
+  xy: 1296, 1056
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/research
   rotate: false
-  xy: 1032, 528
+  xy: 1296, 924
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/scout
   rotate: false
-  xy: 1164, 660
+  xy: 1296, 792
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/shield
   rotate: false
-  xy: 1164, 528
+  xy: 1296, 660
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/siren
   rotate: false
-  xy: 1568, 1656
+  xy: 1296, 528
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/skull
   rotate: false
-  xy: 1812, 1784
+  xy: 928, 104
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/speedup
   rotate: false
-  xy: 1356, 1512
+  xy: 988, 368
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/star
   rotate: false
-  xy: 1356, 1380
+  xy: 988, 236
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/steel
   rotate: false
-  xy: 1488, 1524
+  xy: 1120, 396
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/sword
   rotate: false
-  xy: 1488, 1392
+  xy: 1120, 264
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/task
   rotate: false
-  xy: 1620, 1524
+  xy: 1252, 396
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/troops
   rotate: false
-  xy: 1620, 1392
+  xy: 1752, 1520
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/trophy
   rotate: false
-  xy: 268, 44
+  xy: 1752, 1388
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 icon/wood
   rotate: false
-  xy: 400, 104
+  xy: 1884, 1520
   size: 128, 128
   orig: 128, 128
   offset: 0, 0
   index: 0
 plate
   rotate: false
-  xy: 648, 136
+  xy: 700, 4
   size: 96, 96
   orig: 96, 96
   offset: 0, 0
@@ -354,23 +354,366 @@ ring
   orig: 320, 320
   offset: 0, 0
   index: 0
+siege/find_ammo
+  rotate: false
+  xy: 328, 236
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_belt
+  rotate: false
+  xy: 460, 368
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_bounty
+  rotate: false
+  xy: 1032, 1056
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_chain
+  rotate: false
+  xy: 1164, 1188
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_drill
+  rotate: false
+  xy: 1828, 1916
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_few
+  rotate: false
+  xy: 460, 236
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_gate
+  rotate: false
+  xy: 592, 368
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_glass
+  rotate: false
+  xy: 1032, 924
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_interest
+  rotate: false
+  xy: 1164, 1056
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_last
+  rotate: false
+  xy: 592, 236
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_mix
+  rotate: false
+  xy: 724, 368
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_parts
+  rotate: false
+  xy: 1032, 792
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_plots
+  rotate: false
+  xy: 1164, 924
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_risk
+  rotate: false
+  xy: 724, 236
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_scrap
+  rotate: false
+  xy: 856, 368
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_serial
+  rotate: false
+  xy: 1032, 660
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/find_star
+  rotate: false
+  xy: 1164, 792
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/fire
+  rotate: false
+  xy: 900, 13
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 0
+siege/fire
+  rotate: false
+  xy: 1700, 1709
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 1
+siege/fire
+  rotate: false
+  xy: 1308, 41
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 2
+siege/fire
+  rotate: false
+  xy: 1399, 41
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 3
+siege/fire
+  rotate: false
+  xy: 1490, 41
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 4
+siege/fire
+  rotate: false
+  xy: 1560, 1037
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 5
+siege/flash
+  rotate: false
+  xy: 1428, 529
+  size: 58, 58
+  orig: 58, 58
+  offset: 0, 0
+  index: -1
+siege/fog
+  rotate: false
+  xy: 400, 4
+  size: 96, 96
+  orig: 96, 96
+  offset: 0, 0
+  index: -1
+siege/nav
+  rotate: false
+  xy: 532, 104
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/smoke
+  rotate: false
+  xy: 1428, 773
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 0
+siege/smoke
+  rotate: false
+  xy: 1560, 946
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 1
+siege/smoke
+  rotate: false
+  xy: 1428, 682
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 2
+siege/smoke
+  rotate: false
+  xy: 1428, 591
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 3
+siege/smoke
+  rotate: false
+  xy: 1560, 855
+  size: 87, 87
+  orig: 87, 87
+  offset: 0, 0
+  index: 4
+siege/tower_flame
+  rotate: false
+  xy: 1252, 264
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/tower_mg
+  rotate: false
+  xy: 1060, 104
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/tower_mortar
+  rotate: false
+  xy: 1192, 132
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/tower_radio
+  rotate: false
+  xy: 1324, 132
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/tower_rocket
+  rotate: false
+  xy: 1384, 396
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/tower_sniper
+  rotate: false
+  xy: 1384, 264
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/tower_tesla
+  rotate: false
+  xy: 1456, 132
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/tower_wire
+  rotate: false
+  xy: 1791, 1652
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/wave
+  rotate: false
+  xy: 800, 4
+  size: 96, 96
+  orig: 96, 96
+  offset: 0, 0
+  index: -1
+siege/zombie_armored
+  rotate: false
+  xy: 1884, 1388
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_basher
+  rotate: false
+  xy: 1488, 1260
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_biter
+  rotate: false
+  xy: 1620, 1260
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_boss_caller
+  rotate: false
+  xy: 1752, 1256
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_boss_healer
+  rotate: false
+  xy: 1884, 1256
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_boss_plated
+  rotate: false
+  xy: 1428, 1128
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_mutant
+  rotate: false
+  xy: 1428, 996
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_nightmare
+  rotate: false
+  xy: 1560, 1128
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
+siege/zombie_walker
+  rotate: false
+  xy: 1428, 864
+  size: 128, 128
+  orig: 128, 128
+  offset: 0, 0
+  index: -1
 stain
   rotate: false
-  xy: 748, 172
+  xy: 1519, 791
   size: 112, 60
   orig: 112, 60
   offset: 0, 0
   index: 0
 stain
   rotate: false
-  xy: 864, 172
+  xy: 1519, 727
   size: 112, 60
   orig: 112, 60
   offset: 0, 0
   index: 1
 stain
   rotate: false
-  xy: 1356, 1316
+  xy: 1519, 663
   size: 112, 60
   orig: 112, 60
   offset: 0, 0
@@ -384,7 +727,7 @@ trample
   index: 0
 up
   rotate: false
-  xy: 1700, 1732
+  xy: 1960, 1912
   size: 64, 64
   orig: 64, 64
   offset: 0, 0

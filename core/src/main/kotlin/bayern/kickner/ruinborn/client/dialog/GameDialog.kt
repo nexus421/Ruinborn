@@ -236,6 +236,11 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
     /** Background of a pop-up. */
     protected open fun frame() = ui.theme.popup
 
+    /** The back key while this dialog is in front. */
+    open fun back() {
+        if (closable) close()
+    }
+
     /** Moves the dialog above the on-screen keyboard and keeps the field being typed in visible. */
     fun onKeyboardHeight() {
         val st = stage ?: return
@@ -266,11 +271,17 @@ abstract class GameDialog(val game: RuinbornGame, title: String) : Window(title,
         onClosed()
     }
 
-    /** Closes this dialog and opens [next] in its place. */
-    protected fun replaceBy(next: GameDialog) {
+    /** Closes this dialog and opens [next] in its place. With [atOnce] it does not slide in, for the other half of the same window. */
+    protected fun replaceBy(next: GameDialog, atOnce: Boolean = false) {
         val s = stage
         close()
-        next.show(s)
+        if (atOnce) next.showAtOnce(s) else next.show(s)
+    }
+
+    /** Like [show], but it is in its place right away. */
+    fun showAtOnce(stage: Stage?): GameDialog {
+        slide = 0f
+        return show(stage)
     }
 
     /** Shorthand for headings inside the dialog. */

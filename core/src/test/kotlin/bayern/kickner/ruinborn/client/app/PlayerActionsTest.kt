@@ -2,6 +2,7 @@ package bayern.kickner.ruinborn.client.app
 
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.dialog.AdminDialog
+import bayern.kickner.ruinborn.client.dialog.AlarmDialog
 import bayern.kickner.ruinborn.client.dialog.AllianceDialog
 import bayern.kickner.ruinborn.client.dialog.BuildingDialog
 import bayern.kickner.ruinborn.client.dialog.ChatDialog
@@ -30,6 +31,9 @@ import bayern.kickner.ruinborn.client.dialog.TrainDialog
 import bayern.kickner.ruinborn.client.net.ApiClient
 import bayern.kickner.ruinborn.client.screen.LoginScreen
 import bayern.kickner.ruinborn.client.ui.QueueKind
+import bayern.kickner.ruinborn.shared.dto.AlarmDto
+import bayern.kickner.ruinborn.shared.dto.SiegeDto
+import bayern.kickner.ruinborn.shared.siege.SiegeTheme
 import bayern.kickner.ruinborn.shared.model.AllianceRank
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Plot
@@ -72,6 +76,7 @@ class PlayerActionsTest {
         social()
         account()
         administration()
+        minigame()
     }
 
     private fun base() {
@@ -200,6 +205,23 @@ class PlayerActionsTest {
         can(ApiClient::adminCommand, command("/password Kim geheim789"), admin("players")) { tap("[FLK] Kim"); type("Neues Passwort (8–128 Zeichen)", "geheim789"); tapLast("Neues Passwort setzen") }
     }
 
+    private fun minigame() {
+        val world = normalWorld.withSiege()
+        can(ApiClient::startSiege, """POST /api/siege/runs {"mode":"ENDLESS","later":false}""", open = null, world) { world.startSiegeWorld(); tap("Säuberung"); tap("Neuer Lauf") }
+        can(ApiClient::startSiege, """POST /api/siege/runs {"mode":"ENDLESS","later":true}""", open = null, world) { world.startSiegeWorld(); tap("Säuberung"); tap("Ab Welle 11, halber Rekord"); tap("Neuer Lauf") }
+        val alarm = AlarmDto(theme = SiegeTheme.PACK, seed = 1, endsAt = System.currentTimeMillis() + 3_600_000, lives = 20)
+        can(ApiClient::startSiege, """POST /api/siege/runs {"mode":"ALARM","later":false}""", open = null, normalWorld.withSiege(SiegeDto(rules = SIEGE_TEST_RULES, alarm = alarm))) {
+            normalWorld.withSiege(SiegeDto(rules = SIEGE_TEST_RULES, alarm = alarm)).startSiegeWorld()
+            tap("Zombieangriff: Hungriges Rudel, noch #:#"); open(::AlarmDialog); tap("Verteidigen")
+        }
+        can(ApiClient::openAlarm, "POST /api/siege/alarm", open = null, normalWorld.withSiege(SiegeDto(alarm = AlarmDto(waiting = true)))) { tap("Mehr") }
+        can(ApiClient::reportSiege, """POST /api/siege/runs/5/report {"moves":"","until":0,"held":0,"over":true}""", open = null, world) {
+            world.startSiegeWorld()
+            SiegeField.of(server = null).run { press("Pause"); press("Lauf beenden"); press("Ja") }
+            settle()
+        }
+    }
+
     /** Orders over an hour ask first, and how long something takes depends on the balance values. */
     private fun TestApp.yesIfAsked() {
         if (dialog?.texts().orEmpty().any { it.shown() == "Ja" }) tap("Ja")
@@ -232,9 +254,9 @@ class PlayerActionsTest {
     fun everyDialogCanBeReached() {
         fun way(goal: KClass<out GameDialog>, vararg taps: String) = goal to taps.toList()
         val ways = listOf(
-            way(HeroesDialog::class, "Helden"), way(AllianceDialog::class, "Allianz"), way(ChatDialog::class, "Chat"), way(ReportsDialog::class, "Berichte"), way(MoreDialog::class, "Mehr"),
+            way(HeroesDialog::class, "Mehr", "Helden"), way(AllianceDialog::class, "Allianz"), way(ChatDialog::class, "Nachrichten", "Chat"), way(ReportsDialog::class, "Nachrichten", "Berichte (#)"), way(MoreDialog::class, "Mehr"),
             way(QueueDialog::class, "Bau #/#"), way(QueueDialog::class, "Truppen #/#"), way(QueueDialog::class, "Forschung"), way(GuideDialog::class, "Macht"),
-            way(ShieldDialog::class, "Schild aktivieren"), way(TasksDialog::class, "Nächstes Ziel"), way(ReportDetailDialog::class, "Berichte", "Nachricht"),
+            way(ShieldDialog::class, "Schild aktivieren"), way(TasksDialog::class, "Nächstes Ziel"), way(ReportDetailDialog::class, "Nachrichten", "Berichte (#)", "Nachricht"),
             way(TasksDialog::class, "Mehr", "Aufgaben und Erfolge"), way(InventoryDialog::class, "Mehr", "Inventar"), way(ResearchDialog::class, "Mehr", "Forschung"),
             way(RankingsDialog::class, "Mehr", "Ranglisten"), way(ShopDialog::class, "Mehr", "Shop"), way(GuideDialog::class, "Mehr", "Spielhilfe"),
             way(ProfileDialog::class, "Mehr", "Profil und Kosmetik"), way(RulesDialog::class, "Mehr", "Serverregeln"), way(SettingsDialog::class, "Mehr", "Einstellungen"),

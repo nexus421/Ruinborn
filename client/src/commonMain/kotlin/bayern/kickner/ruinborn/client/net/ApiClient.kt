@@ -45,6 +45,10 @@ import bayern.kickner.ruinborn.shared.dto.ResearchRequest
 import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.ServerCodeRequest
 import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
+import bayern.kickner.ruinborn.shared.dto.SiegeReportRequest
+import bayern.kickner.ruinborn.shared.dto.SiegeResultDto
+import bayern.kickner.ruinborn.shared.dto.SiegeRunDto
+import bayern.kickner.ruinborn.shared.dto.SiegeStartRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
 import bayern.kickner.ruinborn.shared.dto.TokenResponse
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
@@ -322,6 +326,11 @@ class ApiClient(
     suspend fun ranking(kind: String) = get("/api/rankings/$kind", RankingDto.serializer())
     suspend fun profile(id: Long) = get("/api/players/$id", PlayerProfileDto.serializer())
     suspend fun equip(r: CosmeticEquipRequest) = state("/api/cosmetics/equip", r)
+
+    // ---------------------------------------------------------------- Minigame (E-151)
+    suspend fun openAlarm() = state("/api/siege/alarm")
+    suspend fun startSiege(r: SiegeStartRequest) = post("/api/siege/runs", SiegeRunDto.serializer(), r)
+    suspend fun reportSiege(run: Long, r: SiegeReportRequest) = post("/api/siege/runs/$run/report", SiegeResultDto.serializer(), r)
 
     // ---------------------------------------------------------------- Administration (E-71)
     suspend fun admin() = get("/api/admin", AdminDto.serializer())

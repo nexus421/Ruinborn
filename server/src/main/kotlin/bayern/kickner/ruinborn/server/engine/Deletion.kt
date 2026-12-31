@@ -57,9 +57,11 @@ private const val MIN_DOWNTIME_MS = MS_PER_HOUR
 
 /**
  * Nobody could log in while the server was off for [ms], so this time must not count as inactivity (E-118). Moves everything that
- * offline shields, leaders and the deletion are measured by, before the overdue jobs run. The end of a running ban stays.
+ * offline shields, leaders and the deletion are measured by, before the overdue jobs run. The end of a running ban stays. Alarms run for a day only,
+ * so for them every minute counts.
  */
 fun Ctx.skipDowntime(ms: Long) {
+    delayAlarms(ms)
     if (ms < MIN_DOWNTIME_MS) return
     PlayerT.selectAll().toList().forEach { row ->
         PlayerT.update({ PlayerT.id eq row[PlayerT.id] }) {

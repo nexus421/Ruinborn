@@ -1,18 +1,23 @@
 package bayern.kickner.ruinborn.client.screen
 
 import bayern.kickner.ruinborn.client.RuinbornGame
+import bayern.kickner.ruinborn.client.dialog.AlarmDialog
 import bayern.kickner.ruinborn.client.dialog.BuildingDialog
 import bayern.kickner.ruinborn.client.dialog.buildProblem
 import bayern.kickner.ruinborn.client.dialog.openStartDialog
 import bayern.kickner.ruinborn.client.render.BaseContent
 import bayern.kickner.ruinborn.client.render.BaseLook
+import bayern.kickner.ruinborn.client.render.Horde
+import bayern.kickner.ruinborn.client.render.Waiter
 import bayern.kickner.ruinborn.client.render.gfx.Iso
 import bayern.kickner.ruinborn.client.render.throughTheGateOf
+import bayern.kickner.ruinborn.client.ui.isRunning
 import bayern.kickner.ruinborn.client.ui.onBase
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.Plot
+import bayern.kickner.ruinborn.shared.siege.SiegeTheme
 import com.badlogic.gdx.Gdx
 
 /** Base view with 20 building plots: swiping pans, two fingers or the mouse wheel zoom (concept section 12). */
@@ -55,9 +60,29 @@ class BaseScreen(game: RuinbornGame) : WorldScreen(game, onMap = false) {
         return BaseLook(
             time, now, night(), p.cosmetics.skin, game.settings.badges, lively = game.settings.saver.not(), dead = game.settings.dead, marches = p.marches.throughTheGateOf(p.base.x, p.base.y), selected = selected,
             battle = s.battles.any { it.event.targetKind == MapObjectKind.BASE && it.event.defenderId == p.playerId && now < it.until },
-            alarm = p.incoming.any { it.onBase },
+            alarm = p.incoming.any { it.onBase }, horde = horde(p),
         )
     }
+
+    /** The horde of the running alarm. It only depends on its seed. */
+    private var horde: Pair<Int, List<Waiter>>? = null
+
+    private fun horde(p: PlayerState): List<Waiter> {
+        val a = p.siege?.alarm?.takeIf { it.isRunning } ?: return emptyList()
+        horde?.takeIf { it.first == a.seed }?.let { return it.second }
+        val gate = game.assets.layout.gate
+        return Horde.of(a.seed, a.theme ?: SiegeTheme.FOG, (gate.from + gate.to) / 2, gate.y).also { horde = a.seed to it }
+    }
+
+    /** Moves the camera to the gate. */
+    fun showGate() {
+        val gate = game.assets.layout.gate
+        camera.position.set(Iso.screenX((gate.from + gate.to) / 2, gate.y + 1.5f), Iso.screenY((gate.from + gate.to) / 2, gate.y + 1.5f), 0f)
+        camera.zoom = 1f
+        clampCamera()
+    }
+
+    internal fun lookNow(): BaseLook? = look()
 
     private var current: BaseLook? = null
 
@@ -75,6 +100,10 @@ class BaseScreen(game: RuinbornGame) : WorldScreen(game, onMap = false) {
 
     override fun onTap(sx: Float, sy: Float) {
         if (game.client.state.player == null) return
+        if (renderer.hordeAt(sx, sy)) {
+            AlarmDialog(game).show(stage)
+            return
+        }
         val plot = renderer.plotAt(sx, sy) ?: return
         selected = plot
         BuildingDialog(game, plot).apply { onClosed = { selected = null } }.show(stage)

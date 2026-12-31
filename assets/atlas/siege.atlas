@@ -1,0 +1,1070 @@
+
+siege.png
+size: 2048, 2048
+format: RGBA8888
+filter: MipMapLinearNearest, Linear
+repeat: none
+ground/bush
+  rotate: false
+  xy: 806, 806
+  size: 100, 105
+  orig: 108, 108
+  offset: 7, 1
+  index: 1
+ground/bush
+  rotate: false
+  xy: 980, 1452
+  size: 103, 101
+  orig: 106, 108
+  offset: 2, 1
+  index: 0
+ground/car
+  rotate: false
+  xy: 1397, 1645
+  size: 96, 125
+  orig: 96, 126
+  offset: 0, 1
+  index: 1
+ground/car
+  rotate: false
+  xy: 681, 802
+  size: 121, 104
+  orig: 122, 108
+  offset: 0, 1
+  index: 2
+ground/car
+  rotate: false
+  xy: 1740, 1501
+  size: 122, 99
+  orig: 126, 102
+  offset: 3, 1
+  index: 5
+ground/car
+  rotate: false
+  xy: 1866, 1504
+  size: 123, 95
+  orig: 124, 96
+  offset: 0, 1
+  index: 0
+ground/car
+  rotate: false
+  xy: 1866, 1410
+  size: 124, 90
+  orig: 126, 90
+  offset: 2, 0
+  index: 4
+ground/car
+  rotate: false
+  xy: 741, 1275
+  size: 80, 126
+  orig: 80, 128
+  offset: 0, 0
+  index: 6
+ground/car
+  rotate: false
+  xy: 742, 1146
+  size: 84, 125
+  orig: 84, 126
+  offset: 0, 1
+  index: 3
+ground/car
+  rotate: false
+  xy: 742, 1027
+  size: 111, 115
+  orig: 114, 118
+  offset: 2, 1
+  index: 7
+ground/fir
+  rotate: false
+  xy: 1466, 1781
+  size: 77, 81
+  orig: 80, 88
+  offset: 3, 1
+  index: 0
+ground/fir
+  rotate: false
+  xy: 825, 1303
+  size: 96, 98
+  orig: 98, 106
+  offset: 2, 1
+  index: 1
+ground/plot
+  rotate: false
+  xy: 809, 688
+  size: 114, 114
+  orig: 116, 116
+  offset: 1, 1
+  index: -1
+ground/rock
+  rotate: false
+  xy: 487, 4
+  size: 107, 100
+  orig: 110, 108
+  offset: 0, 0
+  index: 0
+ground/rock
+  rotate: false
+  xy: 830, 1207
+  size: 102, 92
+  orig: 114, 96
+  offset: 12, 4
+  index: 1
+ground/ruin
+  rotate: false
+  xy: 1835, 1739
+  size: 139, 122
+  orig: 148, 124
+  offset: 9, 2
+  index: 2
+ground/ruin
+  rotate: false
+  xy: 685, 665
+  size: 120, 133
+  orig: 126, 138
+  offset: 0, 0
+  index: 1
+ground/ruin
+  rotate: false
+  xy: 652, 222
+  size: 130, 107
+  orig: 130, 108
+  offset: 0, 1
+  index: 0
+ground/tree
+  rotate: false
+  xy: 592, 1095
+  size: 146, 144
+  orig: 160, 166
+  offset: 14, 1
+  index: 3
+ground/tree
+  rotate: false
+  xy: 792, 334
+  size: 130, 131
+  orig: 170, 146
+  offset: 39, 1
+  index: 2
+ground/tree
+  rotate: false
+  xy: 808, 535
+  size: 120, 126
+  orig: 134, 152
+  offset: 14, 0
+  index: 1
+ground/tree
+  rotate: false
+  xy: 1087, 1454
+  size: 101, 112
+  orig: 104, 134
+  offset: 2, 1
+  index: 0
+tower/flame/base
+  rotate: false
+  xy: 1914, 1603
+  size: 130, 132
+  orig: 130, 132
+  offset: 0, 0
+  index: -1
+tower/flame/head
+  rotate: false
+  xy: 742, 963
+  size: 125, 60
+  orig: 152, 62
+  offset: 26, 1
+  index: -1
+tower/mg/base
+  rotate: false
+  xy: 213, 42
+  size: 130, 134
+  orig: 130, 134
+  offset: 0, 0
+  index: -1
+tower/mg/head
+  rotate: false
+  xy: 367, 4
+  size: 116, 45
+  orig: 152, 52
+  offset: 35, 6
+  index: -1
+tower/mortar/base
+  rotate: false
+  xy: 347, 53
+  size: 132, 134
+  orig: 132, 134
+  offset: 0, 0
+  index: -1
+tower/mortar/head
+  rotate: false
+  xy: 830, 1151
+  size: 75, 52
+  orig: 78, 54
+  offset: 2, 1
+  index: -1
+tower/radio/base
+  rotate: false
+  xy: 1776, 1604
+  size: 134, 131
+  orig: 134, 132
+  offset: 0, 1
+  index: -1
+tower/radio/head
+  rotate: false
+  xy: 1098, 1358
+  size: 85, 92
+  orig: 106, 94
+  offset: 20, 1
+  index: -1
+tower/rocket/base
+  rotate: false
+  xy: 672, 535
+  size: 132, 126
+  orig: 132, 126
+  offset: 0, 0
+  index: -1
+tower/rocket/head
+  rotate: false
+  xy: 936, 1228
+  size: 100, 76
+  orig: 108, 78
+  offset: 7, 1
+  index: -1
+tower/sniper/base
+  rotate: false
+  xy: 427, 1241
+  size: 156, 160
+  orig: 156, 160
+  offset: 0, 0
+  index: -1
+tower/sniper/head
+  rotate: false
+  xy: 730, 915
+  size: 120, 44
+  orig: 164, 54
+  offset: 43, 9
+  index: -1
+tower/tesla/base
+  rotate: false
+  xy: 656, 333
+  size: 132, 132
+  orig: 132, 132
+  offset: 0, 0
+  index: -1
+tower/wire/base
+  rotate: false
+  xy: 1609, 1499
+  size: 127, 131
+  orig: 128, 132
+  offset: 1, 0
+  index: -1
+wall/concrete/door
+  rotate: false
+  xy: 211, 754
+  size: 150, 34
+  orig: 152, 36
+  offset: 1, 1
+  index: -1
+wall/concrete/post
+  rotate: false
+  xy: 587, 1243
+  size: 150, 158
+  orig: 150, 162
+  offset: 0, 0
+  index: -1
+wall/concrete/wall
+  rotate: false
+  xy: 235, 1813
+  size: 288, 52
+  orig: 290, 54
+  offset: 1, 1
+  index: -1
+wall/logs/door
+  rotate: false
+  xy: 209, 554
+  size: 150, 34
+  orig: 152, 36
+  offset: 1, 1
+  index: -1
+wall/logs/post
+  rotate: false
+  xy: 211, 792
+  size: 150, 158
+  orig: 150, 162
+  offset: 0, 0
+  index: -1
+wall/logs/wall
+  rotate: false
+  xy: 421, 1405
+  size: 288, 28
+  orig: 290, 38
+  offset: 1, 1
+  index: -1
+wall/scrap/door
+  rotate: false
+  xy: 213, 4
+  size: 150, 34
+  orig: 152, 36
+  offset: 1, 1
+  index: -1
+wall/scrap/post
+  rotate: false
+  xy: 209, 592
+  size: 150, 158
+  orig: 150, 162
+  offset: 0, 0
+  index: -1
+wall/scrap/wall
+  rotate: false
+  xy: 819, 1824
+  size: 288, 41
+  orig: 290, 48
+  offset: 1, 6
+  index: -1
+wall/steel/door
+  rotate: false
+  xy: 484, 195
+  size: 150, 34
+  orig: 152, 36
+  offset: 1, 1
+  index: -1
+wall/steel/post
+  rotate: false
+  xy: 201, 392
+  size: 150, 158
+  orig: 150, 162
+  offset: 0, 0
+  index: -1
+wall/steel/wall
+  rotate: false
+  xy: 527, 1811
+  size: 288, 54
+  orig: 290, 56
+  offset: 1, 1
+  index: -1
+wire/bend
+  rotate: false
+  xy: 229, 977
+  size: 164, 64
+  orig: 172, 66
+  offset: 7, 1
+  index: 0
+wire/bend
+  rotate: false
+  xy: 365, 734
+  size: 164, 63
+  orig: 172, 66
+  offset: 7, 1
+  index: 1
+wire/road
+  rotate: false
+  xy: 340, 191
+  size: 140, 62
+  orig: 144, 66
+  offset: 3, 1
+  index: 0
+wire/road
+  rotate: false
+  xy: 661, 469
+  size: 140, 62
+  orig: 144, 66
+  offset: 3, 1
+  index: 1
+wire/road
+  rotate: false
+  xy: 638, 156
+  size: 140, 62
+  orig: 144, 64
+  offset: 3, 0
+  index: 2
+zombie/armored/die
+  rotate: false
+  xy: 522, 802
+  size: 155, 104
+  orig: 290, 136
+  offset: 1, 32
+  index: 0
+zombie/armored/walk
+  rotate: false
+  xy: 484, 108
+  size: 137, 83
+  orig: 190, 94
+  offset: 51, 9
+  index: 1
+zombie/armored/walk
+  rotate: false
+  xy: 1201, 1562
+  size: 134, 84
+  orig: 188, 88
+  offset: 52, 2
+  index: 0
+zombie/armored/walk
+  rotate: false
+  xy: 1339, 1557
+  size: 133, 84
+  orig: 192, 98
+  offset: 57, 12
+  index: 2
+zombie/armored/walk
+  rotate: false
+  xy: 792, 246
+  size: 127, 84
+  orig: 188, 88
+  offset: 59, 2
+  index: 4
+zombie/armored/walk
+  rotate: false
+  xy: 786, 159
+  size: 126, 83
+  orig: 194, 94
+  offset: 66, 9
+  index: 3
+zombie/armored/walk
+  rotate: false
+  xy: 1740, 1414
+  size: 121, 83
+  orig: 178, 94
+  offset: 55, 2
+  index: 5
+zombie/armored/walk
+  rotate: false
+  xy: 853, 1470
+  size: 123, 83
+  orig: 180, 94
+  offset: 55, 2
+  index: 7
+zombie/armored/walk
+  rotate: false
+  xy: 1192, 1474
+  size: 118, 84
+  orig: 180, 98
+  offset: 60, 2
+  index: 6
+zombie/basher/die
+  rotate: false
+  xy: 229, 1327
+  size: 188, 110
+  orig: 356, 156
+  offset: 1, 45
+  index: 0
+zombie/basher/walk
+  rotate: false
+  xy: 1111, 1775
+  size: 174, 90
+  orig: 274, 100
+  offset: 97, 7
+  index: 0
+zombie/basher/walk
+  rotate: false
+  xy: 1289, 1774
+  size: 173, 88
+  orig: 284, 94
+  offset: 109, 4
+  index: 7
+zombie/basher/walk
+  rotate: false
+  xy: 853, 1557
+  size: 171, 88
+  orig: 282, 94
+  offset: 108, 4
+  index: 5
+zombie/basher/walk
+  rotate: false
+  xy: 230, 1045
+  size: 169, 89
+  orig: 262, 104
+  offset: 90, 12
+  index: 1
+zombie/basher/walk
+  rotate: false
+  xy: 403, 1022
+  size: 168, 88
+  orig: 284, 94
+  offset: 114, 3
+  index: 6
+zombie/basher/walk
+  rotate: false
+  xy: 575, 1003
+  size: 163, 88
+  orig: 258, 106
+  offset: 92, 16
+  index: 2
+zombie/basher/walk
+  rotate: false
+  xy: 397, 928
+  size: 167, 90
+  orig: 274, 100
+  offset: 104, 7
+  index: 4
+zombie/basher/walk
+  rotate: false
+  xy: 568, 910
+  size: 158, 89
+  orig: 262, 104
+  offset: 101, 12
+  index: 3
+zombie/biter/die
+  rotate: false
+  xy: 515, 477
+  size: 142, 82
+  orig: 266, 118
+  offset: 1, 36
+  index: 0
+zombie/biter/walk
+  rotate: false
+  xy: 598, 5
+  size: 123, 67
+  orig: 172, 76
+  offset: 47, 6
+  index: 1
+zombie/biter/walk
+  rotate: false
+  xy: 1314, 1484
+  size: 121, 69
+  orig: 170, 74
+  offset: 46, 3
+  index: 0
+zombie/biter/walk
+  rotate: false
+  xy: 1192, 1404
+  size: 120, 66
+  orig: 174, 76
+  offset: 51, 7
+  index: 2
+zombie/biter/walk
+  rotate: false
+  xy: 1316, 1411
+  size: 114, 69
+  orig: 170, 74
+  offset: 53, 3
+  index: 4
+zombie/biter/walk
+  rotate: false
+  xy: 980, 1381
+  size: 114, 67
+  orig: 176, 76
+  offset: 60, 6
+  index: 3
+zombie/biter/walk
+  rotate: false
+  xy: 925, 1308
+  size: 111, 69
+  orig: 162, 78
+  offset: 48, 3
+  index: 7
+zombie/biter/walk
+  rotate: false
+  xy: 1040, 1285
+  size: 110, 69
+  orig: 162, 78
+  offset: 49, 3
+  index: 5
+zombie/biter/walk
+  rotate: false
+  xy: 936, 1155
+  size: 106, 69
+  orig: 162, 80
+  offset: 53, 2
+  index: 6
+zombie/boss_caller/die
+  rotate: false
+  xy: 4, 5
+  size: 205, 171
+  orig: 382, 242
+  offset: 1, 71
+  index: 0
+zombie/boss_caller/walk
+  rotate: false
+  xy: 235, 1869
+  size: 227, 175
+  orig: 322, 202
+  offset: 93, 25
+  index: 1
+zombie/boss_caller/walk
+  rotate: false
+  xy: 4, 1496
+  size: 221, 179
+  orig: 314, 202
+  offset: 91, 21
+  index: 0
+zombie/boss_caller/walk
+  rotate: false
+  xy: 4, 954
+  size: 221, 174
+  orig: 324, 206
+  offset: 101, 30
+  index: 2
+zombie/boss_caller/walk
+  rotate: false
+  xy: 922, 1869
+  size: 210, 175
+  orig: 326, 202
+  offset: 114, 25
+  index: 3
+zombie/boss_caller/walk
+  rotate: false
+  xy: 1564, 1865
+  size: 209, 179
+  orig: 312, 202
+  offset: 101, 21
+  index: 4
+zombie/boss_caller/walk
+  rotate: false
+  xy: 4, 180
+  size: 193, 185
+  orig: 294, 206
+  offset: 99, 19
+  index: 6
+zombie/boss_caller/walk
+  rotate: false
+  xy: 442, 1624
+  size: 202, 183
+  orig: 298, 204
+  offset: 94, 19
+  index: 7
+zombie/boss_caller/walk
+  rotate: false
+  xy: 648, 1624
+  size: 201, 183
+  orig: 298, 204
+  offset: 95, 19
+  index: 5
+zombie/boss_healer/die
+  rotate: false
+  xy: 853, 1649
+  size: 205, 171
+  orig: 382, 242
+  offset: 1, 71
+  index: 0
+zombie/boss_healer/walk
+  rotate: false
+  xy: 466, 1869
+  size: 227, 175
+  orig: 322, 202
+  offset: 93, 25
+  index: 1
+zombie/boss_healer/walk
+  rotate: false
+  xy: 4, 1313
+  size: 221, 179
+  orig: 314, 202
+  offset: 91, 21
+  index: 0
+zombie/boss_healer/walk
+  rotate: false
+  xy: 697, 1869
+  size: 221, 175
+  orig: 324, 206
+  offset: 101, 29
+  index: 2
+zombie/boss_healer/walk
+  rotate: false
+  xy: 1136, 1869
+  size: 210, 175
+  orig: 326, 202
+  offset: 114, 25
+  index: 3
+zombie/boss_healer/walk
+  rotate: false
+  xy: 1777, 1865
+  size: 209, 179
+  orig: 312, 202
+  offset: 101, 21
+  index: 4
+zombie/boss_healer/walk
+  rotate: false
+  xy: 230, 1138
+  size: 193, 185
+  orig: 294, 206
+  offset: 99, 19
+  index: 6
+zombie/boss_healer/walk
+  rotate: false
+  xy: 438, 1437
+  size: 202, 183
+  orig: 298, 204
+  offset: 94, 19
+  index: 7
+zombie/boss_healer/walk
+  rotate: false
+  xy: 644, 1437
+  size: 201, 183
+  orig: 298, 204
+  offset: 95, 19
+  index: 5
+zombie/boss_plated/die
+  rotate: false
+  xy: 229, 1441
+  size: 205, 181
+  orig: 382, 242
+  offset: 1, 61
+  index: 0
+zombie/boss_plated/walk
+  rotate: false
+  xy: 4, 1866
+  size: 227, 178
+  orig: 322, 202
+  offset: 93, 22
+  index: 1
+zombie/boss_plated/walk
+  rotate: false
+  xy: 4, 1679
+  size: 221, 183
+  orig: 314, 202
+  offset: 91, 17
+  index: 0
+zombie/boss_plated/walk
+  rotate: false
+  xy: 4, 1132
+  size: 222, 177
+  orig: 324, 206
+  offset: 100, 27
+  index: 2
+zombie/boss_plated/walk
+  rotate: false
+  xy: 4, 760
+  size: 203, 190
+  orig: 298, 204
+  offset: 93, 12
+  index: 7
+zombie/boss_plated/walk
+  rotate: false
+  xy: 4, 566
+  size: 201, 190
+  orig: 298, 204
+  offset: 95, 12
+  index: 5
+zombie/boss_plated/walk
+  rotate: false
+  xy: 4, 369
+  size: 193, 193
+  orig: 294, 206
+  offset: 99, 11
+  index: 6
+zombie/boss_plated/walk
+  rotate: false
+  xy: 1350, 1866
+  size: 210, 178
+  orig: 326, 202
+  offset: 114, 22
+  index: 3
+zombie/boss_plated/walk
+  rotate: false
+  xy: 229, 1626
+  size: 209, 183
+  orig: 312, 202
+  offset: 101, 17
+  index: 4
+zombie/mutant/die
+  rotate: false
+  xy: 511, 365
+  size: 141, 108
+  orig: 262, 156
+  offset: 1, 48
+  index: 0
+zombie/mutant/walk
+  rotate: false
+  xy: 533, 688
+  size: 148, 110
+  orig: 210, 126
+  offset: 60, 14
+  index: 0
+zombie/mutant/walk
+  rotate: false
+  xy: 363, 492
+  size: 148, 107
+  orig: 216, 130
+  offset: 66, 21
+  index: 2
+zombie/mutant/walk
+  rotate: false
+  xy: 355, 381
+  size: 152, 107
+  orig: 214, 126
+  offset: 60, 17
+  index: 1
+zombie/mutant/walk
+  rotate: false
+  xy: 1547, 1754
+  size: 140, 107
+  orig: 216, 126
+  offset: 74, 17
+  index: 3
+zombie/mutant/walk
+  rotate: false
+  xy: 1691, 1751
+  size: 140, 110
+  orig: 208, 126
+  offset: 66, 14
+  index: 4
+zombie/mutant/walk
+  rotate: false
+  xy: 1497, 1637
+  size: 136, 113
+  orig: 200, 128
+  offset: 62, 13
+  index: 7
+zombie/mutant/walk
+  rotate: false
+  xy: 1637, 1634
+  size: 135, 113
+  orig: 200, 128
+  offset: 63, 13
+  index: 5
+zombie/mutant/walk
+  rotate: false
+  xy: 1476, 1518
+  size: 129, 115
+  orig: 196, 128
+  offset: 65, 11
+  index: 6
+zombie/nightmare/die
+  rotate: false
+  xy: 353, 257
+  size: 150, 120
+  orig: 280, 172
+  offset: 1, 52
+  index: 0
+zombie/nightmare/walk
+  rotate: false
+  xy: 427, 1114
+  size: 161, 123
+  orig: 228, 140
+  offset: 65, 15
+  index: 0
+zombie/nightmare/walk
+  rotate: false
+  xy: 1062, 1650
+  size: 165, 121
+  orig: 234, 142
+  offset: 67, 19
+  index: 1
+zombie/nightmare/walk
+  rotate: false
+  xy: 1231, 1650
+  size: 162, 120
+  orig: 236, 144
+  offset: 72, 22
+  index: 2
+zombie/nightmare/walk
+  rotate: false
+  xy: 201, 261
+  size: 148, 127
+  orig: 220, 142
+  offset: 70, 13
+  index: 5
+zombie/nightmare/walk
+  rotate: false
+  xy: 365, 801
+  size: 153, 123
+  orig: 228, 140
+  offset: 73, 15
+  index: 4
+zombie/nightmare/walk
+  rotate: false
+  xy: 363, 603
+  size: 148, 127
+  orig: 218, 142
+  offset: 68, 13
+  index: 7
+zombie/nightmare/walk
+  rotate: false
+  xy: 515, 563
+  size: 153, 121
+  orig: 238, 142
+  offset: 83, 19
+  index: 3
+zombie/nightmare/walk
+  rotate: false
+  xy: 507, 233
+  size: 141, 128
+  orig: 216, 142
+  offset: 73, 12
+  index: 6
+zombie/walker_a/die
+  rotate: false
+  xy: 201, 180
+  size: 135, 77
+  orig: 254, 108
+  offset: 1, 31
+  index: 0
+zombie/walker_a/walk
+  rotate: false
+  xy: 805, 469
+  size: 113, 62
+  orig: 158, 66
+  offset: 43, 2
+  index: 0
+zombie/walker_a/walk
+  rotate: false
+  xy: 871, 1405
+  size: 105, 61
+  orig: 162, 68
+  offset: 55, 5
+  index: 3
+zombie/walker_a/walk
+  rotate: false
+  xy: 1187, 1339
+  size: 115, 61
+  orig: 160, 68
+  offset: 43, 5
+  index: 1
+zombie/walker_a/walk
+  rotate: false
+  xy: 764, 30
+  size: 112, 59
+  orig: 160, 68
+  offset: 46, 7
+  index: 2
+zombie/walker_a/walk
+  rotate: false
+  xy: 857, 1085
+  size: 107, 62
+  orig: 158, 66
+  offset: 49, 2
+  index: 4
+zombie/walker_a/walk
+  rotate: false
+  xy: 968, 1089
+  size: 102, 62
+  orig: 150, 70
+  offset: 46, 2
+  index: 5
+zombie/walker_a/walk
+  rotate: false
+  xy: 968, 1023
+  size: 103, 62
+  orig: 150, 70
+  offset: 45, 2
+  index: 7
+zombie/walker_a/walk
+  rotate: false
+  xy: 1632, 1236
+  size: 99, 62
+  orig: 150, 72
+  offset: 49, 2
+  index: 6
+zombie/walker_b/die
+  rotate: false
+  xy: 625, 76
+  size: 135, 76
+  orig: 254, 108
+  offset: 1, 32
+  index: 0
+zombie/walker_b/walk
+  rotate: false
+  xy: 1154, 1274
+  size: 115, 61
+  orig: 160, 68
+  offset: 43, 5
+  index: 1
+zombie/walker_b/walk
+  rotate: false
+  xy: 1154, 1208
+  size: 113, 62
+  orig: 158, 66
+  offset: 43, 2
+  index: 0
+zombie/walker_b/walk
+  rotate: false
+  xy: 1439, 1455
+  size: 112, 59
+  orig: 160, 68
+  offset: 46, 7
+  index: 2
+zombie/walker_b/walk
+  rotate: false
+  xy: 1435, 1325
+  size: 107, 62
+  orig: 158, 66
+  offset: 49, 2
+  index: 4
+zombie/walker_b/walk
+  rotate: false
+  xy: 1417, 1260
+  size: 105, 61
+  orig: 162, 68
+  offset: 55, 5
+  index: 3
+zombie/walker_b/walk
+  rotate: false
+  xy: 1551, 1368
+  size: 103, 62
+  orig: 150, 70
+  offset: 45, 2
+  index: 7
+zombie/walker_b/walk
+  rotate: false
+  xy: 1526, 1236
+  size: 102, 62
+  orig: 150, 70
+  offset: 46, 2
+  index: 5
+zombie/walker_b/walk
+  rotate: false
+  xy: 1653, 1302
+  size: 99, 62
+  orig: 150, 72
+  offset: 49, 2
+  index: 6
+zombie/walker_c/die
+  rotate: false
+  xy: 1062, 1570
+  size: 135, 76
+  orig: 254, 108
+  offset: 1, 32
+  index: 0
+zombie/walker_c/walk
+  rotate: false
+  xy: 1316, 1346
+  size: 115, 61
+  orig: 160, 68
+  offset: 43, 5
+  index: 1
+zombie/walker_c/walk
+  rotate: false
+  xy: 782, 93
+  size: 113, 62
+  orig: 158, 66
+  offset: 43, 2
+  index: 0
+zombie/walker_c/walk
+  rotate: false
+  xy: 1435, 1391
+  size: 112, 60
+  orig: 160, 70
+  offset: 46, 8
+  index: 2
+zombie/walker_c/walk
+  rotate: false
+  xy: 1306, 1280
+  size: 107, 62
+  orig: 158, 66
+  offset: 49, 2
+  index: 4
+zombie/walker_c/walk
+  rotate: false
+  xy: 1555, 1434
+  size: 105, 61
+  orig: 162, 68
+  offset: 55, 5
+  index: 3
+zombie/walker_c/walk
+  rotate: false
+  xy: 1546, 1302
+  size: 103, 62
+  orig: 150, 70
+  offset: 45, 2
+  index: 7
+zombie/walker_c/walk
+  rotate: false
+  xy: 1756, 1348
+  size: 102, 62
+  orig: 150, 70
+  offset: 46, 2
+  index: 5
+zombie/walker_c/walk
+  rotate: false
+  xy: 1862, 1344
+  size: 99, 62
+  orig: 150, 72
+  offset: 49, 2
+  index: 6

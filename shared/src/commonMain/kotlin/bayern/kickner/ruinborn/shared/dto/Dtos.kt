@@ -233,6 +233,8 @@ data class PlayerState(
     val openChatReports: Int = 0,
     /** The emergency recall is ready from this time on, `null` before its HQ level (E-98). Older servers do not send it. */
     val emergencyRecallAt: Long? = null,
+    /** Record and finds of the minigame. Older servers do not send it, then the app hides the minigame. */
+    val siege: SiegeDto? = null,
 )
 
 // ---------------------------------------------------------------- Map
@@ -524,11 +526,13 @@ data class RankingEntryDto(
     val value: Long,
     val allianceTag: String? = null,
     val frame: Cosmetic? = null,
+    /** Only in the list `siege`: the HQ the record was reached with. */
+    val hq: Int? = null,
 )
 
 /**
- * [kind]: `player-power`, `alliance-power`, a [Stat] in lower case, or `alliance-kills` and `alliance-bosses`. The last two and every statistic
- * also exist for the running week, with `-week` at the end.
+ * [kind]: `player-power`, `alliance-power`, `siege`, a [Stat] in lower case, or `alliance-kills` and `alliance-bosses`. The last two and every
+ * statistic also exist for the running week, with `-week` at the end. `siege` is the most waves held in one run of the minigame.
  */
 @Serializable
 data class RankingDto(val kind: String, val entries: List<RankingEntryDto>, val own: RankingEntryDto? = null)
@@ -549,6 +553,9 @@ data class PlayerProfileDto(
     val createdAt: Long = 0,
     /** Everything but [Stat.SUPPORT], which only the own alliance sees in its ranking. */
     val stats: List<StatDto> = emptyList(),
+    /** Record in the minigame and the HQ it was reached with, 0 without one. */
+    val siegeRecord: Int = 0,
+    val siegeHq: Int = 0,
 )
 
 @Serializable

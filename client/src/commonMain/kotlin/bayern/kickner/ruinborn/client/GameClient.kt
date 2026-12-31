@@ -216,6 +216,14 @@ class GameClient(
         return reloadMap() && reloadChat("world") && (state.player?.alliance == null || reloadChat("alliance"))
     }
 
+    /** Loads numbers and state once and calls [onDone] on the UI thread, also without an answer. */
+    fun reloadThen(onDone: () -> Unit) {
+        io.launch {
+            if (reloadBalance()) refreshStateNow()
+            onUi(onDone)
+        }
+    }
+
     private suspend fun reloadBalance(): Boolean =
         api.balance(balanceEtag).let { r ->
             // The server answered, but with rules from before this version.
@@ -308,6 +316,21 @@ class GameClient(
                 if (r is ApiResult.Fail && r.status != 401 && r.status != 426) onToast(r.message)
                 onDone(r)
             }
+        }
+    }
+
+    private var opening = false
+
+    /**
+     * The player touches the app. An alarm that waits begins with that (E-160), not with loading the state: an app that is left open does that by
+     * itself. Without an answer the next touch tries again, nobody has to know. Only on the UI thread.
+     */
+    fun playerIsHere() {
+        if (opening || state.player?.siege?.alarm?.waiting != true) return
+        opening = true
+        io.launch {
+            api.openAlarm().valueOrNull?.let { applyState(it) }
+            onUi { opening = false }
         }
     }
 

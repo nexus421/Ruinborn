@@ -61,6 +61,7 @@ import bayern.kickner.ruinborn.server.engine.markActive
 import bayern.kickner.ruinborn.server.engine.markAllReportsRead
 import bayern.kickner.ruinborn.server.engine.markHqGiftsSeen
 import bayern.kickner.ruinborn.server.engine.ok
+import bayern.kickner.ruinborn.server.engine.openAlarm
 import bayern.kickner.ruinborn.server.engine.openChests
 import bayern.kickner.ruinborn.server.engine.openReport
 import bayern.kickner.ruinborn.server.engine.orReturn
@@ -73,13 +74,16 @@ import bayern.kickner.ruinborn.server.engine.recall
 import bayern.kickner.ruinborn.server.engine.register
 import bayern.kickner.ruinborn.server.engine.reportChat
 import bayern.kickner.ruinborn.server.engine.reportList
+import bayern.kickner.ruinborn.server.engine.reportSiege
 import bayern.kickner.ruinborn.server.engine.requestHelp
 import bayern.kickner.ruinborn.server.engine.research
 import bayern.kickner.ruinborn.server.engine.searchAlliances
 import bayern.kickner.ruinborn.server.engine.sendGarrisonHome
 import bayern.kickner.ruinborn.server.engine.sendHome
+import bayern.kickner.ruinborn.server.engine.siegeRun
 import bayern.kickner.ruinborn.server.engine.speedup
 import bayern.kickner.ruinborn.server.engine.startMarch
+import bayern.kickner.ruinborn.server.engine.startSiege
 import bayern.kickner.ruinborn.server.engine.train
 import bayern.kickner.ruinborn.server.engine.upgrade
 import bayern.kickner.ruinborn.server.engine.useItem
@@ -126,6 +130,10 @@ import bayern.kickner.ruinborn.shared.dto.ResearchRequest
 import bayern.kickner.ruinborn.shared.dto.RulesDto
 import bayern.kickner.ruinborn.shared.dto.ServerCodeRequest
 import bayern.kickner.ruinborn.shared.dto.ShopBuyRequest
+import bayern.kickner.ruinborn.shared.dto.SiegeReportRequest
+import bayern.kickner.ruinborn.shared.dto.SiegeResultDto
+import bayern.kickner.ruinborn.shared.dto.SiegeRunDto
+import bayern.kickner.ruinborn.shared.dto.SiegeStartRequest
 import bayern.kickner.ruinborn.shared.dto.SpeedupRequest
 import bayern.kickner.ruinborn.shared.dto.TokenResponse
 import bayern.kickner.ruinborn.shared.dto.TrainRequest
@@ -136,6 +144,8 @@ import bayern.kickner.ruinborn.shared.model.DailyTask
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.rules.Validation
+import bayern.kickner.ruinborn.shared.siege.MAX_STEPS
+import bayern.kickner.ruinborn.shared.siege.SiegeMoves
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpStatusCode
@@ -431,6 +441,22 @@ fun Application.apiRoutes(app: App) {
             val id = call.longParam("id") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Sammelangriff.")
             stateCmd { cancelRally(it.accountId, id) }
         }
+
+        // ------------------------------------------------ Minigame
+        post("/api/siege/runs") { val req = call.receive<SiegeStartRequest>(); cmd(SiegeRunDto.serializer()) { startSiege(it.accountId, req) } }
+        post("/api/siege/runs/{id}/report") {
+            val p = call.principal() ?: return@post
+            val id = call.longParam("id") ?: return@post call.respondError(HttpStatusCode.NotFound, ErrorCode.NOT_FOUND, "Unbekannter Lauf.")
+            val req = call.receive<SiegeReportRequest>()
+            val moves = SiegeMoves.decode(req.moves) ?: return@post call.respondError(HttpStatusCode.BadRequest, ErrorCode.VALIDATION, "Die Züge sind nicht lesbar.")
+            val run = withContext(Dispatchers.IO) { transaction(app.db.read) { siegeRun(p.accountId, id) } }
+            val played = if (run == null || run.rules != app.game.siegeRules) null else app.referee.play(p.accountId, run, moves, req.until.coerceIn(0, MAX_STEPS))
+                ?: return@post call.respondError(HttpStatusCode.TooManyRequests, ErrorCode.RATE_LIMITED, "Dein letzter Lauf wird noch geprüft.")
+            // Also without a run: if this is the repetition of the last report, the stored answer is waiting in there.
+            call.respondOut(engine.http(p.accountId, call.requestId(), SiegeResultDto.serializer()) { markActive(p.accountId); reportSiege(p.accountId, id, played, req) })
+        }
+
+        post("/api/siege/alarm") { stateCmd { openAlarm(it.accountId) } }
 
         // ------------------------------------------------ Alliances
         get("/api/alliances") {

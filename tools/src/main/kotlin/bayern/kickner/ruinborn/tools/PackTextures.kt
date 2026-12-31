@@ -46,7 +46,7 @@ fun main() {
     val output = File("assets/atlas")
     val icons = File(raw, "icon")
     require(icons.isDirectory && simple.isDirectory) { "assets-raw/sprites fehlt, zuerst tools/sprites/generate.py ausführen" }
-    output.listFiles()?.filter { f -> (PAGES + "ui" + "game").any { f.name.startsWith(it) } }?.forEach { it.delete() }
+    output.listFiles()?.filter { f -> (PAGES + SIEGE + "ui" + "game").any { f.name.startsWith(it) } }?.forEach { it.delete() }
 
     PAGES.parallelStream().forEach { name ->
         // The names of the pictures are their paths, so both folders come together in one.
@@ -55,18 +55,18 @@ fun main() {
             folder.walkTopDown().filter { it.extension == "png" && pageOf(it.relativeTo(folder).invariantSeparatorsPath, folder == simple) == name }
                 .forEach { it.copyTo(File(input, it.relativeTo(folder).path)) }
         }
-        TexturePacker(input, atlasSettings().apply { strip() }).run {
-            input.walkTopDown().filter { it.extension == "png" }.sorted().forEach { addImage(it) }
-            pack(output, name)
-        }
-        require(output.list()!!.count { it.startsWith(name) && it.endsWith(".png") } == 1) { "$name passt nicht mehr auf eine Seite" }
+        packPage(input, output, name)
     }
+    // The minigame has its own list as well, the app loads it only while somebody plays (see `SiegePictures`).
+    packPage(File("assets-raw/siege"), output, SIEGE)
     mergeAtlases(File(output, "game.atlas"), listOf(AtlasPart(File(output, "world.atlas")) { name -> listOf("building/", "deco/", "fx/").any { name.startsWith(it) } }, AtlasPart(File(output, "people.atlas")), AtlasPart(File(output, "horde.atlas"))))
     listOf("people", "horde").forEach { File(output, "$it.atlas").delete() }
 
     val shapes = File("tools/build/ui").fresh()
     uiShapes().forEach { (name, img) -> ImageIO.write(img, "png", File(shapes, "$name.png")) }
     icons.copyRecursively(File(shapes, "icon"))
+    // Icons of the minigame for its windows, and its fire and smoke: they are soft, a palette like the one of its page would leave speckles in them.
+    File("assets-raw/siege-ui").copyRecursively(File(shapes, "siege"))
     PACKED_FONTS.forEach { File("assets-raw/fonts/$it.png").copyTo(File(shapes, "font/$it.png")) }
     // Text shrinks to many sizes, so blend between the mipmaps.
     TexturePacker.process(atlasSettings().apply { filterMin = Texture.TextureFilter.MipMapLinearLinear }, shapes.path, output.path, "ui")
@@ -75,6 +75,15 @@ fun main() {
 }
 
 private val PAGES = listOf("world", "people", "horde")
+private const val SIEGE = "siege"
+
+private fun packPage(input: File, output: File, name: String) {
+    TexturePacker(input, atlasSettings().apply { strip() }).run {
+        input.walkTopDown().filter { it.extension == "png" }.sorted().forEach { addImage(it) }
+        pack(output, name)
+    }
+    require(output.list()!!.count { it.startsWith(name) && it.endsWith(".png") } == 1) { "$name passt nicht mehr auf eine Seite" }
+}
 
 /** Smoke, fire and the cloth of flags rise between trees and houses. */
 private val LANDSCAPE = Regex("(city|fortress|deco|building)/.*|fx/(puff|fire|cloth)_.*")

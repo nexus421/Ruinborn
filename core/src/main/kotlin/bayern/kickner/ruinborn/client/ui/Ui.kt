@@ -102,11 +102,13 @@ class Ui(val assets: Assets) {
     }
 
     /** Icon button with a label below and an optional counter (bottom bar). */
-    fun iconButton(i: IconSprite, text: String, badge: Int = 0, size: Float = 58f, onClick: () -> Unit): Button {
+    fun iconButton(i: IconSprite, text: String, badge: Int = 0, size: Float = 58f, onClick: () -> Unit): Button = iconButton(icon(i, size), text, badge, onClick)
+
+    fun iconButton(picture: Image, text: String, badge: Int = 0, onClick: () -> Unit): Button {
         val b = Button(skin, "flat")
         val stack = Stack()
         val inner = Table()
-        inner.add(icon(i, size)).size(size).row()
+        inner.add(picture).size(picture.width, picture.height).row()
         inner.add(label(text, "small", align = Align.center))
         stack.add(inner)
         if (badge > 0) stack.add(Table().apply {

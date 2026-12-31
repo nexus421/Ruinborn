@@ -8,6 +8,8 @@ import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.InputMultiplexer
 import com.badlogic.gdx.InputProcessor
 import com.badlogic.gdx.graphics.Color
+import com.badlogic.gdx.scenes.scene2d.InputEvent
+import com.badlogic.gdx.scenes.scene2d.InputListener
 import com.badlogic.gdx.scenes.scene2d.Stage
 import com.badlogic.gdx.utils.viewport.ExtendViewport
 import ktx.app.KtxScreen
@@ -23,11 +25,25 @@ abstract class UiScreen(val game: RuinbornGame) : KtxScreen {
         // Back key (Android) or Esc: close the topmost dialog, otherwise [onBack].
         override fun keyDown(keycode: Int): Boolean {
             if (keycode != com.badlogic.gdx.Input.Keys.BACK && keycode != com.badlogic.gdx.Input.Keys.ESCAPE) return false
-            val top = game.openDialogs.lastOrNull { it.stage == stage }
-            if (top == null) onBack() else if (top.closable) top.close()
+            back()
             return true
         }
     }, stage)
+
+    /** What the back key does. */
+    fun back() {
+        game.openDialogs.lastOrNull { it.stage == stage }?.back() ?: onBack()
+    }
+
+    init {
+        // Every tap says that somebody is there, whatever it hits (E-160). It takes nothing away from what lies below the finger.
+        stage.addCaptureListener(object : InputListener() {
+            override fun touchDown(event: InputEvent, x: Float, y: Float, pointer: Int, button: Int): Boolean {
+                game.client.playerIsHere()
+                return false
+            }
+        })
+    }
 
     /** Back without an open dialog. Default: do nothing (the app is not closed). */
     open fun onBack() {}
@@ -58,13 +74,16 @@ abstract class UiScreen(val game: RuinbornGame) : KtxScreen {
     /** Keeps bars and forms away from cutouts and rounded corners. Called before the first frame and on every change. */
     protected open fun onSafeArea(safe: SafeArea) {}
 
-    protected fun drawStage(delta: Float) {
+    protected fun updateSafeArea() {
         val safe = game.safeArea(stage)
-        if (safe != safeArea) {
-            safeArea = safe
-            onSafeArea(safe)
-            game.openDialogs.toList().filter { it.stage == stage }.forEach { it.layoutIn(stage) }
-        }
+        if (safe == safeArea) return
+        safeArea = safe
+        onSafeArea(safe)
+        game.openDialogs.toList().filter { it.stage == stage }.forEach { it.layoutIn(stage) }
+    }
+
+    protected fun drawStage(delta: Float) {
+        updateSafeArea()
         // On every screen: with a stored session the login screen never shows.
         if (UpdateDialog.needed(game.client.state) && stage.actors.none { it is UpdateDialog }) UpdateDialog(game).show(stage)
         stage.act(delta)

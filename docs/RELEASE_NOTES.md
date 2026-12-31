@@ -1,8 +1,35 @@
 # Release notes
 
-## Next version
+## 0.5.0
 
-Everything looks real now, and it moves. The rules have not changed, the server of 0.4.0 works with this app.
+A minigame, a horde before your gate once a week, and a world that looks real and moves. All progress is kept.
+
+**Update the server first, then the apps.** Apps of 0.4.0 still work with the new server, but without the minigame and the zombie attack. The new app does
+not work with an older server.
+
+**The minigame "Zombie-Säuberung"**
+
+- Zombies walk down the road to your gate, you build towers beside it. Eight kinds of towers, seven kinds of zombies and three bosses, each with
+  something that helps against it.
+- Stop whenever you like and go on exactly there later. A run needs a connection every few minutes, a short gap does not matter.
+- After every fifth wave you choose one of three finds that change how you play. 29 of them exist, eight have to be discovered first.
+- Every level of your headquarters brings something new for it: a tower, a higher level or a building plot.
+- There is nothing to win but your place in the new ranking, so you miss nothing if you do not play it.
+
+**The zombie attack**
+
+- Once a week a horde stands before your gate, from HQ 5 on. Nobody knows the day. Your 24 hours begin with your first tap in the app on that day or
+  later in the week.
+- Hold ten waves in the minigame, as often as you want to try. It is always the same horde, and everybody on the server gets the same one, as strong
+  as fits their headquarters.
+- Win and you get a gift like the one for your HQ level. Otherwise a fifth of your units is wounded, but never more than fit into your hospital. Nobody
+  dies.
+- Whoever is not there all week loses nothing. If the server was off, you get that time back.
+
+**A new bar at the bottom**
+
+- The minigame has its own button "Säuberung". The heroes are under "Mehr" now.
+- Chat and reports share the button "Nachrichten". What you looked at last opens first, one tap switches.
 
 **Pictures**
 

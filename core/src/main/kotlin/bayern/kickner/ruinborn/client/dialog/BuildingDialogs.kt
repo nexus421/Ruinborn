@@ -27,6 +27,7 @@ import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.Bonuses
 import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.siege.alarmLives
 import com.badlogic.gdx.graphics.Color
 import com.badlogic.gdx.scenes.scene2d.ui.Button
 import com.badlogic.gdx.scenes.scene2d.ui.ButtonGroup
@@ -108,6 +109,7 @@ class BuildingDialog(game: RuinbornGame, private val plot: Plot) : GameDialog(ga
         if (existing.type == BuildingType.ALLIANCE_CENTER) {
             hint(tr("build.reinforcements", Fmt.num(p.limits.reinforcementsStationed), Fmt.num(p.limits.reinforceCapacity)))
         }
+        if (existing.type == BuildingType.WALL && p.siege != null && p.hq() >= rules.balance.siege.alarm.fromHq) hint(tr("alarm.wall", alarmLives(rules.balance.siege, p.hq(), existing.level)))
         val function: Pair<String, () -> GameDialog>? = when (existing.type) {
             BuildingType.BARRACKS, BuildingType.FACTORY, BuildingType.RANGE -> tr("building.train") to { TrainDialog(game, existing.type) }
             BuildingType.HOSPITAL -> tr("building.heal") to { HospitalDialog(game) }

@@ -53,7 +53,7 @@ class RankingsTest {
             asked,
         )
         // Nothing the server counts is missing.
-        assertEquals(Stat.entries.map { it.name.lowercase() }.toSet(), RankingGroup.entries.flatMap { it.lists }.map { it.removePrefix("alliance-") }.toSet() - setOf("player-power", "power"))
+        assertEquals(Stat.entries.map { it.name.lowercase() }.toSet(), RankingGroup.entries.flatMap { it.lists }.map { it.removePrefix("alliance-") }.toSet() - setOf("player-power", "power", "siege"))
     }
 
     @Test

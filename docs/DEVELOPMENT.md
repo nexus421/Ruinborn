@@ -63,6 +63,16 @@ Two server tests compare the game with stored files (E-82). They fail on every c
 ./gradlew :server:test --tests '*CompatibilityTest*' -Pruinborn.record
 ```
 
+## The minigame
+
+The rules of "Zombie-Säuberung" are in `shared/.../siege`, all its numbers in the part `siege` of `balance.json`. App and server have to compute exactly the same,
+so only + − × ÷ and `sqrt` are allowed in there. `SiegeGoldenTest` replays recorded runs down to the last bit.
+
+- Changed numbers: `./gradlew :server:siegeSim` shows how far test players come. Then `./gradlew :server:rehearseAlarms` plays all alarms again and
+  writes their strengths (about ten minutes), and `SiegeAlarmTest` checks them. Every open run of the players ends with the update.
+- Changed rules, so that a run comes out differently: raise `SIEGE_RULES`, record new runs in `golden.json` and raise `MIN_CLIENT_VERSION` to the version
+  that brings the change.
+
 ## Graphics and fonts
 
 All graphics come from code. The Python scripts in `tools/sprites` make buildings, units and icons, the Gradle module `tools` paints the landscape.

@@ -5,13 +5,15 @@ import bayern.kickner.ruinborn.server.db.Db
 import bayern.kickner.ruinborn.server.db.ScheduledEventT
 import bayern.kickner.ruinborn.shared.ApiJson
 import bayern.kickner.ruinborn.shared.balance.Balance
+import bayern.kickner.ruinborn.shared.balance.SiegeBalance
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.rules.Rules
+import bayern.kickner.ruinborn.shared.siege.SIEGE_RULES
+import kotlin.random.Random
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.insert
 import org.jetbrains.exposed.v1.jdbc.selectAll
-import kotlin.random.Random
 
 /** Receiver for WebSocket messages. The engine only calls it after the commit. */
 interface Notifier {
@@ -47,6 +49,12 @@ class Game(
 ) {
     val rules = Rules(balance, config.gameSpeed)
     val events = EventQueue()
+
+    /**
+     * What a run of the minigame has to be played by: the number of the rules and its part of the balance. A run that began with something else is
+     * over. Only the server computes it, the app compares the text.
+     */
+    val siegeRules: String = "$SIEGE_RULES-" + Tokens.hashOf(ApiJson.encodeToString(SiegeBalance.serializer(), balance.siege)).take(12)
 
     /** Last chat message per player (engine thread only). */
     val lastChatAt = HashMap<Long, Long>()

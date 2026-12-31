@@ -21,6 +21,8 @@ import bayern.kickner.ruinborn.shared.model.Stat
 import bayern.kickner.ruinborn.shared.model.Tech
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.UnitType
+import bayern.kickner.ruinborn.shared.siege.SiegeEnd
+import bayern.kickner.ruinborn.shared.siege.SiegeMode
 import org.jetbrains.exposed.v1.core.Table
 
 // Table objects mirror the SQL migrations (db/V001__init.sql and later). SchemaUtils.create is not used.
@@ -285,6 +287,45 @@ abstract class StatTable(name: String, owner: String) : Table(name) {
 object PlayerStatT : StatTable("player_stat", "player_id")
 
 object AllianceStatT : StatTable("alliance_stat", "alliance_id")
+
+/** Record and finds of the minigame. Without a row the player has never held a wave. */
+object SiegePlayerT : Table("siege_player") {
+    val playerId = long("player_id")
+    val record = integer("record")
+    val recordHq = integer("record_hq")
+    val recordAt = long("record_at")
+    val kills = long("kills")
+    val found = text("found")
+    override val primaryKey = PrimaryKey(playerId)
+}
+
+/** The latest run of the minigame of each kind per player. With a [result] it is over. */
+object SiegeRunT : Table("siege_run") {
+    val id = long("id").autoIncrement()
+    val playerId = long("player_id")
+    val mode = enumerationByName("mode", ENUM_LEN, SiegeMode::class)
+    val rules = text("rules")
+    val config = text("config")
+    val given = text("given")
+    val moves = text("moves")
+    val until = integer("until")
+    val held = integer("held")
+    val kills = integer("kills")
+    val result = text("result").nullable()
+    override val primaryKey = PrimaryKey(id)
+}
+
+object SiegeAlarmT : Table("siege_alarm") {
+    val playerId = long("player_id")
+    val week = text("week")
+    val plan = integer("plan")
+    val startedAt = long("started_at")
+    val endsAt = long("ends_at")
+    val attempts = integer("attempts")
+    val outcome = enumerationByName("outcome", ENUM_LEN, SiegeEnd::class).nullable()
+    val wounded = long("wounded")
+    override val primaryKey = PrimaryKey(playerId)
+}
 
 object OutpostLockT : Table("outpost_lock") {
     val site = integer("site")

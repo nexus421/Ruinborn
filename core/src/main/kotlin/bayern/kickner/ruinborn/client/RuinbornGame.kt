@@ -7,7 +7,11 @@ import bayern.kickner.ruinborn.client.render.BaseRenderer
 import bayern.kickner.ruinborn.client.screen.BaseScreen
 import bayern.kickner.ruinborn.client.screen.LoginScreen
 import bayern.kickner.ruinborn.client.screen.MapScreen
+import bayern.kickner.ruinborn.client.screen.SiegeScreen
 import bayern.kickner.ruinborn.client.screen.UiScreen
+import bayern.kickner.ruinborn.client.siege.SavedRun
+import bayern.kickner.ruinborn.client.siege.SiegeDesk
+import bayern.kickner.ruinborn.client.siege.SiegeSession
 import bayern.kickner.ruinborn.client.ui.DisplayEdges
 import bayern.kickner.ruinborn.client.ui.DisplaySettings
 import bayern.kickner.ruinborn.client.ui.Palette
@@ -16,6 +20,8 @@ import bayern.kickner.ruinborn.client.ui.SeenItems
 import bayern.kickner.ruinborn.client.ui.Ui
 import bayern.kickner.ruinborn.client.ui.tr
 import bayern.kickner.ruinborn.shared.Log
+import bayern.kickner.ruinborn.shared.balance.SiegeBalance
+import bayern.kickner.ruinborn.shared.dto.SiegeStartRequest
 import com.badlogic.gdx.Application
 import com.badlogic.gdx.Gdx
 import com.badlogic.gdx.Input
@@ -24,12 +30,15 @@ import com.badlogic.gdx.graphics.Pixmap
 import com.badlogic.gdx.graphics.PixmapIO
 import com.badlogic.gdx.scenes.scene2d.Stage
 import io.ktor.client.engine.HttpClientEngine
+import bayern.kickner.ruinborn.shared.siege.SiegeEnd
+import bayern.kickner.ruinborn.shared.siege.SiegeMode
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import ktx.app.KtxGame
 import ktx.app.KtxScreen
 import ktx.async.KtxAsync
@@ -83,6 +92,8 @@ class RuinbornGame(
     /** Chosen server and the token bound to it. */
     lateinit var selection: ServerSelection
         private set
+
+    private lateinit var prefs: KeyValueStore
 
     lateinit var settings: DisplaySettings
         private set
@@ -140,10 +151,10 @@ class RuinbornGame(
         }
         assets = Assets()
         ui = Ui(assets)
-        val prefs = Gdx.app.getPreferences("ruinborn" + options.profile.let { if (it.isBlank()) "" else "-$it" })
-        selection = ServerSelection(PrefsStore(prefs))
-        settings = DisplaySettings(PrefsStore(prefs))
-        seenItems = SeenItems(PrefsStore(prefs))
+        prefs = PrefsStore(Gdx.app.getPreferences("ruinborn" + options.profile.let { if (it.isBlank()) "" else "-$it" }))
+        selection = ServerSelection(prefs)
+        settings = DisplaySettings(prefs)
+        seenItems = SeenItems(prefs)
         val stored = selection.server
         client = GameClient(
             ApiClient(engine(), stored ?: serverPrefill, BuildInfo.VERSION_CODE, clock = System::currentTimeMillis),
@@ -169,6 +180,7 @@ class RuinbornGame(
         addScreen(LoginScreen(this))
         addScreen(BaseScreen(this))
         addScreen(MapScreen(this))
+        addScreen(SiegeScreen(this))
         setScreen<LoginScreen>()
         // Without a known server there is nothing to check yet: the login screen asks for it first.
         if (stored != null) io.launch { client.checkVersion() }
@@ -176,6 +188,50 @@ class RuinbornGame(
         if (options.autoLogin == null && sameServer && client.hasStoredSession()) {
             client.resumeSession()
             setScreen<BaseScreen>()
+        }
+    }
+
+    private var desk: SiegeDesk? = null
+
+    /** The minigame of the player who is logged in, `null` as long as the server does not have it (E-151). */
+    val siegeDesk: SiegeDesk?
+        get() {
+            val p = client.state.player?.takeIf { it.siege != null } ?: return null
+            val account = "${client.api.baseUrl}|${p.playerId}"
+            return desk?.takeIf { it.account == account } ?: SiegeDesk(account, prefs, client).also { desk = it }
+        }
+
+    /** Opens the field with this run. */
+    fun showSiege(session: SiegeSession) {
+        getScreen<SiegeScreen>().next = session
+        setScreen<SiegeScreen>()
+    }
+
+    /**
+     * Asks the server for a new run and opens it. [later] = begin at half of the own record. [isWanted] = the player still waits for it, otherwise it
+     * stays under "Weiterspielen" and the field does not open by itself. [onFail] gets `null` if there was no answer.
+     */
+    fun beginSiege(later: Boolean, isWanted: () -> Boolean, onFail: (String?) -> Unit) {
+        siegeDesk?.reporter?.begin(SiegeStartRequest(later = later), client.state.player?.siege?.record ?: 0, onFail) { if (isWanted()) showSiege(it) }
+    }
+
+    /** Another attempt of the running alarm. [onDecided] = an older one that was not reported yet has decided it, one way or the other. */
+    fun beginAttempt(isWanted: () -> Boolean, onFail: (String?) -> Unit, onDecided: (SiegeEnd) -> Unit) {
+        siegeDesk?.reporter?.begin(SiegeStartRequest(SiegeMode.ALARM), 0, onFail, onDecided) { if (isWanted()) showSiege(it) }
+    }
+
+    /** The horde of a running alarm. */
+    fun showGate() {
+        if (shownScreen !is BaseScreen) showBase()
+        getScreen<BaseScreen>().showGate()
+    }
+
+    /** Plays a saved run again up to where it was left, in the background. [onDone] gets `null` if that does not work any more. */
+    fun resumeSiege(saved: SavedRun, numbers: SiegeBalance, onDone: (SiegeSession?) -> Unit) {
+        val store = siegeDesk?.store ?: return onDone(null)
+        io.launch {
+            val session = SiegeSession.resume(numbers, saved, store)
+            withContext(MainDispatcher) { onDone(session) }
         }
     }
 

@@ -42,6 +42,8 @@
 - **Boss:** Three times a week a boss appears for an hour. Beat it with your alliance.
 - **Outposts:** Alliances fight over nine outposts in the evening and hold them against the weekly horde.
 - **Rankings:** Compare yourself and your alliance every week by more than power.
+- **Minigame:** Hold off waves of zombies in a small tower defense for in between. You can stop at any time and go on later.
+- **Zombie attack:** Once a week a horde stands before your gate. Stop it in the minigame and you get a gift.
 
 It is inspired by a well-known mobile zombie strategy game.
 

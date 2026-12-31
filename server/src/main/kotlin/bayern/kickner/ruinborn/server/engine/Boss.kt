@@ -102,7 +102,7 @@ fun Ctx.planBoss() {
 private val Ctx.bossDurationMs: Long get() = balance.boss.durationMin * 60 * MS_PER_SEC
 
 /** The days of the week that begins on [monday], 1 = Monday. Rolled once per week and kept on the server, nobody can look them up. */
-private fun Ctx.bossDays(monday: LocalDate): Set<Int> {
+internal fun Ctx.bossDays(monday: LocalDate): Set<Int> {
     val stored = ServerMetaT.selectAll().where { ServerMetaT.key eq BOSS_WEEK_KEY }.firstOrNull()?.get(ServerMetaT.value)?.split(":")
     if (stored?.first() == monday.toString()) return stored[1].split(",").filter { it.isNotEmpty() }.map { it.toInt() }.toSet()
     val days = (1..7).shuffled(random).take(balance.boss.daysPerWeek).sorted()

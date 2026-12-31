@@ -28,6 +28,7 @@ MAX_DAYS = 3300
 PLAYERS = {"Gelegenheit": (2, 4, .35), "Normal": (4, 10, .5), "Aktiv": (8, 20, .6)}
 MILITARY = .2     # share of the income spent on troops
 MARCHES = 5       # one per hero, reached at HQ 14
+ALARMS = 1.0      # share of the weekly alarms that are won (E-162). They can be tried again as often as one likes
 TRAINING = 1.2    # factor of research levels per day in the early game: logins * TRAINING research orders
 LATE_RESEARCH = 22  # late research orders take this many times longer to come around
 
@@ -83,6 +84,10 @@ def simulate(balance, player, rush_hq):
     daily_speedup = sum(speed_sec[r["item"]] / 3600 * r.get("count", 1) for r in rewards if r.get("item") in speed_sec)
     daily_chests = [sum(r.get("count", 1) for r in rewards if r.get("chest") == name) for name in ("FOOD", "WOOD", "STEEL")]
 
+    # An alarm brings the gift of the HQ level once more, every week.
+    gifts = [(g["maxHq"], g["chestAmount"], sum(speed_sec[i["item"]] / 3600 * i.get("count", 1) for i in g["items"] if i["item"] in speed_sec)) for g in balance["hqGifts"]["byLevel"]]
+    alarm_from = balance["siege"]["alarm"]["fromHq"]
+
     level = [1 if t in ("HQ", "WALL", "WAREHOUSE", "BARRACKS", "HOSPITAL", "RALLY_POINT") else 0 for t in types]
     for i in (10, 11, 12):
         level[i] = 1
@@ -131,13 +136,15 @@ def simulate(balance, player, rush_hq):
         rate = (f["rateBase"] + f["ratePerLevel"] * (min(field, f["lateFrom"]) - 1)) * (1 + f["lateRatePerLevel"] * max(0, field - f["lateFrom"]))
         gathered = MARCHES * gathering * rate * passed * min(1, hq / 14) * (1 + gather_bonus * effective)
         chest = next(c["amount"] for c in daily["chestAmounts"] if hq <= c["maxHq"])
+        _, gift_chest, gift_speedup = next(g for g in gifts if hq <= g[0])
+        weekly = ALARMS / 7 / logins if hq >= alarm_from else 0
         limit = capacity[level[WAREHOUSE]] * (1 + storage_bonus * effective)
         for r in range(3):
             share = z["steelShare"] if r == 2 else 1
             gather_share = f["steelShare"] if r == 2 else 1
-            income[r] += reward * share + gathered / 3 * gather_share + chest * daily_chests[r] / logins
+            income[r] += reward * share + gathered / 3 * gather_share + chest * daily_chests[r] / logins + gift_chest * weekly
             stock[r] = min(limit, stock[r] + income[r] * (1 - MILITARY))
-        bank += wins / logins * zombie_speedup + daily_speedup / logins
+        bank += wins / logins * zombie_speedup + daily_speedup / logins + gift_speedup * weekly
         finish(now)
         speed = 1 + build_speed * effective
         for _ in range(30):

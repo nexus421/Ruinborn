@@ -99,6 +99,8 @@ abstract class WorldScreen(game: RuinbornGame, onMap: Boolean) : UiScreen(game) 
         batch.end()
         hud.act()
         showGifts()
+        // What is left of a run that ended without a connection.
+        game.siegeDesk?.reporter?.act(delta)
         drawStage(delta)
     }
 

@@ -1,15 +1,22 @@
 package bayern.kickner.ruinborn.client.app
 
+import bayern.kickner.ruinborn.client.FakeServer
+import bayern.kickner.ruinborn.client.Memory
 import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.dialog.AdminDialog
 import bayern.kickner.ruinborn.client.dialog.AdminPlayerDialog
+import bayern.kickner.ruinborn.client.dialog.AlarmDialog
 import bayern.kickner.ruinborn.client.dialog.AllianceDialog
+import bayern.kickner.ruinborn.client.dialog.BuildDialog
 import bayern.kickner.ruinborn.client.dialog.BuildingDialog
 import bayern.kickner.ruinborn.client.dialog.ChatDialog
 import bayern.kickner.ruinborn.client.dialog.ChatMessageMenu
 import bayern.kickner.ruinborn.client.dialog.ConfirmDialog
 import bayern.kickner.ruinborn.client.dialog.DeleteAccountDialog
+import bayern.kickner.ruinborn.client.dialog.FindDialog
+import bayern.kickner.ruinborn.client.dialog.FindsDialog
 import bayern.kickner.ruinborn.client.dialog.GameDialog
+import bayern.kickner.ruinborn.client.dialog.GateDialog
 import bayern.kickner.ruinborn.client.dialog.GuideDialog
 import bayern.kickner.ruinborn.client.dialog.HeroesDialog
 import bayern.kickner.ruinborn.client.dialog.HospitalDialog
@@ -30,18 +37,36 @@ import bayern.kickner.ruinborn.client.dialog.RulesDialog
 import bayern.kickner.ruinborn.client.dialog.SettingsDialog
 import bayern.kickner.ruinborn.client.dialog.ShieldDialog
 import bayern.kickner.ruinborn.client.dialog.ShopDialog
+import bayern.kickner.ruinborn.client.dialog.SiegeDialog
+import bayern.kickner.ruinborn.client.dialog.SiegeEndDialog
+import bayern.kickner.ruinborn.client.dialog.SiegeHelpDialog
+import bayern.kickner.ruinborn.client.dialog.SiegePauseDialog
 import bayern.kickner.ruinborn.client.dialog.TasksDialog
 import bayern.kickner.ruinborn.client.dialog.TileInfoDialog
 import bayern.kickner.ruinborn.client.dialog.TimerActionDialog
+import bayern.kickner.ruinborn.client.dialog.TowerDialog
 import bayern.kickner.ruinborn.client.dialog.TrainDialog
 import bayern.kickner.ruinborn.client.dialog.UpdateDialog
+import bayern.kickner.ruinborn.client.siege.SiegeSession
+import bayern.kickner.ruinborn.client.siege.SiegeStore
+import bayern.kickner.ruinborn.client.siegeSession
 import bayern.kickner.ruinborn.client.ui.QueueKind
+import bayern.kickner.ruinborn.shared.dto.AlarmDto
+import bayern.kickner.ruinborn.shared.dto.SiegeDto
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.MarchKind
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.model.TimerKind
 import bayern.kickner.ruinborn.shared.model.UnitType
+import bayern.kickner.ruinborn.shared.siege.SiegeConfig
+import bayern.kickner.ruinborn.shared.siege.SiegeFind
+import bayern.kickner.ruinborn.shared.siege.SiegeMode
+import bayern.kickner.ruinborn.shared.siege.SiegeMove
+import bayern.kickner.ruinborn.shared.siege.SiegeRun
+import bayern.kickner.ruinborn.shared.siege.SiegeTheme
+import bayern.kickner.ruinborn.shared.siege.SiegeTower
+import bayern.kickner.ruinborn.shared.siege.SiegeWaves
 import com.badlogic.gdx.math.Vector2
 import com.badlogic.gdx.scenes.scene2d.Actor
 import com.badlogic.gdx.scenes.scene2d.Group
@@ -62,6 +87,14 @@ import kotlin.test.assertTrue
 class DialogWidthTest {
     private fun march(at: Pair<Int, Int>, mode: MarchMode): (RuinbornGame) -> GameDialog = { MarchDialog(it, mode, at.first, at.second) }
     private fun march(at: Pair<Int, Int>, kind: MarchKind) = march(at, MarchMode.Normal(kind))
+
+    /** Late in a rich run: every kind of tower stands, and all finds that fit into it are taken. */
+    private fun siegeRun(): SiegeSession = siegeSession(SiegeStore(Memory(), "x"), config = SiegeConfig(7, 100, start = 95, found = SiegeFind.entries.toSet())).apply {
+        while (run.offer != null) act(SiegeMove.Pick(0))
+        SiegeRun::class.java.getDeclaredField("scrap").apply { isAccessible = true }.setDouble(run, 9_999_999.0)
+        SiegeTower.entries.forEach { act(SiegeMove.Build(it.ordinal, it)) }
+        run.stats.damage.indices.forEach { run.stats.damage[it] = 1e9 / (it + 1) }
+    }
 
     private val dialogs: Map<String, (RuinbornGame) -> GameDialog> = buildMap {
         Plot.entries.forEach { p -> put("Gebäude $p") { BuildingDialog(it, p) } }
@@ -108,6 +141,20 @@ class DialogWidthTest {
         put("Update", ::UpdateDialog)
         listOf("invite", "players", "gift", "announce").forEach { t -> put("Verwaltung $t") { AdminDialog(it, t) } }
         put("Verwaltung eines Spielers") { g -> AdminPlayerDialog(g, ADMIN_PLAYER, AdminDialog(g)) }
+        put("Zombie-Säuberung", ::SiegeDialog)
+        put("Zombie-Säuberung, Funde", ::FindsDialog)
+        put("Zombie-Säuberung, Hilfe") { SiegeHelpDialog(it, RULES.balance.siege) }
+        SiegeTower.entries.forEach { t ->
+            put("Zombie-Säuberung, Bauplatz für $t") { BuildDialog(it, siegeRun().apply { lastBuilt = t }, siegeRun().run.plots.first()) }
+            put("Zombie-Säuberung, Turm $t") { game -> siegeRun().let { s -> TowerDialog(game, s, s.run.plots[t.ordinal]) } }
+            put("Zombie-Säuberung, höchster Turm $t") { game -> siegeRun().let { s -> s.act(SiegeMove.Upgrade(t.ordinal, 999)); TowerDialog(game, s, s.run.plots[t.ordinal]) } }
+        }
+        put("Zombieangriff", ::AlarmDialog)
+        put("Zombie-Säuberung, Ende eines Zombieangriffs") { game -> SiegeEndDialog(game, siegeSession(SiegeStore(Memory(), "x"), config = SiegeConfig(7, 100, SiegeMode.ALARM)).apply { giveUp() }) }
+        put("Zombie-Säuberung, Tor") { GateDialog(it, siegeRun()) }
+        put("Zombie-Säuberung, Fund") { game -> FindDialog(game, siegeSession(SiegeStore(Memory(), "x"), config = SiegeConfig(7, 100, start = 95))) }
+        put("Zombie-Säuberung, Pause") { SiegePauseDialog(it, siegeRun()) }
+        put("Zombie-Säuberung, Ende") { game -> SiegeEndDialog(game, siegeRun().apply { giveUp() }) }
     }
 
     /** Everything that sticks out of its dialog or of the display, and every text that is wider than its place. */
@@ -159,6 +206,31 @@ class DialogWidthTest {
         check(normalWorld.withBoss())
         check(hugeWorld.withBoss(units = 999_999, tier = 8))
         check(hugeWorld.withBoss(here = false))
+    }
+
+    /** The bar has one more button with it, and an alarm a banner and a window of its own. */
+    @Test
+    fun fitsWithTheMinigame() = listOf(normalWorld, hugeWorld).forEach { check(it.withSiege(SiegeDto(9_999, 100, 9_999_999_999, SiegeFind.entries.toSet(), SIEGE_TEST_RULES))) }
+
+    @Test
+    fun fitsDuringAnAlarm() = SiegeTheme.entries.forEach { theme ->
+        val alarm = AlarmDto(theme = theme, seed = 1, endsAt = System.currentTimeMillis() + 86_000_000, lives = 16, attempts = 99)
+        check(hugeWorld.withSiege(SiegeDto(9_999, 100, 9_999_999_999, SiegeFind.entries.toSet(), SIEGE_TEST_RULES, alarm)))
+    }
+
+    /** The bars of the field and the announcement of every kind of wave. */
+    @Test
+    fun theFieldFitsWithTheBiggestNumbers() {
+        hugeWorld.withSiege().startSiegeWorld()
+        val f = SiegeField(siegeRun().apply { speed = 3 }, FakeServer())
+        val waves = SiegeWaves(RULES.balance.siege)
+        assertEquals(emptyList(), tooWide(TestApp.stage.root, TestApp.stage.width))
+        f.press("Welle 96 starten")
+        repeat(6) {
+            f.frames(4)
+            assertEquals(emptyList(), tooWide(TestApp.stage.root, TestApp.stage.width), "Welle ${f.run.wave}")
+        }
+        assertTrue(waves.life(96) > 0)
     }
 
     /** The banner of an attack with its button, and the list of marches with the emergency recall. */

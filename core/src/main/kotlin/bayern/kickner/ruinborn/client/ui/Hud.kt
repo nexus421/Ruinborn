@@ -1,18 +1,19 @@
 package bayern.kickner.ruinborn.client.ui
 
 import bayern.kickner.ruinborn.client.BuildInfo
-import bayern.kickner.ruinborn.client.RuinbornGame
 import bayern.kickner.ruinborn.client.dialog.AllianceDialog
-import bayern.kickner.ruinborn.client.dialog.ChatDialog
-import bayern.kickner.ruinborn.client.dialog.HeroesDialog
+import bayern.kickner.ruinborn.client.dialog.messagesDialog
 import bayern.kickner.ruinborn.client.dialog.MoreDialog
 import bayern.kickner.ruinborn.client.dialog.QueueDialog
-import bayern.kickner.ruinborn.client.dialog.ReportsDialog
 import bayern.kickner.ruinborn.client.dialog.ShieldDialog
+import bayern.kickner.ruinborn.client.dialog.SiegeDialog
 import bayern.kickner.ruinborn.client.dialog.TasksDialog
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
+import bayern.kickner.ruinborn.client.RuinbornGame
+import bayern.kickner.ruinborn.client.siege.siegeIcon
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.state.MapData
+import bayern.kickner.ruinborn.shared.dto.AlarmDto
 import bayern.kickner.ruinborn.shared.dto.BossDto
 import bayern.kickner.ruinborn.shared.dto.IncomingDto
 import bayern.kickner.ruinborn.shared.dto.MarchDto
@@ -212,6 +213,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
             if (claimable > 0) t.add(ui.mainButton(tr("hud.claimable", claimable), IconSprite.GIFT) { TasksDialog(game).show(stage) }).pad(10f, 2f, 12f, 10f)
             banners.add(t).row()
         }
+        p.siege?.alarm?.takeIf { it.isRunning }?.let { banners.add(alarmBanner(it)).row() }
         p.boss?.let { banners.add(bossBanner(it)).row() }
         offlineShown = offline()
         if (offlineShown) banners.add(banner(tr("hud.reconnecting"), ui.theme.bannerYellow)).row()
@@ -239,6 +241,15 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         if (latest > BuildInfo.VERSION_CODE) {
             banners.add(banner(tr("hud.updateAvailable"), ui.theme.bannerBlue) { game.updateUrl?.let { Gdx.net.openURI(it) } }).row()
         }
+    }
+
+    /** The horde before the gate and the time that is left. A tap leads there (E-160). */
+    private fun alarmBanner(a: AlarmDto): Table {
+        val row = banner("", ui.theme.bannerRed) { game.showGate() }
+        val label = row.cells.first().actor as Label
+        label.setText(a.text(a.endsAt - game.client.api.serverTime.now()))
+        countdowns += Countdown(label, a.endsAt, a::text)
+        return row
     }
 
     /** Time and place of the boss, later what is left of it. A tap leads there (E-124). */
@@ -321,10 +332,9 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
         fun add(b: Button) = bottomBar.add(b)
         if (onMap) add(ui.iconButton(IconSprite.BASE, tr("nav.base")) { game.showBase() })
         else add(ui.iconButton(IconSprite.MAP, tr("nav.map")) { game.showMap() })
-        add(ui.iconButton(IconSprite.HERO_RHEA, tr("nav.heroes")) { HeroesDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.ALLIANCE, tr("nav.alliance"), p.allianceNews()) { AllianceDialog(game).show(stage) })
-        add(ui.iconButton(IconSprite.CHAT, tr("nav.chat")) { ChatDialog(game).show(stage) })
-        add(ui.iconButton(IconSprite.REPORT, tr("nav.reports"), p.unreadReports) { ReportsDialog(game).show(stage) })
+        if (p.siege != null) add(ui.iconButton(ui.siegeIcon("nav", 58f), tr("nav.siege")) { SiegeDialog(game).show(stage) })
+        add(ui.iconButton(IconSprite.CHAT, tr("nav.messages"), p.unreadReports) { messagesDialog(game).show(stage) })
         add(ui.iconButton(IconSprite.GEAR, tr("nav.more"), MoreDialog.news(game, p)) { MoreDialog(game).show(stage) })
     }
 
@@ -373,6 +383,12 @@ private const val STOCK_OLD_AFTER_MS = 60_000L
 
 /** What is under attack, if it is not the own base. */
 private fun IncomingDto.place(): String? = target?.let { tr("hud.incomingOutpost", it) } ?: field?.let { tr("hud.incomingField", it.x, it.y) }
+
+/** The horde is there. It stays until the outcome is known, also a little longer than its time. */
+val AlarmDto.isRunning: Boolean get() = waiting.not() && outcome == null
+
+/** "Zombieangriff: Nebel, noch 5:01:20", [left] = milliseconds until the end. */
+fun AlarmDto.text(left: Long): String = theme?.label().orEmpty().let { name -> if (left > 0) tr("alarm.banner", name, Fmt.countdown(left)) else tr("alarm.banner.last", name) }
 
 /** Whether this attack is meant for the own base (E-112). */
 val IncomingDto.onBase: Boolean get() = target == null && field == null && kind != MarchKind.SCOUT

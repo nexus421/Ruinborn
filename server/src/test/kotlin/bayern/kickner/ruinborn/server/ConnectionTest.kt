@@ -7,6 +7,8 @@ import bayern.kickner.ruinborn.client.net.ApiResult
 import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.server.db.MapObjectT
 import bayern.kickner.ruinborn.server.db.SessionT
+import bayern.kickner.ruinborn.server.db.SiegeRunT
+import bayern.kickner.ruinborn.server.engine.EventType
 import bayern.kickner.ruinborn.server.engine.accountByName
 import bayern.kickner.ruinborn.server.engine.addItem
 import bayern.kickner.ruinborn.server.engine.chatHistory
@@ -17,6 +19,10 @@ import bayern.kickner.ruinborn.shared.dto.BuildRequest
 import bayern.kickner.ruinborn.shared.dto.ItemUseRequest
 import bayern.kickner.ruinborn.shared.dto.MapObjectDto
 import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
+import bayern.kickner.ruinborn.shared.dto.SiegeReportRequest
+import bayern.kickner.ruinborn.shared.dto.SiegeResultDto
+import bayern.kickner.ruinborn.shared.dto.SiegeRunDto
+import bayern.kickner.ruinborn.shared.dto.SiegeStartRequest
 import bayern.kickner.ruinborn.shared.dto.WsEvent
 import bayern.kickner.ruinborn.shared.model.ErrorCode
 import bayern.kickner.ruinborn.shared.model.ItemId
@@ -34,6 +40,7 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.deleteWhere
 import org.jetbrains.exposed.v1.jdbc.selectAll
@@ -235,6 +242,58 @@ class ConnectionTest {
         w.clock.advance(60_000)
         assertIs<ApiResult.Ok<*>>(phone.command { postChat("world", "Hallo") })
         assertEquals(2, sent("Hallo"))
+    }
+
+    /** The minigame (E-151): neither a second run nor a report that counts twice. */
+    @Test
+    fun runAndReportWithLostAnswersCountOnce() {
+        val phone = online()
+        net.lose = "POST /api/siege/runs"
+        net.loseTimes.set(1)
+        val run = assertIs<ApiResult.Ok<SiegeRunDto>>(phone.command { startSiege(SiegeStartRequest()) }).value
+        assertEquals(1, w.exec { ok(SiegeRunT.selectAll().count()) }.toInt())
+        assertEquals(run.rules, phone.state.player!!.siege!!.rules, "die App rechnet mit denselben Zahlen")
+        net.lose = "POST /api/siege/runs/${run.id}/report"
+        net.loseTimes.set(1)
+        // The run is gone after the first of the two, and still the answer is the one to the report.
+        val result = assertIs<ApiResult.Ok<SiegeResultDto>>(phone.command { reportSiege(run.id, SiegeReportRequest(over = true)) }).value
+        assertEquals(SiegeResultDto(held = 0, over = true, record = 0, newRecord = false), result)
+        assertEquals(result, assertIs<ApiResult.Ok<SiegeResultDto>>(phone.command { reportSiege(run.id, SiegeReportRequest(until = 1, over = true)) }).value, "auch als neue Meldung")
+        assertEquals(ErrorCode.NOT_FOUND, assertIs<ApiResult.Fail>(phone.command { reportSiege(run.id + 1, SiegeReportRequest(over = true)) }).code)
+    }
+
+    /** The first touch of the day begins the alarm (E-160), whatever happens to it on the way. */
+    @Test
+    fun theAlarmBeginsOnceWithATouch() {
+        val phone = online()
+        val pid = idOf("max")
+        w.setLevels(pid, Plot.HQ to 5)
+        w.alarmOn(w.today)
+        phone.client.refreshState()
+        until("der Alarm wartet") { phone.state.player?.siege?.alarm?.waiting == true }
+        net.lose = "POST /api/siege/alarm"
+        net.loseTimes.set(1)
+        repeat(5) { runBlocking { withContext(phone.ui) { phone.client.playerIsHere() } } }
+        until("der Alarm läuft") { phone.state.player?.siege?.alarm?.let { it.waiting.not() && it.endsAt > 0 } == true }
+        assertEquals(1, w.app.game.events.all().count { it.type == EventType.ALARM_END })
+        assertEquals(emptyList(), phone.toasts.toList())
+    }
+
+    /** Whoever waits for fresh numbers gets an answer in any case. */
+    @Test
+    fun loadingOnceAlwaysComesToAnEnd() {
+        val phone = online()
+        net.up = false
+        val without = CompletableFuture<Boolean>()
+        phone.client.reloadThen { without.complete(true) }
+        assertTrue(without.get(10, TimeUnit.SECONDS))
+        net.up = true
+        phone.ready()
+        val pid = idOf("max")
+        w.run { addItem(pid, ItemId.RES_FOOD_1K, 7) }
+        val with = CompletableFuture<Int?>()
+        phone.client.reloadThen { with.complete(phone.state.player!!.items.singleOrNull { it.item == ItemId.RES_FOOD_1K }?.count) }
+        assertEquals(7, with.get(10, TimeUnit.SECONDS))
     }
 
     @Test

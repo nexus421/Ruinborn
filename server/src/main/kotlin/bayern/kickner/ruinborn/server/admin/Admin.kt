@@ -11,6 +11,7 @@ import bayern.kickner.ruinborn.server.engine.Ctx
 import bayern.kickner.ruinborn.server.engine.EventType
 import bayern.kickner.ruinborn.server.engine.MAX_COUNT
 import bayern.kickner.ruinborn.server.engine.PERMANENT_UNTIL
+import bayern.kickner.ruinborn.server.engine.beginAlarm
 import bayern.kickner.ruinborn.server.engine.Res
 import bayern.kickner.ruinborn.server.engine.accountByName
 import bayern.kickner.ruinborn.server.engine.accountName
@@ -213,7 +214,7 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
             audit(adminId, "resolve", id.toString(), null)
             ok("Meldung $id erledigt.")
         }
-        "give", "res", "finish" -> {
+        "give", "res", "finish", "alarm" -> {
             if (config.devMode.not()) return fail(ErrorCode.FORBIDDEN, "Nur im Entwicklungsmodus verfügbar.")
             val acc = target(0) ?: return missing()
             settle(acc.id)
@@ -229,6 +230,13 @@ fun Ctx.adminCommand(adminId: Long, cmd: AdminCommand, passwordHash: String? = n
                     if (v.size != 3 || v.any { it < 0 }) return missing()
                     credit(acc.id, Cost(v[0], v[1], v[2]))
                     "Ressourcen an ${acc.username} gutgeschrieben."
+                }
+                "alarm" -> {
+                    val list = balance.siege.alarm.list
+                    val plan = cmd.args.getOrNull(1)?.let { kind -> list.indexOfFirst { it.theme.name.equals(kind, ignoreCase = true) } } ?: 0
+                    if (plan < 0) return missing()
+                    beginAlarm(acc.id, plan)
+                    "Zombieangriff „${list[plan].theme}“ für ${acc.username}."
                 }
                 else -> {
                     timers(acc.id).forEach { setTimerEnd(it.id, now) }

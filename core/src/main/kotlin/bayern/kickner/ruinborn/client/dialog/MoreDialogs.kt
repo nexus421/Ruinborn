@@ -7,6 +7,10 @@ import bayern.kickner.ruinborn.client.render.BasePicture
 import bayern.kickner.ruinborn.client.render.SpriteMap
 import bayern.kickner.ruinborn.client.render.gfx.BaseSprite
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
+import bayern.kickner.ruinborn.client.siege.icon
+import bayern.kickner.ruinborn.client.siege.iconName
+import bayern.kickner.ruinborn.client.siege.siegeIcon
+import bayern.kickner.ruinborn.client.siege.text
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.LevelBadges
 import bayern.kickner.ruinborn.client.ui.LightMode
@@ -30,6 +34,8 @@ import bayern.kickner.ruinborn.shared.dto.PasswordChangeRequest
 import bayern.kickner.ruinborn.shared.dto.PlayerState
 import bayern.kickner.ruinborn.shared.model.BuildingType
 import bayern.kickner.ruinborn.shared.model.Resource
+import bayern.kickner.ruinborn.shared.siege.SiegeLadder
+import bayern.kickner.ruinborn.shared.siege.SiegeStep
 import bayern.kickner.ruinborn.shared.model.Role
 import bayern.kickner.ruinborn.shared.model.UnitType
 import bayern.kickner.ruinborn.shared.rules.Rules
@@ -83,6 +89,8 @@ class MoreDialog(game: RuinbornGame) : GameDialog(game, tr("nav.more")) {
             else -> tr("more.labWaits")
         }
         tile(IconSprite.RESEARCH, tr("research.title"), researchText, if (waits) "!" else null) { ResearchDialog(game) }
+        val heroes = p.heroes.filter { it.unlocked }
+        tile(IconSprite.HERO_RHEA, tr("nav.heroes"), tr("more.heroes", heroes.count { it.marchId == null }, heroes.size)) { HeroesDialog(game) }
         tile(IconSprite.TROPHY, tr("rankings.title"), rank?.let { tr("more.rank", it) } ?: tr("more.ranking")) { RankingsDialog(game) }
         tile(IconSprite.GIFT, tr("shop.title"), tr("more.badges", Fmt.num(p.badges))) { ShopDialog(game) }
         tile(IconSprite.HELP, tr("guide.title"), tr("more.guide")) { GuideDialog(game) }
@@ -184,6 +192,7 @@ class GuideDialog(game: RuinbornGame, private var tab: String = "basics") : Game
         text("power")
         text("scout")
         text("wounded")
+        rules.balance.siege.alarm.let { text("alarm", it.fromHq, it.hours.toInt()) }
         content.add(ui.label(tr("guide.units"), "accent")).padTop(10f).row()
         UnitType.entries.forEach { u ->
             content.add(ui.label(u.label(), "bold").apply { color = u.color() }).row()
@@ -195,7 +204,7 @@ class GuideDialog(game: RuinbornGame, private var tab: String = "basics") : Game
     private companion object {
         val BASICS = listOf(
             IconSprite.BASE to "build", IconSprite.FOOD to "resources", IconSprite.TROOPS to "troops", IconSprite.SWORD to "zombies", IconSprite.CRATE to "gather",
-            IconSprite.HERO_RHEA to "heroes", IconSprite.ALLIANCE to "alliance", IconSprite.SHIELD to "shield", IconSprite.RELOCATE to "relocate", IconSprite.STAR to "outposts", IconSprite.SKULL to "boss",
+            IconSprite.HERO_RHEA to "heroes", IconSprite.ALLIANCE to "alliance", IconSprite.SHIELD to "shield", IconSprite.RELOCATE to "relocate", IconSprite.STAR to "outposts", IconSprite.SKULL to "boss", IconSprite.SCOUT to "siege",
         )
     }
 }
@@ -227,7 +236,12 @@ class HqGiftDialog(game: RuinbornGame, private val levels: List<Int>, private va
         content.add(supplies).padBottom(8f).row()
         gifts(rules).forEach { (icon, name, amount) -> content.add(ui.entry(ui.icon(icon), name, right = ui.label(amount, "bold"))).padBottom(8f).row() }
         unlocks.filter { it !is Unlock.Stage }.forEach { u ->
-            content.add(ui.entry(ui.icon(u.icon()), if (u is Unlock.ProtectionEnds || u is Unlock.OpenForAll) u.title() else tr("gift.new", u.title()), u.text(), background = ui.theme.cardBlue, textStyle = "small")).padBottom(8f).row()
+            content.add(ui.entry(if (u is Unlock.SiegeTower) ui.icon(u.tower, 64f) else ui.icon(u.icon()), if (u is Unlock.ProtectionEnds || u is Unlock.OpenForAll) u.title() else tr("gift.new", u.title()), u.text(), background = ui.theme.cardBlue, textStyle = "small")).padBottom(8f).row()
+        }
+        // A new tower is in the list above, everything else the minigame gets is one line.
+        val ladder = SiegeLadder(rules.balance.siege)
+        levels.sorted().map { ladder.at(it).step }.filter { it is SiegeStep.HigherLevel || it is SiegeStep.MorePlots }.forEach { step ->
+            content.add(ui.entry(ui.siegeIcon((step as? SiegeStep.HigherLevel)?.tower?.iconName ?: "nav", 48f), "", tr("gift.siege", step.text()), textStyle = "small")).padBottom(8f).row()
         }
         footer.add(ui.mainButton(if (stageUp != null) tr("gift.look") else tr("gift.ok")) { close(); if (stageUp != null) game.showBase() })
     }

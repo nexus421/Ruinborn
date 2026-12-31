@@ -27,6 +27,8 @@ and in section 20 of the concept. If a change deviates from the concept, update 
 - Time only via `Clock` (tests: `ManualClock`), randomness only via the injected `Random`.
 - `commonMain` contains no `java.*` imports.
 - New DTO fields always get a default value (older clients ignore unknown fields).
+- The minigame (`shared/.../siege`) is played on the phone and again on the server (E-151). In there only + − × ÷ and `sqrt`, no other function of `kotlin.math`,
+  no `kotlin.random`, no order out of a hash table. If a run comes out differently, raise `SIEGE_RULES` and `MIN_CLIENT_VERSION` (E-157).
 - What may stand on a tile of the map comes from `WorldPlan`, which reads `shared/world/tiles.txt`. `paintScenery` writes that file together
   with the pictures, never edit it by hand (E-131). The server places objects only through `engine/Placement.kt` (E-133).
 - Pictures: whatever stands still on the map belongs into the page `world`, so the map draws from one texture. People are in `people`, zombies in

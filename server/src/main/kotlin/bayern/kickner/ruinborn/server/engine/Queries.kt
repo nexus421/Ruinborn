@@ -146,7 +146,9 @@ fun Ctx.ranking(viewer: Long, kind: String): Res<RankingDto> {
     val forAlliances = name.startsWith(ALLIANCE)
     val stat = Stat.entries.firstOrNull { it.name.lowercase() == name.removePrefix(ALLIANCE) }
     val members = AllianceMemberT.selectAll().associate { it[AllianceMemberT.playerId] to it[AllianceMemberT.allianceId] }
+    val records = if (kind == SIEGE) siegeRecords() else emptyMap()
     val values: Map<Long, Long> = when {
+        kind == SIEGE -> records.mapValues { it.value.record.toLong() }
         kind == "player-power" -> allPlayerIds().associateWith { powerOf(it) }
         kind == "alliance-power" -> AllianceT.selectAll().map { it[AllianceT.id] }.associateWith { id -> allianceMembers(id).sumOf { powerOf(it.playerId) } }
         stat == null || forAlliances && stat.forAlliances.not() -> return fail(ErrorCode.NOT_FOUND, "Unbekannte Rangliste.")
@@ -162,14 +164,16 @@ fun Ctx.ranking(viewer: Long, kind: String): Res<RankingDto> {
     val names = AccountT.selectAll().associate { it[AccountT.id] to it[AccountT.username] }
     val ranked = values.map { (id, value) ->
         if (forAlliances) RankingEntryDto(0, id, alliances.getValue(id)[AllianceT.name], value, alliances.getValue(id)[AllianceT.tag])
-        else RankingEntryDto(0, id, names[id] ?: "?", value, members[id]?.let { alliances.getValue(it)[AllianceT.tag] }, frames[id])
-    }.sortedWith(compareByDescending<RankingEntryDto> { it.value }.thenBy { it.name.lowercase() }).mapIndexed { i, e -> e.copy(rank = i + 1) }
+        else RankingEntryDto(0, id, names[id] ?: "?", value, members[id]?.let { alliances.getValue(it)[AllianceT.tag] }, frames[id], records[id]?.recordHq)
+        // The same number of waves: whoever had it first stands in front.
+    }.sortedWith(compareByDescending<RankingEntryDto> { it.value }.thenBy { records[it.id]?.at ?: 0 }.thenBy { it.name.lowercase() }).mapIndexed { i, e -> e.copy(rank = i + 1) }
     val ownId = if (forAlliances) members[viewer] else viewer
     return ok(RankingDto(kind, ranked.take(balance.rankings.topN), ranked.firstOrNull { it.id == ownId }))
 }
 
 private const val WEEK = "-week"
 private const val ALLIANCE = "alliance-"
+private const val SIEGE = "siege"
 
 fun Ctx.profile(id: Long): Res<PlayerProfileDto> {
     val p = playerOrNull(id) ?: return fail(ErrorCode.NOT_FOUND, "Spieler nicht gefunden.")
@@ -177,10 +181,11 @@ fun Ctx.profile(id: Long): Res<PlayerProfileDto> {
     val aid = allianceIdOf(id)
     val a = aid?.let { AllianceT.selectAll().where { AllianceT.id eq it }.firstOrNull() }
     val base = baseOf(id)
+    val siege = siegePlayer(id)
     return ok(
         PlayerProfileDto(
             id, acc.username, aid, a?.get(AllianceT.tag), a?.get(AllianceT.name), powerOf(id), hqOf(id), p.skin, p.frame,
-            p.zombiesDefeated, base?.let { Pos(it.x, it.y) }, acc.createdAt, publicStats(p),
+            p.zombiesDefeated, base?.let { Pos(it.x, it.y) }, acc.createdAt, publicStats(p), siege.record, siege.recordHq,
         ),
     )
 }

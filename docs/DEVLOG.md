@@ -649,6 +649,31 @@ The owner played a test app with the new pictures for a day before the rest was 
 - Two more mistakes came up on the way: holes in three roofs from the palette (E-146), and headlights in the film that were too weak to be seen.
 - `RankingsTest.aLateAnswerLeavesTheShownListAlone` can fail on a busy computer: it expects two requests that run at the same time in a fixed order.
 
+## 36. Minigame "Zombie-Säuberung" and weekly zombie attack (31.12.2026)
+
+In the code and in the plans they are called `siege` and `alarm`, in the plans and the design also "Abwehr" (E-154).
+
+Plans and design: `docs/superpowers/plans/2026-12-30-siege.md`, `2026-12-30-siege-alarm.md` and `docs/superpowers/specs/2026-12-30-siege-design.md` (E-151
+to E-162). Rules, numbers and pictures came from a prototype the owner had played, the server part was built and reviewed in a copy while the pictures of
+section 35 were still in work.
+
+- Rules in `shared/.../siege`: 30 recorded runs of the prototype and 28 runs in sections come out the same down to the last bit (`SiegeGoldenTest`,
+  `SiegeSectionGoldenTest`), on the JVM and in the Android emulator.
+- Server: `SiegeRunTest`, `SiegeCheatTest`, `SiegeRefereeTest`, `SiegeRankingTest`, `AlarmPlanTest`, `AlarmOutcomeTest`. Ten faults put in on purpose were all noticed,
+  twice.
+- Against cheating the seeds come in sections (E-158). The owner asked for more than a time limit.
+- App: `SiegeSessionTest` and `SiegeReporterTest` for a run that is left, killed or cut off from the server at any point, `SiegeScreenTest`, `SiegeDialogTest` and
+  `AlarmTest` with real taps, `SiegePainterTest` for order, places and at most eight render calls, `HordeTest` for the crowd before the gate.
+- Two more shuffles in the daily reset changed none of the existing server tests.
+- All windows looked at in full size on a long and a short display. That found a card that was wider than its place, a text cut off on the button for the next
+  wave and a button that left the window at the end of a lost alarm. The last two have tests now.
+- `longrun.py`: with every alarm won HQ 100 comes about two percent earlier.
+- Tried in the Android emulator (Android 16) against a real server: a run, closing the app and going on, the background, an alarm from the banner to the
+  first attempt. The landscape needed more than four seconds there because every pixel was read on its own through JNI. In blocks it takes about 0.35 s.
+- A fresh review of alarm and app found nine mistakes, all fixed with tests: a run replaced on another device was praised as a record, two taps started two runs, a late
+  answer opened the field although the player had left, a lost alarm could be shown as won, native memory of cancelled landscapes was never freed and some
+  smaller ones. Each fix was broken once on purpose to see that a test notices.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

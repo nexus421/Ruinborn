@@ -113,7 +113,7 @@ ruinborn.example.com {
 | `minClientVersion` | older apps get 426 and must update. The server also has a built-in minimum (0.4.0 for this version), the higher one counts | `1` |
 | `latestClientVersion` | newer app available hint. Leave it out: it then is the version of the running server | server's `versionCode` |
 | `logLevel` | `DEBUG`, `INFO`, `WARN`, `ERROR` | `INFO` |
-| `devMode` | enables `/give`, `/res`, `/finish` | `false` |
+| `devMode` | enables `/give`, `/res`, `/finish`, `/alarm` | `false` |
 | `passwordIterations` | iterations of password hashing. **Do not change after the first start** | `100000` |
 | `rulesPath` | file with the server rules (E-43). Without it a built-in German default applies | none (script: `/etc/ruinborn/rules.txt`) |
 
@@ -141,6 +141,9 @@ production rate also for the time since the player's last action. Apps load the 
 
 - A smaller `map` needs a new world (`--new-world`), bases outside of it would stay there. A larger map is fine.
 - A moved map centre or changed zones only affect objects that spawn afterwards.
+- Any change in the part `siege` ends all open runs of the minigame, because app and server have to compute the same. Records and finds stay. An alarm goes
+  on, only a started attempt is over. The strengths of the alarms in `siege.alarm.list` fit the built-in numbers. With own numbers an alarm may
+  become too hard or too easy.
 
 Outposts (`outposts.sites` in `balance.json`): added and removed sites take effect at the restart. A removed outpost sends its
 garrison home. Changing `x` or `y` does not move an existing outpost; give the site a new `id` instead. The only exception is the first start
@@ -267,7 +270,7 @@ The panel runs the commands below, so everything is in the audit log.
 
 | Command | Effect |
 | --- | --- |
-| `/ban <name> <duration> [reason]` | blocks login, ends all sessions, the base gets a shield for the duration |
+| `/ban <name> <duration> [reason]` | blocks login, ends all sessions, the base gets a shield for the duration. The ranking of the minigame leaves the player out until the ban is over |
 | `/unban <name>` | lifts the ban |
 | `/mute <name> <duration>`, `/unmute <name>` | chat ban |
 | `/del <message-id>` | deletes a chat message (also by tapping the message) |
@@ -276,7 +279,7 @@ The panel runs the commands below, so everything is in the audit log.
 | `/gift <item-id> <count> [text]` | gives every account the same items (1 to 100) with a report. Never to single players (E-41) |
 | `/announce <text>` | announcement as report, banner and system message |
 | `/reports`, `/resolve <id>` | show or resolve open chat reports |
-| `/give <name> <item-id> <count>`, `/res <name> <f> <w> <s>`, `/finish <name>` | only with `devMode=true` |
+| `/give <name> <item-id> <count>`, `/res <name> <f> <w> <s>`, `/finish <name>`, `/alarm <name> [fog\|pack\|tank\|twins]` | only with `devMode=true` |
 
 Durations: `30m`, `12h`, `7d` or `perm`. Every admin action is written to the audit log (`audit_log`).
 

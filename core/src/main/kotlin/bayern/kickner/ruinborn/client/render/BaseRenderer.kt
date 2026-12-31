@@ -67,6 +67,8 @@ class BaseLook(
     val battle: Boolean = false,
     /** An attack on this base is on its way. */
     val alarm: Boolean = false,
+    /** The crowd before the gate during a weekly alarm. */
+    val horde: List<Waiter> = emptyList(),
 )
 
 /**
@@ -242,6 +244,9 @@ class BaseRenderer(private val assets: Assets) : Disposable {
 
         /** Whether this way leads through the gate. */
         val passes = p.path.filterIndexed { i, _ -> i % 2 == 1 }.let { ys -> ys.min() < layout.gate.y && ys.max() > layout.gate.y }
+
+        /** He has something to do before the gate. */
+        val goesOut = p.path.filterIndexed { i, _ -> i % 2 == 1 }.max() > layout.gate.y - 0.5f
         val passer: Passer? get() = if (passes && walker.visible && abs(walker.x - gateX) < 1.6f) Passer(layout.gate.y - walker.y, p.speed, if (unit == UnitSprite.JEEP) JEEP_HALF else 0.1f) else null
 
         fun update(time: Float) {
@@ -343,6 +348,45 @@ class BaseRenderer(private val assets: Assets) : Disposable {
             val fade = if (z.action == UnitAction.DIE && look.dead.not()) z.fade * (1f - smooth((z.time - 0.6f) / 0.4f)) else z.fade
             if (fade > 0f) figure(batch, UnitSprite.ZOMBIE, frame, z.x, z.y, fade = fade, gray = OUTSIDE)
         }
+    }
+
+    /** One of the crowd before the gate. */
+    private inner class WaitingZombie(val z: Waiter) : Item(Iso.depth(z.x, z.y), Iso.screenX(z.x, z.y), Iso.screenY(z.x, z.y), PERSON_REACH) {
+        override fun draw(batch: Batch, look: BaseLook) {
+            val frame = when {
+                z.hammers -> sprites.anim(z.unit, UnitAction.ATTACK, z.yaw).getKeyFrame((if (look.lively) look.time else 0f) + z.moment * 9f, true)
+                // They came to a halt in the middle of a step.
+                z.unit == UnitSprite.ZOMBIE && z.moment < 0.6f -> walking(z.unit, z.yaw, z.moment / 0.6f)
+                else -> sprites.anim(z.unit, UnitAction.TURN, z.yaw).keyFrames[0]
+            }
+            figure(batch, z.unit, frame, z.x, z.y, gray = HORDE_LIGHT)
+        }
+    }
+
+    private var crowd: List<WaitingZombie> = emptyList()
+
+    /** Where the sign over the horde is on the screen. */
+    fun signOfTheHorde(): Pair<Float, Float> = Iso.screenX(gateX - 0.6f, layout.gate.y + 2f) to Iso.screenY(gateX - 0.6f, layout.gate.y + 2f) + SIGN_UP
+
+    private fun danger(batch: Batch, look: BaseLook) {
+        val (x, y) = signOfTheHorde()
+        val s = if (look.lively) 1f + 0.05f * sin(look.time * 3f) else 1f
+        fun disc(radius: Float, down: Float = 0f) = batch.draw(disc, x - radius * s, y - (radius + down) * s, radius * 2 * s, radius * 2 * s)
+        batch.setColor(0f, 0f, 0f, 0.55f)
+        disc(SIGN + 1f, 3f)
+        batch.color = Color.WHITE
+        disc(SIGN)
+        batch.color = DANGER
+        disc(SIGN - 4f)
+        batch.color = Color.WHITE
+        labels.text(batch, x, y, "!", 50f)
+    }
+
+    /** Whether the finger is on the horde, or on the sign over it. */
+    fun hordeAt(sx: Float, sy: Float): Boolean {
+        if (crowd.isEmpty()) return false
+        val (x, y) = signOfTheHorde()
+        return hypot(sx - x, sy - y) < SIGN + 10f || crowd.any { abs(sx - it.sx) < 24f && sy - it.sy in -12f..48f }
     }
 
     /** Somebody of an own march on the way through the gate. */
@@ -534,7 +578,11 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         moving += st.fires
         moving += out.guards
         moving += worn?.door ?: st.door
+        if (crowd.map { it.z } != look.horde) crowd = look.horde.map { WaitingZombie(it) }
+        moving += crowd
         st.people.forEach { p ->
+            // Nobody opens the gate now, whoever is out there would stand in the middle of them.
+            if (crowd.isNotEmpty() && p.goesOut) return@forEach
             if (look.lively.not() && p.stands.not() || p.practice != null && range == null) return@forEach
             p.update(look.time)
             moving += p
@@ -542,12 +590,12 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         gateOpen = 0f
         if (look.lively) {
             moving += builders
-            val zombies = out.zombies(look.time)
+            val zombies = out.zombies(look.time).filter { z -> crowd.none { hypot(it.sx - z.sx, it.sy - z.sy) < 40f } }
             if (look.dead) zombies.forEach { it.stain(batch) }
             moving += zombies
-            val marchers = convoy.marchers(look.marches, look.now).map { MarcherItem(it) }
+            val marchers = if (crowd.isEmpty()) convoy.marchers(look.marches, look.now).map { MarcherItem(it) } else emptyList()
             moving += marchers
-            gateOpen = Gate.open(st.people.mapNotNull { it.passer } + marchers.map { it.passer })
+            if (crowd.isEmpty()) gateOpen = Gate.open(st.people.mapNotNull { it.passer } + marchers.map { it.passer })
         }
         moving.sortBy { it.depth }
         var i = 0
@@ -571,6 +619,7 @@ class BaseRenderer(private val assets: Assets) : Disposable {
         }
         warn(batch, c, look)
         if (look.battle || look.alarm) alarm(batch, cam, look)
+        if (crowd.isNotEmpty()) danger(batch, look)
         badges(batch, cam, c, look)
     }
 
@@ -831,6 +880,13 @@ class BaseRenderer(private val assets: Assets) : Disposable {
     }
 
     companion object {
+        /** A little darker than inside, but the crowd has to be seen well. */
+        private const val HORDE_LIGHT = 0.92f
+
+        /** Radius of the sign over the horde, and its height above the ground. */
+        private const val SIGN = 36f
+        private const val SIGN_UP = 150f
+        private val DANGER = Color(0.78f, 0.16f, 0.12f, 1f)
         private val json = Json { ignoreUnknownKeys = true }
 
         /** HQ levels at which the base changes its look (concept section 12), the same as `Stage` in the tools. */

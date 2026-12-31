@@ -22,6 +22,9 @@ sealed class Unlock {
     /** Number of resource plots from now on. */
     data class Plots(val count: Int) : Unlock()
     data object FoundAlliance : Unlock()
+
+    /** A new tower for the minigame. Its higher levels are not listed, otherwise every level would have a line. */
+    data class SiegeTower(val tower: bayern.kickner.ruinborn.shared.siege.SiegeTower) : Unlock()
     data object EmergencyRecall : Unlock()
     data object ProtectionEnds : Unlock()
     data object OpenForAll : Unlock()
@@ -40,6 +43,7 @@ fun Rules.unlocksAt(hq: Int): List<Unlock> = if (hq <= 1) emptyList() else build
     balance.tiers.unlockLevels.indexOf(hq).takeIf { it >= 0 }?.let { add(Unlock.Tier(it + 1)) }
     if (balance.resourcePlots.values.any { it == hq }) add(Unlock.Plots(balance.resourcePlots.values.count { it <= hq }))
     if (hq == balance.marches.emergencyRecall.unlockHq) add(Unlock.EmergencyRecall)
+    bayern.kickner.ruinborn.shared.siege.SiegeTower.entries.filter { balance.siege.towers.getValue(it).unlockHq == hq }.forEach { add(Unlock.SiegeTower(it)) }
     if (hq == balance.protection.newbieEndsAtHq) add(Unlock.ProtectionEnds)
     if (hq == balance.protection.levelGap.openFromHq) add(Unlock.OpenForAll)
 }
@@ -53,6 +57,7 @@ fun Unlock.icon(): IconSprite = when (this) {
     is Unlock.Tier -> IconSprite.TROOPS
     is Unlock.Plots -> IconSprite.FOOD
     Unlock.FoundAlliance -> IconSprite.ALLIANCE
+    is Unlock.SiegeTower -> IconSprite.SKULL
     Unlock.EmergencyRecall -> IconSprite.SIREN
     Unlock.ProtectionEnds, Unlock.OpenForAll -> IconSprite.SHIELD
 }
@@ -69,6 +74,7 @@ fun Unlock.title(): String = when (this) {
     is Unlock.Tier -> tr("unlock.tier", tier)
     is Unlock.Plots -> tr("unlock.plots", count)
     Unlock.FoundAlliance -> tr("unlock.alliance")
+    is Unlock.SiegeTower -> tr("unlock.siegeTower", tower.label())
     Unlock.EmergencyRecall -> tr("recall.title")
     Unlock.ProtectionEnds -> tr("unlock.protection")
     Unlock.OpenForAll -> tr("unlock.open")
@@ -84,6 +90,7 @@ fun Unlock.text(): String = when (this) {
     is Unlock.Tier -> tr("unlock.tier.text")
     is Unlock.Plots -> tr("unlock.plots.text")
     Unlock.FoundAlliance -> tr("unlock.alliance.text")
+    is Unlock.SiegeTower -> tr("unlock.siegeTower.text")
     Unlock.EmergencyRecall -> tr("unlock.recall.text")
     Unlock.ProtectionEnds -> tr("unlock.protection.text")
     Unlock.OpenForAll -> tr("unlock.open.text")

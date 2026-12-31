@@ -102,3 +102,15 @@ tasks.register<JavaExec>("runSim") {
     args("--balance", rootProject.file("dev/balance.json").path, "--out", rootProject.file("sim-result.csv").path)
     providers.gradleProperty("sim.days").orNull?.let { args("--days", it) }
 }
+
+// Minigame: how far test players come, and the strength of the alarms (see SiegeSim).
+fun siegeTask(name: String, about: String, vararg arguments: String) = tasks.register<JavaExec>(name) {
+    group = "application"
+    description = about
+    classpath = sourceSets.main.get().runtimeClasspath
+    mainClass = "bayern.kickner.ruinborn.server.sim.SiegeSim"
+    workingDir = rootProject.projectDir
+    args(*arguments)
+}
+siegeTask("siegeSim", "Zeigt, wie weit Testspieler im Minispiel kommen und wie oft sie die Alarme gewinnen.")
+siegeTask("rehearseAlarms", "Probt alle Alarme für jede HQ-Stufe und schreibt ihre Stärke in shared/balance/balance.json (rund zehn Minuten).", "rehearse", rootProject.file("shared/balance/balance.json").path)

@@ -7,7 +7,9 @@ import bayern.kickner.ruinborn.client.render.color
 import bayern.kickner.ruinborn.client.render.gfx.IconSprite
 import bayern.kickner.ruinborn.client.render.outpostRelation
 import bayern.kickner.ruinborn.client.state.GameState
+import bayern.kickner.ruinborn.client.siege.siegeIcon
 import bayern.kickner.ruinborn.client.ui.Fmt
+import bayern.kickner.ruinborn.client.ui.MessageTab
 import bayern.kickner.ruinborn.client.ui.Palette
 import bayern.kickner.ruinborn.client.ui.allianceTab
 import bayern.kickner.ruinborn.client.ui.bossDone
@@ -371,13 +373,27 @@ class AllianceDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(
 
 // ---------------------------------------------------------------- Chat
 
-class ChatDialog(game: RuinbornGame) : GameDialog(game, tr("chat.title")) {
+/** Chat or reports, whatever was open last (E-159). */
+fun messagesDialog(game: RuinbornGame): GameDialog = if (game.settings.messages == MessageTab.REPORTS) ReportsDialog(game) else ChatDialog(game)
+
+/** One half of the window for messages, with the switch to the other one. */
+abstract class MessagesDialog(game: RuinbornGame, private val tab: MessageTab) : GameDialog(game, tr("messages.title")) {
+    protected fun switch() {
+        game.settings.messages = tab
+        val unread = state.player?.unreadReports ?: 0
+        val reports = if (unread > 0) tr("messages.reportsNew", unread) else tr("messages.reports")
+        head.add(ui.segments(listOf(MessageTab.CHAT to tr("messages.chat"), MessageTab.REPORTS to reports), tab) { replaceBy(if (it == MessageTab.CHAT) ChatDialog(game) else ReportsDialog(game), atOnce = true) }).row()
+    }
+}
+
+class ChatDialog(game: RuinbornGame) : MessagesDialog(game, MessageTab.CHAT) {
     private var channel = "world"
     private val input = ui.field(tr("chat.placeholder"), max = 300)
     private val systemLines = mutableListOf<String>()
     private var newest: Long? = null
 
     override fun build() {
+        switch()
         val p = state.player ?: return
         if (channel == "alliance" && p.alliance == null) channel = "world"
         if (p.alliance != null) content.add(ui.segments(listOf("world" to tr("chat.world"), "alliance" to tr("chat.alliance")), channel) { channel = it; newest = null; refresh() }).row()
@@ -446,7 +462,7 @@ class ChatMessageMenu(game: RuinbornGame, private val m: ChatMessageDto, private
 
 // ---------------------------------------------------------------- Reports
 
-class ReportsDialog(game: RuinbornGame) : GameDialog(game, tr("reports.title")) {
+class ReportsDialog(game: RuinbornGame) : MessagesDialog(game, MessageTab.REPORTS) {
     private var list: List<ReportDto>? = null
     private var version = -1
 
@@ -465,6 +481,7 @@ class ReportsDialog(game: RuinbornGame) : GameDialog(game, tr("reports.title")) 
             version = state.reportVersion
             load()
         }
+        switch()
         val l = list ?: return hint(tr("common.loading"))
         if (l.isEmpty()) return empty(tr("reports.empty"))
         if (l.any { it.read.not() }) content.add(ui.button(tr("reports.readAll"), "secondary") {
@@ -663,7 +680,7 @@ class TasksDialog(game: RuinbornGame, startTab: String? = null) : GameDialog(gam
 
 /** Who is compared with whom, and by what: the kinds of the server. Everything but power also exists for the running week (E-130). */
 enum class RankingGroup(val lists: List<String>) {
-    PLAYERS(listOf("player-power", "kills", "plunder", "zombies", "bosses")),
+    PLAYERS(listOf("player-power", "kills", "plunder", "zombies", "bosses", "siege")),
     ALLIANCES(listOf("alliance-power", "alliance-kills", "alliance-bosses")),
     OWN_ALLIANCE(listOf("support")),
 }
@@ -681,7 +698,7 @@ class RankingsDialog(game: RuinbornGame, private var group: RankingGroup = Ranki
         val inAlliance = state.player?.alliance != null
         if (group == RankingGroup.OWN_ALLIANCE && inAlliance.not()) return hint(tr("rankings.noAlliance"))
         if (group.lists.size > 1) content.add(ui.segments(group.lists.map { it to tr("rankings.list.${it.substringAfter('-')}") }, list) { list = it; refresh() }).row()
-        val weekly = list.endsWith("power").not()
+        val weekly = list.endsWith("power").not() && list != "siege"
         if (weekly) content.add(ui.segments(listOf(true to tr("rankings.week"), false to tr("rankings.total")), week) { week = it; refresh() }).row()
         hint(tr("rankings.about.$list"))
         val wanted = if (weekly && week) "$list-week" else list
@@ -700,9 +717,12 @@ class RankingsDialog(game: RuinbornGame, private var group: RankingGroup = Ranki
         d.entries.forEach { e ->
             val row = ui.row(14f)
             row.add(ui.label("${e.rank}.", "bold")).width(70f).left()
-            row.add(ui.label((e.allianceTag?.let { "[$it] " } ?: "") + e.name, wrap = true).apply {
+            val who = Table()
+            who.add(ui.label((e.allianceTag?.let { "[$it] " } ?: "") + e.name, wrap = true).apply {
                 e.frame?.let { color = SpriteMap.frameColor(it) }
-            }).growX().left()
+            }).growX().left().row()
+            e.hq?.let { who.add(ui.label(tr("rankings.hq", it), "muted")).left() }
+            row.add(who).growX().left()
             row.add(ui.label(Fmt.num(e.value), "bold")).right()
             if (alliances.not()) {
                 row.touchable = Touchable.enabled
@@ -737,6 +757,7 @@ class ProfileDialog(game: RuinbornGame, private val playerId: Long?) : GameDialo
             head.add(info).growX()
             content.add(head).row()
             if (pr.stats.isNotEmpty()) content.add(stats(pr.stats)).row()
+            if (pr.siegeRecord > 0) content.add(ui.entry(ui.siegeIcon("nav", 48f), "", tr("profile.siege", pr.siegeRecord, pr.siegeHq), textStyle = "small")).row()
             pr.base?.let { b ->
                 content.add(ui.button(tr("march.showOnMap"), "secondary") {
                     game.openDialogs.toList().forEach { it.close() }

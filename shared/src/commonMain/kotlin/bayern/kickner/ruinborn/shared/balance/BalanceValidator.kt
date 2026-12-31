@@ -419,6 +419,7 @@ fun Balance.validate(): List<String> {
     pos("reports.retentionDays", reports.retentionDays); pos("reports.pageSize", reports.pageSize)
     pos("rankings.topN", rankings.topN)
     listOf(rankings.powerPerBuildingLevel, rankings.powerPerResearchLevel, rankings.powerPerHeroLevel).forEach { nonNeg("rankings.wert", it.toDouble()) }
+    p += siege.problems(buildings[BuildingType.HQ]?.maxLevel ?: 0)
 
     return p
 }

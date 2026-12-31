@@ -11,6 +11,7 @@ import bayern.kickner.ruinborn.server.engine.Clock
 import bayern.kickner.ruinborn.server.engine.Engine
 import bayern.kickner.ruinborn.server.engine.Game
 import bayern.kickner.ruinborn.server.engine.PasswordHasher
+import bayern.kickner.ruinborn.server.engine.SiegeReferee
 import bayern.kickner.ruinborn.server.jobs.Backup
 import bayern.kickner.ruinborn.shared.ApiJson
 import bayern.kickner.ruinborn.shared.Headers
@@ -18,6 +19,7 @@ import bayern.kickner.ruinborn.shared.balance.Balance
 import bayern.kickner.ruinborn.shared.balance.BalanceCodec
 import bayern.kickner.ruinborn.shared.dto.ErrorDto
 import bayern.kickner.ruinborn.shared.model.ErrorCode
+import bayern.kickner.ruinborn.shared.siege.replay
 import io.ktor.http.ContentType
 import io.ktor.http.HttpStatusCode
 import io.ktor.serialization.kotlinx.json.json
@@ -44,7 +46,9 @@ import kotlinx.coroutines.cancel
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.SerializationException
 import java.security.MessageDigest
+import java.security.SecureRandom
 import kotlin.random.Random
+import kotlin.random.asKotlinRandom
 import kotlin.time.Duration.Companion.seconds
 
 /**
@@ -55,7 +59,8 @@ class App(
     val config: ServerConfig,
     val balance: Balance,
     val clock: Clock = Clock.SYSTEM,
-    random: Random = Random.Default,
+    /** Seeds and days nobody may know beforehand come out of it, so it must not be possible to compute the next number from the ones before. */
+    random: Random = SecureRandom().asKotlinRandom(),
 ) {
     val db = Db(config.dbPath)
     val game = Game(config, balance, db, clock, random)
@@ -64,6 +69,10 @@ class App(
     val hasher = PasswordHasher(config.passwordIterations)
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     val backup = Backup(this)
+
+    /** Replays runs of the minigame. Tests put a slower one in its place. */
+    var referee = SiegeReferee(scope, clock) { config, moves, until -> replay(balance.siege, config, moves, until) }
+        internal set
 
     /** 20 requests per second per token, 5 login attempts per minute per IP. */
     val tokenLimiter = RateLimiter(20, 1_000, clock::now)

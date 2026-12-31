@@ -12,7 +12,7 @@ from generate import _save_small
 ASSETS = Path(__file__).resolve().parent.parent.parent / "assets"
 
 if __name__ == "__main__":
-    for path in sorted([*ASSETS.glob("base/*.png"), *(ASSETS / "atlas" / f"{n}.png" for n in ("world", "people", "horde"))]):
+    for path in sorted([*ASSETS.glob("base/*.png"), *(ASSETS / "atlas" / f"{n}.png" for n in ("world", "people", "horde", "siege"))]):
         page = Image.open(path)
         if page.mode != "P":
             before = path.stat().st_size

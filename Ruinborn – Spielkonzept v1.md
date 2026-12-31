@@ -33,10 +33,10 @@ Ruinborn (Arbeitstitel) ist ein Aufbau- und Strategiespiel für Android nach dem
 | Weltkarte | 100 × 100 Felder, 3 Zonen, Zombies, Zombie-Nester, Ressourcenfelder, 9 Außenposten, 11 besondere Orte, dreimal pro Woche ein Boss |
 | PvP | Angriff, Aufklärung, Plündern, Schilde |
 | Allianzen | Ränge, Hilfe, Verstärkung, Sammelangriffe, Gebiete, Allianzchat, Allianzgeschenke |
-| Motivation | Tagesaufgaben, Erfolge als Tutorial, Ranglisten, Kosmetik |
+| Motivation | Tagesaufgaben, Erfolge als Tutorial, Ranglisten, Kosmetik, Minispiel „Zombie-Säuberung“ |
 | Betrieb | Einladungscodes, Verwaltung in der App für Admins, tägliche Backups, Update-Hinweis in der App |
 
-**Bewusst nicht in v1:** Minispiele, Saisons und Events außer dem Boss, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch (Englisch geplant, wenn das Spiel auf 1.0 zugeht), Ausdauer- oder Energiesystem.
+**Bewusst nicht in v1:** Saisons und Events außer dem Boss, Privatnachrichten, Push-Benachrichtigungen (geplant für v1.1), Sound, iOS, Echtgeldzahlungen, andere Sprachen als Deutsch (Englisch geplant, wenn das Spiel auf 1.0 zugeht), Ausdauer- oder Energiesystem.
 
 ## 2. Setting, Spielschleife und Grundregeln
 
@@ -564,6 +564,17 @@ Jeder darf jeden angreifen, außer Mitglieder der eigenen Allianz, geschützte B
 - Märsche auf der Karte sind nie geschützt. Das betrifft vor allem Sammelmärsche.
 - Startet ein Spieler selbst einen Angriff, eine Aufklärung oder einen Sammelangriff gegen einen Spieler (Basis oder Sammelmarsch) oder gegen den Außenposten einer anderen Allianz oder tritt er einem solchen bei, enden sein Friedensschild und sein Neulingsschutz sofort. Aktionen gegen Zombies, Nester, den Boss und Außenposten der Zombies sowie Sammeln und eine Besatzung beenden keinen Schutz.
 
+**Zombieangriff** (E-160 bis E-162)
+
+Einmal in der Woche steht eine Horde vor dem eigenen Tor. Aufgehalten wird sie im Minispiel „Zombie-Säuberung“ (Abschnitt 10).
+
+- **Wann:** Der Server würfelt jede Woche einen Tag aus, für alle denselben und nie einen Tag mit Boss. Er verrät ihn nicht. Für jeden beginnt der Zombieangriff, wenn er an diesem Tag (ab dem Tagesreset um 4 Uhr) oder danach zum ersten Mal in der App etwas antippt. Ab dann laufen 24 Stunden. Wer bis Montag 4 Uhr gar nicht da war, verpasst nichts und verliert nichts. Ein laufender Zombieangriff behält seine 24 Stunden auch über das Ende der Woche hinaus. Es geht ab HQ 5 los.
+- **Ablauf:** zehn Wellen vor dem eigenen Tor, die letzte mit Boss, rund fünf Minuten Spielzeit. Vier Sorten gibt es: Nebel, hungriges Rudel, Panzerzug und Zwillinge (zwei Bosse). In einer Woche bekommen alle dieselbe Horde, jeder in der Stärke seines HQ. Man darf es beliebig oft versuchen, die Horde ist jedes Mal dieselbe. Wer vor dem Ablauf angefangen hat, darf noch 30 Minuten lang fertig spielen.
+- **Mauer:** Ist sie so hoch wie das HQ, hat das Tor 20 Lebenspunkte. Für jede Stufe, die sie zurückliegt, fehlen 4, unter 4 fällt der Wert nie.
+- **Geschafft:** ein Geschenk wie beim Ausbau des HQ auf die eigene Stufe, ohne die Extras runder Stufen.
+- **Nicht geschafft oder ignoriert:** 20 % der eigenen Einheiten werden verwundet, niemand stirbt. Gezählt werden alle gesunden, auch die unterwegs und in Aufwertung, ohne die in Ausbildung. Ins Lazarett gehen sie aus der Basis, anteilig aus jeder Art und Stufe. Es sind nie mehr, als zu Hause stehen, als auf einen Marsch passen und als im Lazarett Betten frei sind. Einzelne gehaltene Wellen mindern den Verlust nicht.
+- Beides kommt als Bericht. Schilde und Anfängerschutz ändern am Zombieangriff nichts, sie schützen vor Spielern. Auch `gameSpeed` ändert ihn nicht. War der Server aus, verschiebt sich das Ende um diese Zeit.
+
 ## 9. Allianzen
 
 **Allein spielbar:** Mitspieler sind ein Vorteil, keine Pflicht. Eine Allianz darf aus einem einzigen Spieler bestehen, und ein Sammelangriff geht auch ohne weitere Teilnehmer. Nur Verstärkung, Allianzhilfe und die stärksten Nester brauchen andere.
@@ -797,6 +808,33 @@ Erfolge sind einmalig und dienen zugleich als Tutorial. Die Basisansicht zeigt a
 - Profilrahmen umrahmen das Spielerbild in Chat, Profil und Rangliste: Standard (`FRAME_DEFAULT`), Bollwerk (`FRAME_BULWARK`), Nestjäger (`FRAME_NEST`), Seuchenbrecher (`FRAME_PLAGUE`), Legende (`FRAME_LEGEND`), Stahlkranz (`FRAME_STEEL`), Glut (`FRAME_EMBER`), Sturm (`FRAME_STORM`), Schlächter (`FRAME_SLAYER`), Seuchenherr (`FRAME_WARLORD`), Endzeit (`FRAME_DOOM`), Kolosstöter (`FRAME_COLOSSUS`).
 - Kosmetik hat keine Spielwerte und ist im Profil jederzeit wechselbar.
 
+**Zombie-Säuberung** (E-151 bis E-158)
+
+Ein kleines Tower Defense von oben, hochkant und mit einer Hand spielbar. Man kann es jederzeit anfangen, jederzeit weglegen und genau dort weiterspielen. Es gibt nichts außer dem eigenen Rekord: keine Rohstoffe, keine Abzeichen, kein Vorteil im Hauptspiel. Helden und Forschung wirken nicht mit.
+
+- **Ablauf:** Zombies laufen eine Straße hinunter zum eigenen Tor. Türme kommen auf feste Bauplätze daneben. Besiegte Zombies bringen Schrott, davon baut und verbessert man Türme. Die Preise sind fest, auch der zweite Turm einer Art und jede weitere Stufe kosten dasselbe. Verkaufen bringt 70 % zurück.
+- **Wellen:** Die nächste kommt neun Sekunden, nachdem der letzte Zombie der vorigen erschienen ist, oder kurz nachdem das Feld leer ist. Wer sie früher ruft, bekommt Schrott dafür. Vor der ersten Welle ist die Zeit unbegrenzt. Jede zehnte bringt einen Boss, die dritte, fünfte und siebte in jedem Zehnerblock sind besonders, z. B. Nebel oder ein Rudel. Die App kündigt jede Welle an und nennt, was dagegen hilft.
+- **Lebenspunkte:** Kommt ein Zombie durchs Tor, kostet das Lebenspunkte, bei null ist der Lauf vorbei. Man beginnt mit 20, einer lässt sich für 60 Schrott flicken. Eine Welle zählt, wenn alle ihre Zombies weg sind und noch Lebenspunkte übrig sind.
+- **Granaten:** drei zum Start, eine weitere je gehaltener Welle, höchstens fünf auf Vorrat.
+- **Funde:** Nach jeder fünften Welle wählt man einen von drei Funden und bestätigt ihn. Er gilt für den ganzen Lauf und verändert, wie man spielt. 29 gibt es, acht davon entdeckt man erst durch Aufgaben. Einmal entdeckt, tauchen sie in jedem weiteren Lauf auf.
+- **Türme:**
+
+| Turm | ab HQ | stark gegen | schwach gegen |
+| --- | --- | --- | --- |
+| MG-Nest | 1 | Beißer, Albträume | Gepanzerte, Schläger |
+| Stacheldraht | 1 | bremst alles auf den Straßenfeldern, auf denen er liegt | Albträume, die bremst er nicht |
+| Scharfschütze | 3 | Gepanzerte, Schläger, Boss | Beißer, Mutanten |
+| Mörser | 6 | Schlurfer, Gepanzerte | Beißer, Albträume, Boss |
+| Flammenwerfer | 12 | Mutanten, Schlurfer | Gepanzerte, Albträume, Boss |
+| Funkturm | 20 | schießt nicht, macht die Türme in seinem Kreis schneller | |
+| Starkstrom | 35 | Albträume, Gepanzerte | Schläger, Mutanten |
+| Raketenwerfer | 60 | Schläger, Boss | Beißer, Mutanten |
+
+- **HQ:** Jede HQ-Stufe bringt genau eine Sache: einen neuen Turm, eine höhere Höchststufe oder einen Bauplatz (8 am Anfang, 17 mit HQ 100). Ein laufender Lauf behält den Stand vom Start. Ein mittlerer Lauf hält mit HQ 1 rund 23 Wellen, mit HQ 20 rund 38 und mit HQ 100 rund 56 und dauert 11 bis 20 Minuten.
+- **Später anfangen:** Wer will, beginnt bei der Hälfte des eigenen Rekords. Die übersprungenen Wellen zählen mit, bringen aber nur 65 % ihres Schrotts.
+- **Unterbrechen:** Es gibt höchstens einen offenen Lauf. Er liegt auf dem Gerät. Beginnt derselbe Spieler auf einem anderen Gerät einen neuen, ist der alte vorbei, was er gemeldet hat, zählt. Ändern sich die Regeln oder ihre Zahlen, endet er ebenfalls. Rekord und Funde bleiben.
+- **Netz:** Alle paar Minuten braucht ein Lauf kurz Verbindung, denn der Server gibt den Zufall in Abschnitten von fünf Wellen heraus (E-158). Einer liegt immer auf Vorrat, ein Funkloch von einigen Minuten merkt man also nicht. Danach wartet das Spiel bei einem Fund auf Verbindung, verloren geht nichts.
+
 ## 11. Chat, Berichte, Ranglisten und Moderation
 
 Es gibt einen Weltchat und einen Allianzchat, Berichte als Postfach, Ranglisten für Spieler und Allianzen und Admin-Befehle direkt im Chat. Privatnachrichten gibt es in v1 nicht.
@@ -823,9 +861,10 @@ Es gibt einen Weltchat und einen Allianzchat, Berichte als Postfach, Ranglisten 
 | Beute | Rohstoffe, die anderen Spielern abgenommen wurden, aus Basen und von Sammelmärschen | Spieler |
 | Zombies | besiegte Zombiegruppen | Spieler |
 | Bosse | letzter Schlag: jeder, der die Trophäe bekommt, für die Allianz einmal | Spieler, Allianzen |
+| Zombie-Säuberung | die meisten geschafften Wellen in einem Lauf des Minispiels (Abschnitt 10), daneben das HQ, mit dem es gelang. Bei Gleichstand steht vorn, wer sie zuerst hatte. Gesperrte Spieler fehlen, solange die Sperre läuft | Spieler |
 | Meine Allianz (Retter) | Ehrenabzeichen für Hilfe und Spenden | nur Mitglieder der eigenen Allianz untereinander |
 
-- Jede Rangliste außer der Macht gibt es für diese Woche (Montag bis Sonntag, Zeitzone des Servers) und insgesamt. Belohnungen gibt es nicht.
+- Jede Rangliste außer Macht und Zombie-Säuberung gibt es für diese Woche (Montag bis Sonntag, Zeitzone des Servers) und insgesamt. Belohnungen gibt es nicht.
 - Kämpfen mehrere zusammen, werden besiegte Einheiten nach geschickter Kampfkraft geteilt. Eine Allianz bekommt, was ihre Mitglieder schaffen, solange sie dazugehören. Wer die Allianz verlässt, beginnt bei „Meine Allianz“ wieder bei null.
 - Dieselben Zahlen stehen im Profil, ohne „Retter“. In den neuen Listen steht nur, wer mehr als null hat.
 - Beim Update auf 0.4.0 zählt der Server Kills und Beute einmal aus den Kampfberichten der letzten 30 Tage nach. Allianzen beginnen bei null (E-130).
@@ -858,7 +897,7 @@ Ranglisten zeigen die Top 100 und die eigene Position. Der Server berechnet sie 
 | `/announce <text>` | Systemdurchsage an alle als Bericht und Chat-Banner |
 | `/reports` | listet offene Chat-Meldungen; `/resolve <id>` markiert eine als erledigt |
 
-Nur bei `devMode=true` gibt es zusätzlich `/give <name> <item-id> <anzahl>`, `/res <name> <n> <h> <s>` und `/finish <name>` (alle Timer sofort fertig).
+Nur bei `devMode=true` gibt es zusätzlich `/give <name> <item-id> <anzahl>`, `/res <name> <n> <h> <s>`, `/finish <name>` (alle Timer sofort fertig) und `/alarm <name> [fog|pack|tank|twins]` (sofort ein Zombieangriff).
 
 ## 12. Client (Android mit LibGDX)
 
@@ -897,8 +936,8 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 
 - Obere Leiste: Bestand und Produktion pro Stunde der drei Ressourcen. Ist der Spielstand älter als eine Minute, lädt die App ihn neu, damit der Bestand nicht stehen bleibt. Darunter die Macht (Spielermacht, Abschnitt 11) und der Schutzstatus mit Art und Restzeit; Tippen öffnet die Schilde.
 - Darunter: „Nächstes Ziel“ mit der Zahl abholbarer Belohnungen und das rote Banner für eingehende Angriffe. Ist der Notfall-Rückruf bereit und kann er Märsche heimholen, trägt das erste Angriffsbanner den Knopf „Alle zurückbeordern“. Aufklärungen und Angriffe auf Außenposten zählen dabei nicht, dort helfen Truppen zu Hause nicht. Ein Angriff auf einen Sammelmarsch steht mit dessen Ort im Banner und löst keinen Alarm der Basis aus (E-112).
-- Untere Leiste: Basis/Karte-Umschalter, Helden, Allianz (mit Zähler für wartende Sammelangriffe ohne einen selbst, Beitrittsanfragen für Anführer und Offiziere, offene Geschenke und Hilfen), Chat, Berichte (mit Zähler ungelesener), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
-- „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
+- Untere Leiste: Basis/Karte-Umschalter, Allianz (mit Zähler für wartende Sammelangriffe ohne einen selbst, Beitrittsanfragen für Anführer und Offiziere, offene Geschenke und Hilfen), Säuberung (die Zombie-Säuberung, Abschnitt 10), Nachrichten (Chat und Berichte in einem Fenster, mit Zähler ungelesener Berichte; es öffnet sich, was zuletzt offen war), Mehr (mit der Zahl der Neuigkeiten; ein freies Labor zählt nicht dazu, das zeigt die Basis schon).
+- „Mehr“ besteht aus Kacheln: Aufgaben und Erfolge, Inventar, Forschung, Helden, Ranglisten, Shop, Spielhilfe, Profil und Kosmetik, Serverregeln, Einstellungen, für Admins Verwaltung. Jede Kachel sagt selbst, was es dort Neues gibt.
 - Jeder Hinweis öffnet genau das, was er ankündigt: Aufgaben und Erfolge den Tab mit der abholbaren Belohnung, die Zahl an „Allianz“ den Tab mit dem, was am wenigsten warten kann: Sammelangriffe, Beitrittsanfragen, Geschenke, Hilfe (E-113).
 - Warteschlangen stehen über der unteren Leiste: in der Basis Bau, Ausbildung und Forschung, auf der Karte Märsche, Späher und Umzug, jeweils mit belegten Plätzen und der nächsten Restzeit. Tippen öffnet die Liste mit Beschleunigen, Hilfe anfordern, Abbrechen oder Rückruf. Bei Sammelmärschen steht dort die Ressource, auf dem Hinweg („Holz sammeln“) wie auf dem Feld („Sammelt Holz“). Ab HQ 10 steht über den Märschen der Notfall-Rückruf: mit dem Knopf „Rückruf“, wenn er etwas bewirkt, sonst „Bereit“ oder die Restzeit. Beide Knöpfe fragen nach und nennen, wer heimkommt und wer bleibt.
 - Aktionen, die länger als 1 h dauern oder sich gegen Spieler richten, fordern eine Bestätigung.
@@ -943,6 +982,16 @@ Dialoge sind scene2d-Fenster über dem aktuellen Screen: Gebäude (Info, Ausbau,
 - Tippen auf ein Feld öffnet ein Info-Panel mit den möglichen Aktionen: Angreifen, Sammeln, Angreifen und sammeln, Aufklären, Verstärken, Sammelangriff starten, Besatzung schicken, Außenposten aufgeben, Hierher umziehen. Bei Außenposten nennt es Halter, Bonus, Besatzung, Kampfzeit und nächste Horde. Der Reiter „Gebiet“ im Allianzmenü listet alle Außenposten, Tippen springt auf die Karte. Ein Knopf zentriert die eigene Basis.
 
 **Marsch-Dialog:** Auswahl eines freien Helden mit Stichwort, wofür er gut ist, darunter die genauen Boni des gewählten. Direkt unter den Helden stehen fest, ohne Scrollen, die Knöpfe „Empfehlung“ (gegen Zombies, Nester und Außenposten der Zombies: die kleinste Armee, mit der man „Überlegen“ ist, sonst die stärkste mit einem Hinweis), „Maximum“ (füllt mit höchster Stufe zuerst) und „Leeren“ (E-115). Dann ein Schieberegler je Typ und Stufe, Anzeige von Einheiten und Marschgröße, Kampfkraft beider Seiten, Traglast und Laufzeit. Bei Zombies kommen Einschätzung, Verluste und die Belohnung für den ersten Sieg dazu. Bei Spielern steht dort die Kampfkraft aus dem letzten eigenen Aufklärungsbericht mit seinem Alter oder ein Fragezeichen.
+
+**Zombie-Säuberung**
+
+- Ein eigener Screen, auch auf dem Desktop: 9 × 13 Felder, darunter ein Streifen Mauer mit dem Tor. Oben Welle, Lebenspunkte und Schrott, unten nächste Welle, Granate, Tempo (1- bis 3-fach) und Pause. Fenster kommen von unten und schieben das Feld hoch, wenn sie den gewählten Bauplatz verdecken.
+- In der Pause kann man weiterbauen. Zurück schließt erst das offene Fenster, dann pausiert es, dann führt es zur Basis. Der Lauf bleibt gespeichert.
+- Kommt währenddessen ein Angriff auf die eigene Basis, zeigt das Feld das rote Banner. Tippen pausiert und führt zur Basis.
+- Die Kamera steht senkrecht über dem Feld, die Bilder kommen aus denselben Modellen wie das Hauptspiel. Sie liegen auf einer eigenen Seite, die nur geladen ist, solange gespielt wird (E-153). Die Mauer wächst mit dem HQ: Holz, ab 5 Schrott, ab 20 Beton, ab 75 Stahl.
+- Beim ersten Mal öffnet sich eine kurze Hilfe, danach nur auf Wunsch.
+- **Zombieangriff:** Das erste Antippen meldet dem Server, dass der Spieler da ist. Eine App, die nur offen liegt, startet also nichts. Solange ein Zombieangriff läuft, zeigen Basis und Karte ein rotes Banner mit der Restzeit, und in der Basis steht die Horde vor dem Tor, darüber ein rotes Ausrufezeichen. Tippen auf das Banner führt zur Horde, Tippen auf die Horde öffnet das Fenster dazu: wer da steht, wie viele Lebenspunkte das Tor hat, was man gewinnt und was man verliert. Die Zombies stehen dicht und unregelmäßig in Klumpen, alle schauen ungefähr zum Tor, die vordersten hämmern dagegen. Jeder Zombieangriff hat seine eigene Anordnung, die bis zum Ende gleich bleibt. Die eigenen Wachen vor dem Tor sind solange nicht draußen. Das Fenster der Mauer nennt die Lebenspunkte beim Zombieangriff.
+- Gespeichert wird nach jedem Zug, nach jeder Welle und beim Verlassen. Gemeldet wird nach jeder fünften gehaltenen Welle und am Ende. Ohne Netz merkt sich die App die Meldung und schickt sie später, auf jeden Fall vor dem nächsten Lauf. Fehlt der nächste Abschnitt, steht am Fund „Warte auf Verbindung“, und es geht von selbst weiter.
 
 **Grafik**
 
@@ -1058,6 +1107,7 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
 | `DAILY_RESET` | täglich 04:00 | Tagesaufgaben, Offline-Schilde, Anführerwechsel, ein Fünftel der Kartenobjekte zieht um |
 | `HORDE` | sonntags 12:00 | Horden gegen die Außenposten (Abschnitt 9). Nach einem Ausfall einmal, nicht mehrfach |
 | `BOSS_START` | Uhrzeit, die der Tagesreset auslost | Boss erscheint (Abschnitt 6) |
+| `ALARM_END` | 24 h nach dem ersten Tippen, 30 min später, wenn noch ein Versuch läuft | der Zombieangriff eines Spielers ist vorbei (Abschnitt 8) |
 | `BOSS_END` | eine Stunde später | Boss verschwindet, falls er noch lebt |
 | `BACKUP` | täglich 03:30 | Datenbanksicherung (Abschnitt 16). Nach einem Ausfall einmal, nicht mehrfach |
 | `CLEANUP` | täglich 03:45 | löscht Berichte und Chat älter als 30 Tage, abgelaufene Sitzungen, Anfragen und Geschenke, Request-IDs und beendete Sammelangriffe älter als 24 h |
@@ -1066,6 +1116,19 @@ for (msg in inbox) {                 // Befehle und Wakeups aus einem Kanal
 - Beim Start lädt der Server alle Ereignisse und holt überfällige sofort in Reihenfolge nach. Ein Absturz verliert deshalb nichts.
 - War der Server länger als eine Stunde aus, zählt diese Zeit nicht als Abwesenheit: weder für die Löschung nach 120 Tagen noch für Offline-Schilde und den Anführerwechsel (E-118).
 - Die Zeitquelle ist ein Interface `Clock`. Tests ersetzen es durch eine steuerbare Uhr.
+
+**Nachrechnen der Zombie-Säuberung** (E-151, E-152)
+
+- Das Handy spielt, der Server rechnet nach. Er legt Startwerte, HQ, Startwelle und verfügbare Funde fest, die App schickt nur die Züge. Aus beidem kommt überall derselbe Lauf heraus, einen Rekord kann also niemand erfinden.
+- Die Regeln liegen in `shared/…/siege` und rechnen nur mit + − × ÷ und Wurzel, in Schritten von 1/30 Sekunde und mit einem eigenen Zufallsgenerator. Aufgezeichnete Läufe prüfen das bei jedem Bauen (`SiegeGoldenTest`).
+- Nachgerechnet wird außerhalb der Engine (`SiegeReferee`), ein Lauf nach dem anderen und je Spieler höchstens einer. Erst das Ergebnis geht als Befehl in die Engine. Dort zählt nur, was besser ist, doppelte Meldungen schaden also nicht.
+- **Gegen Vorausberechnen** (E-158): Jeder Abschnitt von fünf Wellen hat einen eigenen Startwert. Die App kennt den laufenden und den nächsten, mit jedem gemeldeten Abschnitt kommt einer dazu. Die Startwerte stammen aus `SecureRandom` und lassen sich nicht aus früheren berechnen.
+- Was gemeldet ist, steht fest: Jede Meldung muss die vorige Zug für Zug fortsetzen, sonst wird sie abgelehnt. Eine kürzere, die später ankommt, schadet nicht.
+- Zeit: Seit ein Startwert herausging, kann höchstens so viel gespielt worden sein, wie mit dreifachem Tempo möglich ist (`siege.maxSpeed`). Kommt eine Meldung früher, antwortet der Server mit `RATE_LIMITED`, und die App versucht es später noch einmal. Bestraft wird niemand, eine verstellte Uhr schadet also nicht.
+- Ein Bot, der in Echtzeit mitspielt, lässt sich bei offenem Quellcode nicht sicher erkennen. Er gewinnt nur einen Platz in der Rangliste.
+- Grenzen: höchstens 2.000 Züge und 3 Stunden Spielzeit je Lauf. Gehen die Züge nicht auf, zählt der Lauf bis dahin und ist vorbei. Das und jede Abweichung von dem, was die App gezählt hat, steht im Log.
+- **Zombieangriffe** haben einen einzigen Startwert, denn ihre Horde ist absichtlich jedes Mal dieselbe. Tag und Horde der Woche liegen wie die Bosstage in `server_meta`. Der Spielstand sagt nur, dass ein Zombieangriff wartet, und nie vorher, wann. Wie er ausgeht, entscheidet allein der Server.
+- Jeder Lauf merkt sich die Regelnummer und eine Prüfsumme über den Teil `siege` der Balance-Datei. Passt sie nicht mehr, ist er vorbei. Ändert sich der Regelcode, steigt die Regelnummer und mit ihr die Mindestversion der App.
 
 **Balance-Datei**
 
@@ -1106,7 +1169,7 @@ Die Standardwerte stecken im Programm (`shared/balance/balance.json`). Die Datei
 
 ## 14. Datenmodell
 
-Die Datenbank ist eine einzelne SQLite-Datei mit 38 Tabellen. Verschachtelte Werte wie Truppenlisten liegen als JSON im Format der DTOs aus `shared`.
+Die Datenbank ist eine einzelne SQLite-Datei mit 41 Tabellen. Verschachtelte Werte wie Truppenlisten liegen als JSON im Format der DTOs aus `shared`.
 
 **Konventionen**
 
@@ -1148,6 +1211,9 @@ Die Datenbank ist eine einzelne SQLite-Datei mit 38 Tabellen. Verschachtelte Wer
 | `boss_trophy` | player\_id (PK) | wer die Boss-Trophäe hat |
 | `player_stat` | player\_id, stat, total, week, in\_week; PK (player\_id, stat) | Zahlen für Ranglisten und Profil; `in_week` gilt nur in der Woche daneben. Die Summe der Zombiegruppen bleibt in `player.zombies_defeated` |
 | `alliance_stat` | alliance\_id, stat, total, week, in\_week; PK (alliance\_id, stat) | dasselbe für Allianzen |
+| `siege_player` | player\_id (PK), record, record\_hq, record\_at, kills, found | Zombie-Säuberung: Rekord mit HQ und Zeitpunkt, besiegte Zombies, entdeckte Funde |
+| `siege_run` | id, player\_id, mode, rules, config, given, moves, until, held, kills, result; unique (player\_id, mode) | der letzte Lauf der Zombie-Säuberung je Art; `result` steht darin, sobald er vorbei ist, für Apps, die die Antwort nicht bekommen haben; `config` ist alles, was den Lauf bestimmt, `given` wann die Startwerte herausgingen, `moves` bis `until` ist gemeldet und fest |
+| `siege_alarm` | player\_id (PK), week, plan, started\_at, ends\_at, attempts, outcome, wounded | der letzte Zombieangriff je Spieler |
 | `shop_purchase` | player\_id, item, week, count; PK (player\_id, item, week) | Wochenlimits im Shop |
 | `alliance_gift` | id, player\_id, level, created\_at, expires\_at, claimed | Allianzgeschenke |
 | `chat_message` | id, channel, sender\_id, text, created\_at, deleted | Chat |
@@ -1250,7 +1316,10 @@ Befehle und Abfragen laufen über HTTP mit JSON. Ein WebSocket dient nur dazu, d
 | `DELETE /api/reports/{id}` | Bericht löschen |
 | `POST /api/daily/{task}/claim` | Tagesaufgabe abholen |
 | `POST /api/achievements/{id}/claim` | Erfolg abholen |
-| `GET /api/rankings/{kind}` | `player-power`, `alliance-power`, `kills`, `plunder`, `bosses`, `zombies`, `support` (nur eigene Allianz), `alliance-kills`, `alliance-bosses`; alle außer der Macht auch mit `-week` für die laufende Woche |
+| `POST /api/siege/runs` | `{mode, later}` beginnt einen Lauf der Zombie-Säuberung → `{id, rules, config}`; ein offener Lauf derselben Art endet damit |
+| `POST /api/siege/runs/{id}/report` | `{moves, until, held, over}`: alle Züge bis zu einem Schritt → `{held, over, record, newRecord, discovered, seeds, alarm}`, `seeds` sind die Startwerte der nächsten Abschnitte, `alarm` ist der Ausgang des Zombieangriffs, sobald er feststeht |
+| `POST /api/siege/alarm` | der Spieler ist da: Wartet ein Zombieangriff, beginnen seine 24 Stunden. Sonst passiert nichts → `PlayerState` |
+| `GET /api/rankings/{kind}` | `player-power`, `alliance-power`, `siege`, `kills`, `plunder`, `bosses`, `zombies`, `support` (nur eigene Allianz), `alliance-kills`, `alliance-bosses`; alle außer Macht und `siege` auch mit `-week` für die laufende Woche |
 | `GET /api/players/{id}` | öffentliches Profil mit Festung und Statistik |
 | `POST /api/cosmetics/equip` | `{skin?, frame?}` |
 | `POST /api/hq-gift/seen` | Geschenkfenster gesehen |
@@ -1494,8 +1563,14 @@ GitHub Actions führt bei jedem Push `./gradlew build` auf `ubuntu-latest` mit A
 - Bei jedem Login: Belohnungen abholen, Bauwarteschlangen füllen (erst HQ-Voraussetzungen, dann Produktion, dann Militär), Forschung und Ausbildung starten, die höchsten erlaubten Zombies angreifen, freie Märsche sammeln lassen. Ein Login dauert 10 Minuten: Kurze Bauten werden währenddessen fertig oder beschleunigt, danach wird die Warteschlange neu gefüllt.
 - Ausgabe: `sim-result.csv` mit Tag, Spielertyp, HQ-Stufe, Macht und Ressourcenbeständen.
 - Zielwerte für den Normal-Spieler: HQ 10 nach 7 bis 11 Tagen, HQ 15 nach 14 bis 21 Tagen, HQ 20 nach 25 bis 36 Tagen. Der Gelegenheitsspieler darf bis HQ 20 höchstens 50 % langsamer sein.
-- Das Tempo bis HQ 100 (rund 5 Jahre) schätzt `python3 tools/balance/longrun.py` in Sekunden. Alle Spielwerte kommen aus `balance.json`. Die echte Engine ist bis HQ 26 langsamer als dieses Modell (Normal-Spieler rund 20 %), die Schätzung ist also eher die Untergrenze.
+- Das Tempo bis HQ 100 (rund 5 Jahre) schätzt `python3 tools/balance/longrun.py` in Sekunden. Alle Spielwerte kommen aus `balance.json`. Die echte Engine ist bis HQ 26 langsamer als dieses Modell (Normal-Spieler rund 20 %), die Schätzung ist also eher die Untergrenze. Das wöchentliche Geschenk für den Zombieangriff bringt HQ 100 darin rund zwei Prozent früher, wenn man jeden Zombieangriff schafft.
 - Bei Abweichungen werden nur Werte in `balance.json` geändert und die Simulation erneut ausgeführt, bis alle Zielwerte passen.
+
+**Testspieler der Zombie-Säuberung**
+
+- `./gradlew :server:siegeSim` lässt Testspieler je HQ-Stufe viele Läufe spielen und zeigt Wellen, Dauer und den Anteil jedes Turms am Schaden. Wer mehr HQ hat, muss im Mittel weiter kommen, das prüft auch ein Test.
+- `./gradlew :server:rehearseAlarms` spielt die 24 Zombieangriffe für jede HQ-Stufe durch und stellt sie so ein, dass ein mittelmäßiger Spieler sie fast immer und ein unsicherer meistens schafft, auch wenn die Mauer eine Stufe zurückliegt. Nach jeder Änderung an den Zahlen der Zombie-Säuberung muss das neu laufen, `SiegeAlarmTest` prüft es.
+- Geänderte Zahlen beenden alle offenen Läufe. Geänderte Regeln brauchen eine neue Regelnummer und neu aufgezeichnete Läufe.
 
 `runSim` ist ein Gradle-Task vom Typ `JavaExec` im `server`-Modul mit der Hauptklasse `bayern.kickner.ruinborn.server.sim.SimMainKt`. Er nutzt eine temporäre Datenbank und die `balance.json` aus `dev/`.
 
@@ -1520,6 +1595,11 @@ GitHub Actions führt bei jedem Push `./gradlew build` auf `ubuntu-latest` mit A
 | Eine alte Welt bekommt den Kachelplan, Basen stehen auf Straßen, Märsche sind unterwegs | alles Falsche zieht einmal um, Märsche folgen ihrem Ziel und behalten ihre Zeit | `ArrangeWorldTest` |
 | Aufwerten wird abgebrochen, während weitere Einheiten derselben Stufe ausgebildet wurden | die Einheiten kommen in der alten Stufe zurück, keine geht verloren, keine entsteht | `UpgradeTest` mit zufälliger Folge |
 | Etwas wird falsch übereinander gezeichnet, oder eine Mauer hat ein Loch | fällt beim Bauen auf, für alle Ausbaustufen, Festungen und die ganze Karte | `BasePictureTest`, `WorldPictureTest` |
+| Zombie-Säuberung: zweites Gerät, geänderte Zahlen, doppelte oder verspätete Meldung, unsinnige Züge | der Lauf endet mit einer klaren Meldung, Rekord und besiegte Zombies zählen genau einmal, die Engine wartet nie | `SiegeRunTest`, `SiegeRefereeTest` |
+| Zombie-Säuberung: veränderte App rechnet voraus, ändert Gemeldetes oder meldet zu früh | sie kennt höchstens den nächsten Abschnitt, Gemeldetes bleibt, zu frühe Meldungen warten; ehrliche Spieler merken nichts | `SiegeCheatTest` |
+| Zombieangriff: Server aus, während er läuft, oder rund um sein Ende | das Ende verschiebt sich um die Zeit, niemand wird deshalb verwundet | `AlarmPlanTest` |
+| Zombieangriff: Sieg doppelt gemeldet, kurz nach dem Ende oder viel zu spät | genau ein Ausgang, genau ein Geschenk; bis 30 Minuten nach dem Ende zählt ein Versuch, der vorher begann | `AlarmOutcomeTest` |
+| Zombieangriff: kein Lazarett, volles Lazarett oder alle unterwegs | weniger oder keine Verwundeten, ein Bericht, der dazu passt | `AlarmOutcomeTest` |
 | Klogger auf Android | nur `logToCustom` wird konfiguriert, keine anderen Ziele wie Loki | manuell auf dem Gerät |
 
 ## 18. Meilensteine
@@ -1799,3 +1879,13 @@ festgehalten; Begründungen stehen in `docs/DECISIONS.md` (Nummern ab E-01).
 | 12 | Eine große Ruinenstadt in der Mitte (E-132), Außenposten als Ruine oder in Betrieb (E-134), elf besondere Orte (E-135), Schilder flach auf dem Boden (E-136). |
 | 10, 12 | Acht Festungen mit eigenem Entwurf statt Farbtönen (E-137). |
 | 15 | Die nächste veröffentlichte Version ist 0.4.0. Was hier vorher 0.4.0 und 0.5.0 hieß, war nie veröffentlicht und gehört dazu. |
+
+**Änderungen vom 30.12.2026: Minispiel „Zombie-Säuberung“ und Zombieangriff** (E-151 bis E-162)
+
+| Abschnitt | Änderung |
+| --- | --- |
+| 1, 10, 12 | Neues Minispiel „Zombie-Säuberung“: ein Tower Defense ohne Ende und ohne Belohnung, das mit dem HQ wächst. Minispiele standen bisher unter „Bewusst nicht in v1“. |
+| 11, 15 | Eine Rangliste dafür: die meisten geschafften Wellen, daneben das HQ. |
+| 13, 14, 15, 17 | Das Handy spielt, der Server rechnet nach (E-151). Drei neue Tabellen, zwei neue Aufrufe, Testspieler. Den Zufall gibt er in Abschnitten heraus, damit niemand vorausrechnen kann (E-158). |
+| 12 | Neue untere Leiste: Basis oder Karte, Allianz, Säuberung, Nachrichten, Mehr. Helden stehen unter „Mehr“, Chat und Berichte teilen sich ein Fenster (E-159). |
+| 8, 12, 13, 14, 15 | Zombieangriff: einmal in der Woche eine Horde vor dem eigenen Tor, die man in der Zombie-Säuberung aufhält. Geschafft bringt ein Geschenk, sonst wird ein Fünftel der Einheiten verwundet (E-160 bis E-162). |
