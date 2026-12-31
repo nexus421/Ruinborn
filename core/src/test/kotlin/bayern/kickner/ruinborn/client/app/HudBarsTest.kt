@@ -5,6 +5,7 @@ import bayern.kickner.ruinborn.client.dialog.ShieldDialog
 import bayern.kickner.ruinborn.client.dialog.TasksDialog
 import bayern.kickner.ruinborn.client.screen.VIRTUAL_H
 import bayern.kickner.ruinborn.client.screen.VIRTUAL_W
+import bayern.kickner.ruinborn.client.state.GameState
 import bayern.kickner.ruinborn.client.ui.Fmt
 import bayern.kickner.ruinborn.client.ui.Hud
 import bayern.kickner.ruinborn.client.ui.SafeArea
@@ -117,4 +118,14 @@ class HudBarsTest {
     }
 
     private fun Actor.asGroup() = this as com.badlogic.gdx.scenes.scene2d.Group
+
+    /** After logging out nothing of the old account waits any more. */
+    @Test
+    fun theGiftGoesWithTheAccount() {
+        start(map = false)
+        assertTrue(named("gift") != null)
+        TestApp.game.client.store.update { GameState(loggedIn = true) }
+        assertEquals(null, named("gift"))
+        TestApp.settle()
+    }
 }

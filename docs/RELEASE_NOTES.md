@@ -7,9 +7,21 @@ A minigame, a horde before your gate once a week, and a world that looks real an
 **Update the server first, then the apps.** Apps of 0.4.0 still work with the new server, but without the minigame and the zombie attack. The new app does
 not work with an older server.
 
+**Update your server**
+
+Run this as root, in any directory:
+
+```bash
+curl -fsSLO https://github.com/nexus421/Ruinborn/releases/latest/download/install.sh && bash install.sh
+```
+
+There is nothing to prepare: `config.json` and `balance.json` stay as they are, and the automatic neighbours need no update. Marches on their way keep
+their time. Own values in `balance.json` still win: with own `units.*.secPerTile` or `zombies.rewardBase` the new march times or loot do not apply. Scouts
+always need half the time of vehicles now, an own `scouting.secPerTile` is ignored.
+
 **The minigame "Zombie-Säuberung"**
 
-- Zombies walk down the road to your gate, you build towers beside it. Eight kinds of towers, seven kinds of zombies and three bosses, each with
+- Zombies walk down the road to your gate, you build towers beside it. Eight kinds of towers, six kinds of zombies and three bosses, each with
   something that helps against it.
 - Stop whenever you like and go on exactly there later. A run needs a connection every few minutes, a short gap does not matter.
 - After every fifth wave you choose one of three finds that change how you play. 29 of them exist, eight have to be discovered first.
@@ -46,7 +58,9 @@ not work with an older server.
 
 **Your phone tells you when troops are back**
 
-- Android only, off at first, in the settings. It works without any push service. What happens while the app is closed it cannot know.
+- Android only, off at first, in the settings under "Benachrichtigung bei Heimkehr". Android asks for notifications and, since Android 14, for alarms at an
+  exact time.
+- It works without any push service. What happens while the app is closed it cannot know. After a restart of the phone it needs the app to be opened once.
 
 **Pictures**
 

@@ -38,4 +38,16 @@ class IntroOnceTest {
         selection.save(null)
         assertFalse(IntroOnce(store).wanted)
     }
+
+    /** Android builds the window anew, sometimes right after the first start. Nobody has seen the film then. */
+    @Test
+    fun aNewWindowBeginsItAgain() {
+        val store = MapStore()
+        IntroOnce(store).seen()
+        IntroOnce(store).again()
+        assertTrue(IntroOnce(store).wanted)
+        ServerSelection(store).select("https://ruinborn.example")
+        IntroOnce(store).again()
+        assertFalse(IntroOnce(store).wanted, "never for somebody who knows the game")
+    }
 }

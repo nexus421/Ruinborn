@@ -184,9 +184,9 @@ class SiegeScreen(game: RuinbornGame) : UiScreen(game) {
         bottom.defaults().height(BUTTON_HEIGHT)
         // A button never gets narrower than its texts by itself.
         bottom.add(call).minWidth(0f).growX().padRight(10f)
-        bottom.add(grenade).width(140f).padRight(10f)
-        bottom.add(speed).width(98f).padRight(10f)
-        bottom.add(pause).width(120f)
+        bottom.add(grenade).width(146f).padRight(10f)
+        bottom.add(speed).width(88f).padRight(10f)
+        bottom.add(pause).width(108f)
         notes.defaults().growX().padTop(8f)
         root.add(top).growX().row()
         root.add(notes).growX().pad(0f, 10f, 0f, 10f).row()

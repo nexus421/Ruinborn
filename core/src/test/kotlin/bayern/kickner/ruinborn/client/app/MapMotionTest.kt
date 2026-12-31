@@ -310,7 +310,9 @@ class MapMotionTest {
         val base = MapObjectDto(1, MapObjectKind.BASE, field.first, field.second, playerId = ENEMY, playerName = "Kim", hq = 90, skin = Cosmetic.entries.first { SpriteMap.fortress(it) == FortressSprite.RESEARCH_CENTER })
         fun shots(now: Long) = draw(state(listOf(base)), field, now)
         val without = draw(state(emptyList()), field, 4_000).count { it.name == "fx/puff" }
-        repeat(20) { shots(4_000); Thread.sleep(20); assets.pictures.update() }
+        // The picture is decoded in the background, that takes longer on a busy computer.
+        val end = System.currentTimeMillis() + 10_000
+        while (shots(4_000).none { ROTOR.region in it.name } && System.currentTimeMillis() < end) { Thread.sleep(20); assets.pictures.update() }
         assertEquals(without, shots(4_000).count { it.name == "fx/puff" })
         val blades = listOf(4_000L, 4_200L, 4_400L).map { t -> shots(t).single { ROTOR.region in it.name }.u }
         assertEquals(3, blades.toSet().size, "$blades")

@@ -9,7 +9,7 @@ The list of help texts is `2026-12-31-feedback/help-texts.md`.
 - The app computes when each own march is home, from the march, the map and the rules. It counts: attacks, gathering marches, scouts, and everything on its way back.
   Not: garrisons, reinforcements and rallies that stay, and attacks on outposts.
 - The phone's alarms are set when the app is left and removed when it is opened. So nothing is ever shown while the app is open, and every recall, emergency recall,
-  logout or deleted account is covered without code of its own. A state that still arrives in the 30 seconds after leaving sets them anew.
+  logout or deleted account is covered without code of its own.
 - Marches that come home within 60 seconds share one message, at the time of the last one.
 - Switch in the settings, off at first: „Benachrichtigung bei Heimkehr“, below it „Dein Handy rechnet die Zeit selbst aus. Was bei geschlossener App passiert, weiß es nicht,
   zum Beispiel einen verlorenen Kampf um ein Feld.“ Switching on asks for notifications and for exact alarms. If one is refused, the switch stays off.

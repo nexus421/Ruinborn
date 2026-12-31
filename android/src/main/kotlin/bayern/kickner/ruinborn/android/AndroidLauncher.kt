@@ -49,7 +49,7 @@ class AndroidLauncher : AndroidApplication() {
         // The game draws 60 pictures per second at most (FramePace). A display that knows it can slow down as well, that saves the most.
         window.attributes = window.attributes.apply { preferredRefreshRate = FramePace.RATE.toFloat() }
         initialize(game, config)
-        if (savedInstanceState == null && IntroFilm.due(this)) show(IntroFilm(this, ::remove))
+        if (IntroFilm.due(this)) show(IntroFilm(this, ::remove))
     }
 
     private fun show(film: IntroFilm) {
@@ -76,6 +76,7 @@ class AndroidLauncher : AndroidApplication() {
 
     override fun onPause() {
         film?.pause()
+        alarms.onPause()
         super.onPause()
     }
 
@@ -90,9 +91,12 @@ class AndroidLauncher : AndroidApplication() {
         alarms.onAnswer(requestCode)
     }
 
-    /** Whoever leaves the app during the film has seen enough. */
+    /** Whoever leaves the app during the film has seen enough. But Android may also build the window anew, after a restart of the phone even right after the first start. */
     override fun onStop() {
-        film?.end()
+        film?.let {
+            if (isChangingConfigurations) IntroFilm.again(this)
+            it.end()
+        }
         super.onStop()
     }
 

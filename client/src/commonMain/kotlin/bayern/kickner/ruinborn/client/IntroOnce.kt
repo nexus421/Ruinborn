@@ -10,6 +10,9 @@ class IntroOnce(private val store: KeyValueStore) {
     /** Before it starts, so that a film that cannot be played does not come back forever. */
     fun seen() = store.put(SEEN, "true")
 
+    /** Nobody has seen it: the window is built anew and the film begins again. */
+    fun again() = store.put(SEEN, null)
+
     private companion object {
         const val SEEN = "intro"
     }

@@ -133,6 +133,7 @@ class Hud(private val game: RuinbornGame, private val stage: Stage, private val 
     /** Nothing is loaded yet. Without a connection the app says so, otherwise the player would look at an empty base (E-76). */
     private fun buildEmpty() {
         banners.clearChildren()
+        gift.clearChildren()
         offlineShown = offline()
         if (offlineShown.not()) return
         banners.add(banner(tr("hud.noConnection"), ui.theme.bannerYellow)).row()

@@ -23,6 +23,9 @@ class HomeAlarms(private val app: AndroidLauncher) : HomeMessages {
     private var waiting: ((Boolean) -> Unit)? = null
     private var inTheSettings = false
 
+    /** The page of the system settings is in front of the app. */
+    private var away = false
+
     private val exact: Boolean get() = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
     override val allowed: Boolean get() = messages.areNotificationsEnabled() && exact
 
@@ -46,13 +49,18 @@ class HomeAlarms(private val app: AndroidLauncher) : HomeMessages {
         runCatching { app.startActivity(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:${app.packageName}"))) }.onFailure { answer() }
     }
 
-    /** Back from the page of the system settings. */
+    fun onPause() {
+        away = inTheSettings
+    }
+
+    /** Back from the page of the system settings. The answer to the first question comes right before a resume as well, that one is not meant. */
     fun onResume() {
-        if (inTheSettings) answer()
+        if (away) answer()
     }
 
     private fun answer() {
         inTheSettings = false
+        away = false
         val done = waiting ?: return
         waiting = null
         val result = allowed

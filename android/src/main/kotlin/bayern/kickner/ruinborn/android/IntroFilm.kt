@@ -130,13 +130,17 @@ class IntroFilm(context: Context, private val onEnd: (IntroFilm) -> Unit) : Fram
         private const val FADE_MS = 350L
 
         /** Whether the film is there and wanted. From then on it counts as seen. */
-        fun due(context: Context): Boolean {
+        fun due(context: Context): Boolean = once(context).let { once -> (once.wanted && context.assets.list("").orEmpty().contains(FILM)).also { if (it) once.seen() } }
+
+        /** It was cut off by a new window, where it begins again. */
+        fun again(context: Context) = once(context).again()
+
+        private fun once(context: Context): IntroOnce {
             val prefs = context.getSharedPreferences("ruinborn", Context.MODE_PRIVATE)
-            val once = IntroOnce(object : KeyValueStore {
+            return IntroOnce(object : KeyValueStore {
                 override fun get(key: String): String? = prefs.getString(key, null)
                 override fun put(key: String, value: String?) = prefs.edit().putString(key, value).apply()
             })
-            return (once.wanted && context.assets.list("").orEmpty().contains(FILM)).also { if (it) once.seen() }
         }
     }
 }

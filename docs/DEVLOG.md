@@ -674,6 +674,23 @@ section 35 were still in work.
   answer opened the field although the player had left, a lost alarm could be shown as won, native memory of cancelled landscapes was never freed and some
   smaller ones. Each fix was broken once on purpose to see that a test notices.
 
+## 37. Test of 0.5.0 before the release (31.12.2026)
+
+A server of 0.4.0 with six accounts and marches on their way was updated with `install.sh`, the neighbours played against the new server, the app ran on
+Android 12 and 16. What that found is fixed:
+
+- Since Android 14 the switch for messages stayed off at the first try although everything was allowed: the answer to the first question comes right before
+  `onResume`, which was taken for the way back from the settings (`HomeAlarms`). The module `android` has no tests, so this was only checked in the emulator.
+- A short look into the app or a start without a connection threw away all planned messages (`HomeLeavingTest`).
+- After a restart of the phone Android builds the window anew right after the very first start. The intro film was over then without having been shown (`IntroOnceTest`).
+- A march without survivors was announced as "Deine Truppen sind zurück", and after a won fight for a field the message came hours too late: the app did not
+  count what the winner takes over, and did not see that he goes home without the machines for the field (`HomecomingTest`).
+- „Welle 1 starten“ and „Jetzt rufen +10“ were cut off on displays with round corners (`SiegeCallButtonTest`).
+- The gift button of the old account stayed after logging out (`HudBarsTest`), shields that protect are „der Schild“ everywhere, one text key was there twice
+  (`AssetsTest`).
+- `MapMotionTest.theTurbineOfTheResearchCenterTurns` waited 0.4 s for a picture that is decoded in the background and failed on a busy computer. It now waits
+  until the picture is there. All its checks are unchanged.
+
 ## Open items (after the v1 scope of this stage)
 
 1. Balancing with beta data (M6). Simulation and findings exist (E-20). Watch how much zombie hunting in

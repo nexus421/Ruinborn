@@ -131,10 +131,25 @@ class RuinbornGame(
     /** Set by the Android launcher. `null` (desktop): there are none, and no switch for them. */
     var homeMessages: HomeMessages? = null
 
+    /** Whether the phone may still have something planned. After a start it may be from the time before. */
+    private var homePlanned = true
+
+    /** The server has not answered since the app was started. What was planned before is the best anybody knows. */
+    private val homeUnknown: Boolean get() = client.state.loggedIn && client.state.player == null
+
     /** The app is left: the phone tells when somebody comes home. Whatever is recalled before is not in there any more, so nothing has to be called off. */
     private fun planHomeMessages() {
         val phone = homeMessages ?: return
+        if (homeUnknown) return
+        homePlanned = true
         if (settings.homeMessages && phone.allowed) phone.set(homeMessages(client.state, client.api.serverTime.now())) else phone.clear()
+    }
+
+    /** While the app is open nothing is planned. Only until the server has answered the old plan stays, the app may be left again before that. */
+    private fun dropHomeMessages() {
+        if (homePlanned.not() || homeUnknown) return
+        homePlanned = false
+        homeMessages?.clear()
     }
 
     /** Distance bars and dialogs keep to the display edges, in units of [stage]. */
@@ -169,15 +184,16 @@ class RuinbornGame(
             ApiClient(engine(), stored ?: serverPrefill, BuildInfo.VERSION_CODE, clock = System::currentTimeMillis),
             io, MainDispatcher, selection,
         )
-        // The app may have been closed for good in the meantime.
-        homeMessages?.clear()
         client.onToast = { text -> (shownScreen as? UiScreen)?.toast(text) }
         client.onLoggedOut = { reason ->
             openDialogs.toList().forEach { it.close() }
             setScreen<LoginScreen>()
             reason?.let { (shownScreen as? UiScreen)?.toast(it, Palette.bad) }
         }
-        client.store.listen { s -> openDialogs.toList().forEach { it.onState(s) } }
+        client.store.listen { s ->
+            dropHomeMessages()
+            openDialogs.toList().forEach { it.onState(s) }
+        }
         Gdx.input.setKeyboardHeightObserver(object : Input.KeyboardHeightObserver {
             override fun onKeyboardShow(height: Int) = onKeyboardHeightChanged(height)
             override fun onKeyboardHide() = onKeyboardHeightChanged(0)
@@ -200,6 +216,8 @@ class RuinbornGame(
             client.resumeSession()
             setScreen<BaseScreen>()
         }
+        // Without a session nobody will answer.
+        dropHomeMessages()
     }
 
     private var desk: SiegeDesk? = null
@@ -295,7 +313,7 @@ class RuinbornGame(
     override fun resume() {
         super.resume()
         client.resume()
-        homeMessages?.clear()
+        dropHomeMessages()
     }
 
     override fun dispose() {

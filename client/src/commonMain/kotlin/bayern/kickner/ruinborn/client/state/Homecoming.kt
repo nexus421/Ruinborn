@@ -30,7 +30,8 @@ fun homecomings(player: PlayerState, map: MapData, rules: Rules, now: Long): Lis
 
 /** `null` if nobody knows, or if he stays where he is. */
 private fun PlayerState.homeAt(m: MarchDto, map: MapData, rules: Rules): Long? {
-    if (m.state == MarchState.RETURNING) return m.arriveAt
+    // Only the hero walks home if everybody has fallen. Scouts have no troops.
+    if (m.state == MarchState.RETURNING) return m.arriveAt.takeIf { m.kind == MarchKind.SCOUT || m.troopCount > 0 }
     if (m.kind != MarchKind.ATTACK && m.kind != MarchKind.GATHER && m.kind != MarchKind.SCOUT) return null
     val bonus = allBonuses(rules) + (heroes.firstOrNull { it.hero == m.heroId }?.let { Bonuses.hero(rules.balance, it.hero, it.level) } ?: Bonuses.NONE)
     val troops = m.troops.orEmpty().filter { it.count > 0 }
@@ -43,8 +44,15 @@ private fun PlayerState.homeAt(m: MarchDto, map: MapData, rules: Rules): Long? {
         // The winner stays there as a garrison.
         MapObjectKind.OUTPOST -> null
         MapObjectKind.FIELD -> {
-            val rate = rules.gatherRatePerHour(target.level, target.resType ?: return null, bonus[BonusKind.GATHER_SPEED] + map.gatherBonus(rules, target, alliance?.id))
-            val amount = minOf(rules.load(troops, bonus[BonusKind.LOAD]), target.amount ?: 0)
+            val resource = target.resType ?: return null
+            // Whoever only attacks because the own machines are too small for the field goes home right after the fight (E-127).
+            val machines = buildings.filter { it.type == rules.producerOf(resource) }.maxOfOrNull { it.level } ?: 0
+            if (machines < rules.fieldNeedsProduction(target.level)) return m.arriveAt + back
+            val rate = rules.gatherRatePerHour(target.level, resource, bonus[BonusKind.GATHER_SPEED] + map.gatherBonus(rules, target, alliance?.id))
+            // The winner takes what the gatherer has collected by then (E-120). How much faster than normal that one is nobody sees, so without his bonus.
+            val hours = map.marches[target.occupiedByMarchId]?.takeIf { it.state == MarchState.GATHERING }?.let { (m.arriveAt - it.arriveAt).toDouble() / MS_PER_HOUR } ?: 0.0
+            val taken = (rules.gatherRatePerHour(target.level, resource) * hours).toLong()
+            val amount = (minOf(rules.load(troops, bonus[BonusKind.LOAD]), target.amount ?: 0) - taken).coerceAtLeast(0)
             m.arriveAt + (amount / rate * MS_PER_HOUR).toLong() + back
         }
         else -> m.arriveAt + back

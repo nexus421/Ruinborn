@@ -23,11 +23,13 @@ import bayern.kickner.ruinborn.shared.model.HeroId
 import bayern.kickner.ruinborn.shared.model.JoinMode
 import bayern.kickner.ruinborn.shared.model.MapObjectKind
 import bayern.kickner.ruinborn.shared.model.MarchKind
+import bayern.kickner.ruinborn.shared.model.MarchState
 import bayern.kickner.ruinborn.shared.model.Plot
 import bayern.kickner.ruinborn.shared.model.Resource
 import bayern.kickner.ruinborn.shared.model.Tech
 import bayern.kickner.ruinborn.shared.model.TroopCount
 import bayern.kickner.ruinborn.shared.model.UnitType
+import bayern.kickner.ruinborn.shared.rules.MS_PER_HOUR
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.update
 import kotlin.math.abs
@@ -168,5 +170,58 @@ class HomecomingTest {
         assertEquals(near.at, w.state(a).marches.maxOf { m -> homecomings(w.state(a).copy(marches = listOf(m)), MapData.of(w.exec { ok(mapSnapshot(a)) }), w.app.game.rules, w.clock.now()).single().at }, "at the time of the last")
         go(a, MarchKind.ATTACK, w.placeObject(a, MapObjectKind.ZOMBIE, 1, 40, 0), 500, HeroId.KAYA)
         assertEquals(listOf(2, 1), known(a).map { it.marches })
+    }
+
+    /** Nobody is happy to hear that his troops are back when all of them are dead. */
+    @Test
+    fun anEmptyMarchIsNotAnnounced() {
+        val a = player("anna", 20, 20)
+        w.run { PlayerT.update({ PlayerT.id eq a }) { it[maxZombieLevel] = 30 } }
+        go(a, MarchKind.ATTACK, w.placeObject(a, MapObjectKind.ZOMBIE, 25, 20), n = 50)
+        w.advance(w.state(a).marches.single().arriveAt - w.clock.now())
+        assertEquals(MarchState.RETURNING to 0, w.state(a).marches.single().let { it.state to it.troopCount })
+        assertEquals(emptyList(), known(a))
+    }
+
+    /** Whoever only attacks a gatherer because the own machines are too small for the field goes home right after the fight (E-127). */
+    @Test
+    fun attackOnAGathererWithoutTheMachinesForTheField() {
+        val a = player("anna", 20, 16)
+        val b = player("bert", 34, 16, infantry = 200)
+        w.setFixedLevels(b, 40)
+        w.setLevels(b, Plot.R1 to 40)
+        w.run { ensureHeroes(b, 40) }
+        val food = Resource.entries.first { r -> w.app.game.rules.producerOf(r) == w.state(b).buildings.first { it.plot == Plot.R1 }.type }
+        val field = w.placeObject(a, MapObjectKind.FIELD, 5, 6, 5, food, 400_000L)
+        go(b, MarchKind.GATHER, field, 200)
+        w.advance(w.state(b).marches.single().arriveAt - w.clock.now() + 5_000)
+        go(a, MarchKind.ATTACK, field, 3_000)
+        assertRight(a, "gatherer")
+    }
+
+    /**
+     * Whoever beats a gatherer takes what he has gathered (E-120) and is full sooner. The app sees since when somebody gathers, but not his bonus, and the
+     * own hero learns from the fight. So it may say a somewhat later time than the real one, but never an earlier one.
+     */
+    @Test
+    fun theWinnerOfAFieldIsFullSooner() {
+        val a = player("anna", 20, 16)
+        val b = player("bert", 34, 16, infantry = 12_000)
+        w.run { changeTroops(a, UnitType.INFANTRY, 8, 3_000, 0) }
+        // Half an hour, two hours, and longer than it takes until anna is full.
+        for ((hours, most) in listOf(0.5 to 900, 2.0 to 1_800, 7.0 to 2)) {
+            val field = w.placeObject(a, MapObjectKind.FIELD, 1, 6, 5, Resource.WOOD, 1_000_000)
+            go(b, MarchKind.GATHER, field, 3_000)
+            w.advance(w.state(b).marches.single().arriveAt - w.clock.now() + (hours * MS_PER_HOUR).toLong())
+            assertEquals(MarchState.GATHERING, w.state(b).marches.single().state)
+            w.exec { startMarch(a, MarchRequest(MarchKind.ATTACK, HeroId.RHEA, listOf(TroopCount(UnitType.INFANTRY, 8, 300)), field.first, field.second)) }
+            val said = known(a).single().at
+            walkTo(a, w.state(a).marches.single().arriveAt)
+            w.advance(1_000)
+            val real = known(a).single().at
+            assertTrue(said - real in -1_000..most * 1_000L, "$hours h: ${(said - real) / 1_000} s")
+            walkTo(a, real + 2_000)
+            walkTo(b, w.clock.now() + 24 * MS_PER_HOUR)
+        }
     }
 }

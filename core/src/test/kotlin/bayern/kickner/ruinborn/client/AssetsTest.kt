@@ -148,4 +148,18 @@ class AssetsTest {
             listOf("basics", "levels", "fight").map { "guide.$it" }).flatten()
         assertEquals(emptyList(), dynamic.filterNot { it in keys })
     }
+
+    /** Of two lines with the same key only the last one counts, a change of the other one would do nothing. */
+    @Test
+    fun everyTextIsThereOnce() {
+        val keys = File(root, "assets/i18n/strings.properties").readLines().filter { it.startsWith("#").not() && "=" in it }.map { it.substringBefore("=").trim() }
+        assertEquals(emptySet(), keys.groupingBy { it }.eachCount().filterValues { it > 1 }.keys)
+    }
+
+    /** "Der Schild" protects, "das Schild" stands beside a road. */
+    @Test
+    fun aShieldThatProtectsIsMasculine() {
+        val wrong = Regex("(dieses|neues|jedes) (Friedenss|S)child|rechtzeitig ein Friedensschild|Schilde addieren sich nicht: Es ")
+        assertEquals(emptyList(), File(root, "assets/i18n/strings.properties").readLines().filter { wrong in it }.map { it.substringBefore("=") })
+    }
 }
